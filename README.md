@@ -1,0 +1,150 @@
+# Moonstone Chronicles
+
+Follow a traveler and her dog, Toto, across four regions to recover the stolen Moonstone. When Lio recognizes her father’s journal, he hands her an unfinished map. Each path you explore fills in another part of it.
+
+![The traveler and Toto on the road to the Temple of Dawn in Sunvale](Previews/Village.png)
+
+[Play](#getting-started) · [Controls](#controls) · [Screenshots](#screenshots) · [Temples](#the-four-temples) · [Character studio](#character-studio) · [Development](#development)
+
+## Getting started
+
+**Play offline** by opening `index.html` in a browser with WebGL 2. The page includes the engine, art, music and recorded dialogue. Keep `revision.js` beside it for automatic refresh during development.
+
+**For live reload**, use Node.js 22.12 or later and npm. Run these commands from the `moonstone-chronicles` folder.
+
+```sh
+npm ci
+npm start
+```
+
+The server opens [the game](http://127.0.0.1:5173/) in your browser. If port 5173 is busy, use the address printed in the terminal. To use a preview link on another port, append its query string, such as `?studio=wisp`, to that address. Stop the server with **Ctrl+C**.
+
+Choose **Begin story** on your first visit. Press **Space** to advance or **Esc** to skip. [Replay the introduction](http://127.0.0.1:5173/?intro) anytime. Reloading or pressing **R** starts a new adventure. Your progress lasts for the current session.
+
+Open **Esc → Music player** to [listen to all five tracks](http://127.0.0.1:5173/?music) and adjust music separately from sound effects. The game synthesizes the score locally. The introduction and Sunvale conversations have captions and offline voices.
+
+## Screenshots
+
+Select an image to open it at full resolution. These pictures come from the game’s Three.js scenes and character studio. The `Previews/` folder is for documentation only. You can play, build and test without it.
+
+| Explore | Screenshots |
+| --- | --- |
+| Story | [The Moonstone, the journal, Lio’s map and the bell](Previews/Story.png) |
+| Sunvale | [Village square](Previews/Village.png) · [Running with Toto](Previews/run.png) · [Pip at Honeycomb Bakery](Previews/inside.png) |
+| The traveler and Toto | [Celebration](Previews/close.png) · [A glance at Toto](Previews/HeroineGlance.png) · [Facial expressions](Previews/HeroinePortrait.png) |
+| Creatures | [Roaming monsters](Previews/Roaming.png) · [Dragon expressions](Previews/DragonExpressions.png) |
+| Across the regions | [Crossings and the marsh map](Previews/Crossings.png) · [Temple puzzles](Previews/TemplePuzzles.png) |
+| Temple encounters | [Rivals](Previews/TempleRivals.png) · [Guardian battles](Previews/FourTemples.png) · [Full temple cast](Previews/TempleCast.png) |
+
+## Controls
+
+Search the six cottages for three hidden sunstone chests. Press **E** to open a chest, then **E** again to take the sunstone inside. The compass points to the northern gatehouse once you have all three. Defeating Sunplume automatically rings the Sunvale Bell and ends the village attacks. Leave the temple and follow the compass west to the Firefly Marsh trail. All six cottages open as you approach. Walk inside with Toto to explore in first person. Click or press a key to enable browser sound.
+
+| Control | Action |
+| --- | --- |
+| W / S or ↑ / ↓ | Walk forward or backward |
+| A / D | Step sideways |
+| Shift / Space | Run / jump outdoors |
+| Drag or use ← / → | Look around or turn. Release near a quarter turn to line up with a village street. |
+| C or hold right click | Close-up outdoors |
+| E | Talk to a villager, shop, open a chest or get in and out of bed |
+| **F** | Tap for a forward slash. Hold to follow with repeated spins that strike enemies within 2.25 metres. The sword grants three seconds of protection once every five seconds. |
+| **B** | Use a Star Bomb to hit visible enemies within five metres. Recharges in eight seconds. |
+| H | Drink a purchased red potion |
+| **V**, J | World and local maps, journal |
+| Esc, ?, M | Pause or close a panel, show controls, toggle sound |
+| **R** | Restart immediately, including from a paused game |
+
+## Life in Sunvale
+
+Meet [Pip in the bakery](http://127.0.0.1:5173/?meet=pip&work), [Lio in the Mapmaker’s cottage](http://127.0.0.1:5173/?meet=lio&work) and [Fern in the apothecary garden](http://127.0.0.1:5173/?meet=fern&work). Press **E** near them to talk, ask a question and say “See you later.” Pip scores the dough between 20 and 23 seconds, then carries the baked loaf to the bread shelves. [Watch the delivery](http://127.0.0.1:5173/?delivery) starting at 40 seconds. A new batch starts every 58 seconds. The clocktower stands near the northwest wall.
+
+[Mira the weaver](http://127.0.0.1:5173/?meet=mira) offers free fittings. Choose **Try on outfits**, use the arrow keys or swatches to preview dresses, and select **Back** to inspect the curls. Turn off **Match Toto** to [pick his cape separately](http://127.0.0.1:5173/?meet=mira&fit=1&toto=2). Use ← and → for the dress and ↑ and ↓ for Toto. Choose **Collar** to leave off the cape. Press **E** to wear the outfit for this adventure or **Esc** to cancel.
+
+[Check in with Nell](http://127.0.0.1:5173/?meet=nell) at Amberlight Lodge. Without a key, using the stairs opens the same conversation. Accept to go up to [your room](http://127.0.0.1:5173/?shop=5&upstairs). Press **E** by the bed to [lie down with Toto](http://127.0.0.1:5173/?shop=5&upstairs&sleep) and recover one heart every four seconds. Press **E** again to get up or walk to wake both of you. Keep the room key until you restart the adventure. [Watch Bram](http://127.0.0.1:5173/?harvest) pick apples, oranges and pears on separate trips. He turns toward each new tree and cleans and sorts each delivery inside Sunvale Grocery. Once the trees are picked, he keeps working inside until you leave the area.
+
+Fern [gathers wildmint](http://127.0.0.1:5173/?brew=24) after watering, then [grinds herbs and bottles a potion](http://127.0.0.1:5173/?brew=41). Watch the [simmering cauldron](http://127.0.0.1:5173/?brew=41&cauldron) or [Fern stocking the rotating shelf](http://127.0.0.1:5173/?brew=50&shelf). Press **E** to talk to Fern in the shop or garden, then choose to buy [red potions](http://127.0.0.1:5173/?brew=41&buy) for three coins each. Each restores 2¼ hearts. You start with six coins and no potions. Walk over loose coins to collect them. Five appear in different spots each adventure and stay collected.
+
+Each shop has a furnished loft. Approach the first step and press **E** or tap the prompt to change floors with Toto. The bakery and lodge have stairs at the back right, the apothecary and weaver at the back left, and the mapmaker and grocery at the front right, relative to the entrance. Sunstone chests stay downstairs. Use `?shop=1` through `?shop=6` to preview the shops or add `&upstairs` to see a loft.
+
+The dragon patrol is off by default. [Enable the dragon](http://127.0.0.1:5173/?dragon) for a session and it circles back every 34 seconds. When the fire warning appears, leave the ring or press **F** to drive it back. The heroine draws her sword automatically and returns it to the sheath at her side when the danger passes.
+
+Stand still outdoors and Toto will follow a scent and sniff the flowers. He waits 3.45 seconds at the start to greet you and about two seconds after later stops. Walking or jumping calls him back immediately. He stays with you inside cottages and when the dragon threatens.
+
+The [world map](http://127.0.0.1:5173/?map) pauses play and shows all four regions and their crossings. Select another visited region to travel to its outdoor starting point with Toto. Grey regions unlock on your first visit. Choose **Local map** to see your heading and nearby landmarks. Tap a marker to zoom in, drag to pan and use the wheel or zoom buttons to change scale. **Fit** restores the whole local area. Press **V** or **Esc** to resume.
+
+On a touchscreen, drag on the left to walk and on the right to look. Tap Sword to slash, hold to spin or tap Star Bomb. Tap the red potion count to heal. You cannot use items while sleeping.
+
+## The four temples
+
+![The temple rivals and guardians, from Sunvale to Cloudspire](Previews/TempleCast.png)
+
+[See the rivals and guardians](Previews/TempleCast.png) or preview a temple by appending `?temple=1` through `?temple=4` to the game URL. Add `&inside` to start in its first chamber. These previews unlock the selected entrance for the current run. **R** restores normal play.
+
+Once the north grille opens, look up the stairs to see the next chamber. The south arch looks back outside. Try [the open stairs](http://127.0.0.1:5173/?temple=1&inside&stairs), [a guardian doorway](http://127.0.0.1:5173/?temple=3&inside&stairs&guardian) or [the exit to Gloamwood](http://127.0.0.1:5173/?temple=2&inside&exit).
+
+In the [Sunplume victory preview](http://127.0.0.1:5173/?bell), press **F** to land the last hit. The camera cuts to the Sunvale bell for three tolls, then returns to your party. Press **Esc** or select **Skip** to return early.
+
+Each temple stays locked until you explore its region. Use **V** to scout routes and **J** for clues. Beyond Sunvale, the local map fills in as you walk. The compass can point to the entrance once you have discovered it and finished the regional task. In the three regions beyond Sunvale a shortcut also opens through the central barrier. Each region hides an optional gold star that restores health.
+
+| Region | Before the temple | First room | Miniboss | Guardian |
+| --- | --- | --- | --- | --- |
+| Sunvale | Search the cottages for three sunstones. | Step on seals in spark order. | Flick & Flare pursue you together. | Dodge Sunplume’s circles. The bell rings on victory. |
+| Gloamwood | Light the grove flowers with **E**, from one spark to three. | **E** flips a lamp and its neighbours. Light all three. | Wickmask relocates after a hit. | Nightglass alternates rings and circles. |
+| Orchid Wilds | Hunt the Orchid Wisps at two jungle ruins. Get a clear line of sight. | Use **E** to draw fresh water for each dry orchid and water it. | Dewbell casts pollen rings from her roots. | Dodge Mossfang’s crossing lanes diagonally. |
+| Cloudspire | Find both ridge beacons and light them with **E**. | Jump with **Space** and land on each chime pad. | Rimeclad alternates crossing lanes and rings. | The Aurora Lynx uses all three patterns. Claim the Moonstone at the altar. |
+
+Touching a living monster costs half a heart. You have 0.9 seconds after a hit to move clear before you can take damage again. Walk through open doorways to change rooms. **F** targets the nearest visible enemy in front of you within 10 metres. Move off red markings, jump as they fill or use the sword for temporary protection. The centre of a ring is safe. Defeat sends you back to the current room or region entrance. Restarting or reloading clears the adventure.
+
+## Between temples
+
+![Mistwing, Bramblecap, Orchid Wisp, Splasher and Ember](Previews/Roaming.png)
+
+Meet the Orchid Wisps at the [southwest ruin](http://127.0.0.1:5173/?region=3&wisp) and [northeast ruin](http://127.0.0.1:5173/?region=3&wisp=2), or inspect their idle, attack and hit animations in the [studio](http://127.0.0.1:5173/?studio=wisp).
+
+Preview [Gloamwood](http://127.0.0.1:5173/?region=2), [Orchid Wilds](http://127.0.0.1:5173/?region=3) or [Cloudspire](http://127.0.0.1:5173/?region=4) at the start of each region. Preview the outdoor routes with `?crossing=1`, `?crossing=2` or `?crossing=3`. Mist hides distant paths. Explored ground stays on the local map until restart.
+
+The south doorway always returns you to the temple steps. Each of the first three bosses unlocks a separate trail along the northern boundary. Follow the compass through the open gate and onto the bridge. Walk north across the water to enter the next region or south to backtrack. Visit the spring on each crossing once for full health and stamina.
+
+- **Firefly Marsh** connects Sunvale and Gloamwood by wooden footbridges.
+- **Lotus Delta** connects Gloamwood and Orchid Wilds by giant lily pads. Step on both pink seed beds to grow the final bridge.
+- **Frostwind Pass** connects Orchid Wilds and Cloudspire by icy stone bridges.
+
+Temples stay open for revisits. Walk south out of a region to backtrack through the previous crossing. Choose Sunvale on the world map to go straight home.
+
+## Character studio
+
+Open the [studio](http://127.0.0.1:5173/?studio) to preview the game models on a plain background. Pick a character and press a number key to loop one of their clips. In **Monsters** and **Shopkeepers**, use the name menu or left and right arrows to change characters.
+
+| Character | Try this |
+| --- | --- |
+| Heroine | Pause [Ouch!](http://127.0.0.1:5173/?studio=ouch) at 0.82 seconds to see her wince. Try [Ward](http://127.0.0.1:5173/?studio=draw) at half speed or [inspect the hairstyle from behind](http://127.0.0.1:5173/?studio=back). |
+| [Toto](http://127.0.0.1:5173/?studio=toto) · **T** | Watch [Sniff](http://127.0.0.1:5173/?studio=sniff) or switch between Stand, Sit and Woof. |
+| [Dragon](http://127.0.0.1:5173/?studio=dragon) · **D** | Select Roll, Loop or Land. In Flight, **Fly back** skips to the return pass. |
+| [Monsters](http://127.0.0.1:5173/?studio=monsters) · **B** | Inspect roaming monsters, [temple rivals](http://127.0.0.1:5173/?studio=flick-flare) and [guardians](http://127.0.0.1:5173/?studio=sunplume). Scrub an attack to see its windup. |
+| [Shopkeepers](http://127.0.0.1:5173/?studio=shopkeepers) · **S** | Watch [Pip](http://127.0.0.1:5173/?studio=pip) roll dough, [Fern](http://127.0.0.1:5173/?studio=fern) fill a bottle or [Bram](http://127.0.0.1:5173/?studio=bram) pick apples. |
+
+- Press **Space** to pause or resume. Drag the timeline to inspect a pose. Click the speed button for half or quarter speed.
+- Drag to rotate and scroll to zoom. **Reset view** or **R** restores the clip’s angle and zoom. For the heroine and shopkeepers, use **Camera** or **C** to switch between **Face** and **Full body**.
+- Press **M** to enable studio sound or **H** to hide the controls. The studio remembers your view and playback position across live reloads in the same tab.
+
+## Development
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Run the local watcher without opening a tab. |
+| `npm run lan` | Serve on all IPv4 interfaces. Use the printed network address on a trusted home network. Each device plays independently. |
+| `npm run build` | Bundle the page and regenerate `index.html` and `revision.js` together. |
+| `npm test` | Run game, scene, sound, dialogue, delivery and refresh checks. Build first so the delivery tests read the current page. |
+
+The watcher reloads tabs after a successful build. A failed build leaves the previous version playable. Restart the watcher after editing `build.js` or `dev.js`.
+
+### Source guide
+
+- `game.html` defines the interface. `main.js` connects input, menus, sound and rendering. Edit these sources and rebuild the offline page.
+- `game.js` owns movement, interactions and collision. `web/reaches.js` tracks region access, enemies and temple progress.
+- `web/stage.js` controls the camera. `web/islands.js`, `web/dungeon.js` and `web/doorway.js` draw the regions, temple rooms and views through open arches.
+- `web/studio.js` replays character animations. The [studio](http://127.0.0.1:5173/?studio) lets you inspect a pose from any angle. Use it for visual checks alongside the automated tests.
+- `build.js` embeds `web/Heroine.png`, `web/Relics.png` and the voice recordings. Dialogue was generated locally with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Keep each caption in `web/voices/lines.json` paired with its speaker’s numbered MP3, starting at 01.
+
+See [the contributor guide](AGENTS.md) for project conventions and verification steps.

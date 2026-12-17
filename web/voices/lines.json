@@ -1,0 +1,80 @@
+{
+  "Traveler": [
+    "Toto and I came to Sunvale for one night. We’d been on the road for years.",
+    "We were following the last journey in my father’s journal.",
+    "He wrote about the little creatures who kept him company.",
+    "I’ll save the Moonstone, Lio. I promise. I’ll restore all four regions to their former glory.",
+    "That night… someone… someone stole the Moonstone!",
+    "By dawn, our friends had turned on us.",
+    "I opened Father’s journal again. Had I missed something?",
+    "His last sketch was of Cloudspire. The next page was blank.",
+    "What did Toto find?",
+    "How do I read the map?",
+    "May I buy a red potion?",
+    "May I try on some outfits?",
+    "Yes, check us in.",
+    "What’s in season?",
+    "We did, thank you!",
+    "Yes, take us upstairs.",
+    "No, thanks.",
+    "I’d like another, please.",
+    "See you later!",
+    "I’ll take one.",
+    "Maybe later."
+  ],
+  "Lio": [
+    "Wait… I know that journal.",
+    "Your father carried it everywhere. He and I mapped Sunvale together.",
+    "He left for Cloudspire years ago. He never came back to finish this map.",
+    "Take it. Fill in the paths as you go. Maybe you’ll find his trail.",
+    "To bring back the Moonstone, free the four temples. Start with the three Sunstones hidden in our cottages.",
+    "I was drawing the village when a blue dragon sneezed on my ink. See that big blue lake? That’s my house.",
+    "Press V and choose Local map. Tap a cottage to zoom in. A check marks a sunstone you’ve collected.",
+    "I’ve left the far side of the marsh blank. You’ll have to draw that bit for me.",
+    "Walk a little way down each fork. Your local map remembers the paths you’ve seen, even after you turn back.",
+    "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
+    "The Moonstone is home! We saved two seats at the feast for you and Toto.",
+    "We appreciate your help. It’s a crazy time we’re living in."
+  ],
+  "Pip": [
+    "Oh, those ears! Toto can hear a honey loaf coming out of the oven from three streets away.",
+    "He dug flour out of a chest at the bakery. There was something shining under it. Take a look inside!",
+    "When the bell rang, every loaf in my oven rose at once. I’ve been giving bread away all morning.",
+    "Look for the spring off the wooden walkways in the marsh. A sip will put you right as rain.",
+    "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
+    "The Moonstone is home! We saved two seats at the feast for you and Toto."
+  ],
+  "Fern": [
+    "Toto has a knack for finding wildmint. He has a knack for rolling in it, too.",
+    "You can buy from me here or in the garden. A red potion costs three coins and restores 2¼ hearts.",
+    "Three little flowers in Gloamwood have started glowing again. They always wake up in the same order.",
+    "Count the sparks floating over the flowers. Start with one spark, then two, then three.",
+    "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
+    "The Moonstone is home! We saved two seats at the feast for you and Toto.",
+    "This one is freshly brewed!",
+    "Let me get one from the shelf.",
+    "Here you go!",
+    "Thank you for your purchase. Best of luck out there!",
+    "A red potion costs three coins and restores two and a quarter hearts."
+  ],
+  "Mira": [
+    "I saved a little fabric from each dress. Shall we make Toto a matching cape?"
+  ],
+  "Nell": [
+    "Would you like the room upstairs? I’ve made up a little bed for Toto beside yours.",
+    "Hope you enjoyed your nap!",
+    "I’m glad! I could hear Toto snoring all the way down here.",
+    "Your room is ready. Shall I take you and Toto upstairs again?"
+  ],
+  "Bram": [
+    "Apples, oranges and pears, all picked right outside the shop!",
+    "There’s a chest by the scale at the grocery. The path to the left of the door leads right to it.",
+    "These trees are full of fruit again. I can barely keep up!",
+    "Fern sells red potions at Wildmint. I always carry one on a long trip.",
+    "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
+    "The Moonstone is home! We saved two seats at the feast for you and Toto."
+  ],
+  "Father": [
+    "“As long as the Moonstone shines, even the loneliest road has a friend.”"
+  ]
+}

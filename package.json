@@ -1,0 +1,22 @@
+{
+  "name": "moonstone-chronicles",
+  "version": "1.0.0",
+  "description": "Explore four regions with Toto and recover the stolen Moonstone in this Three.js adventure.",
+  "scripts": {
+    "test": "node test.js && node test-live.js",
+    "build": "node build.js",
+    "dev": "node dev.js",
+    "lan": "node dev.js --lan",
+    "start": "node dev.js --open"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "rolldown": "^1.2.16"
+  }
+}

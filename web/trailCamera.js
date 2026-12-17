@@ -1,0 +1,109 @@
+import {MathUtils} from 'three'
+import {islands,span,trailheads,origin,summit,entrance,innerGate,door} from './reaches.js'
+
+// Shared with the scenery so the camera respects the shoreline openings.
+export const borders=islands.map((_,area)=>[-1,1].flatMap(side=>[
+ [side*(span+2),0,4,48,true],
+ [side*7.12,22.87,7.12,2.42],
+ ...(area&&trailheads[area]&&Math.sign(trailheads[area].x-origin)===side?
+  [[side*9.5,-23.8,4,3.3],[side*19.5,-23.8,6,3.3]]:[[side*15,-23.8,15,3.3]]),
+ [side*12.34,25.5,20.68,2.94]
+]))
+
+export function trailClearance(area,ready,x,z,yaw,reach){
+ const dx=-Math.sin(yaw),dz=Math.cos(yaw)
+ // Sweep toward the camera. Round the corners and ease in as the ray
+ // grazes an edge so rotating past a rock doesn't snap the view overhead.
+ const rocks=islands[area],desired=reach
+ for(const row of [borders[area],rocks]){
+  for(const wall of row){
+   if(ready&&wall===rocks.at(-1))continue
+   const [cx,cz,w,d]=wall
+   const a=x-cx,b=z-cz
+   if(Math.abs(a)>w/2+reach+1||Math.abs(b)>d/2+reach+1)continue
+   const start=Math.hypot(Math.max(0,Math.abs(a)-w/2),Math.max(0,Math.abs(b)-d/2))
+   // When already up against a wall, allow a parallel pan.
+   const margin=Math.min(.32,start*.6)
+   let previous=start
+   for(let t=.2;t<=reach+.2;t+=.2){
+    const u=Math.max(0,Math.abs(a+t*dx)-w/2)
+    const v=Math.max(0,Math.abs(b+t*dz)-d/2)
+    const gap=Math.hypot(u,v)
+    if(gap>=previous)break
+    if(gap<1){
+     const clearance=Math.max(0,(gap-margin)/(Math.min(start,1)-margin))
+     reach=Math.min(reach,Math.max(.18,t-.55+clearance*desired))
+    }
+    previous=gap
+   }
+  }
+ }
+ return reach
+}
+
+// Aim at her standing eye line without following the head's idle motion.
+export const eyeHeight=1.96
+export function frontOrbit(g,previous,dt){
+ const r=g.reaches
+ const busy=g.moving||g.room>=0||r.temple||g.t<g.swordReady||g.warning||r.strike
+ const facing=busy?0:MathUtils.smoothstep(-Math.cos(g.face+g.yaw),.5,.95)
+ return dt?MathUtils.damp(previous,facing,8,dt):facing
+}
+
+export function trailCamera(camera,g,close,boom,front,dt){
+ const {lerp,smoothstep,damp}=MathUtils
+ const p=g.pos,r=g.reaches,exploring=!!r.trail
+ const dx=Math.sin(g.yaw),dz=-Math.cos(g.yaw)
+ // Look over the roof from afar, then settle low enough to see up the steps.
+ const facingDoor=r.temple?(dz>0?door:r.onward?innerGate:null):g.passage?entrance:null
+ const doorView=facingDoor?(1-smoothstep(Math.hypot(p.x-facingDoor.x,p.z-facingDoor.z),5.5,10))*
+  smoothstep(facingDoor===door?dz:-dz,.64,.953)*(1-front):0
+ const approach=r.temple||r.road?0:
+  smoothstep(-p.z,3,15)*(1-smoothstep(Math.abs(p.x-origin),5,12))*Math.max(0,-dz)*(1-doorView)
+ const follow=close?5:exploring?6.2+8.8*approach:lerp(10,6.6,doorView)
+ const desired=lerp(follow,close?4.6:5.5,front)
+ const safe=exploring&&!r.road?trailClearance(r.area,r.ready,p.x-origin,p.z,g.yaw,desired):desired
+ // Pull in immediately, then glide back out after clearing a ridge.
+ const distance=exploring&&dt?Math.min(safe,damp(Math.min(boom,desired),desired,7,dt)):safe
+ const ratio=distance/desired,z=p.z-distance*dz
+ // Some of the entrance paths have a ridge behind them. Use the same
+ // eye-level view as Sunvale when there is no room for a trailing shot.
+ camera.userData.atDoor=exploring&&doorView>.66&&distance<2.85
+ if(camera.userData.atDoor){
+  camera.position.copy(p)
+  camera.position.y+=eyeHeight
+  camera.rotation.set(-g.pitch,-g.yaw,0,'YXZ')
+  camera.fov=camera.aspect<1?81:62
+  camera.updateProjectionMatrix()
+  return distance
+ }
+ const alpine=r.area===3&&exploring
+ const climb=alpine?1-smoothstep(p.z,17,23):0
+ const groundY=g.groundAt(p.x,p.z)
+ const high=exploring?5.1-.65*climb+4.9*approach:10
+ const pitch=Math.sin(g.pitch)
+ const lift=close?4:lerp(high,4.21,doorView)+(exploring?2.1:5)*pitch
+ // Drop to her level on a front orbit. In tight quarters widen the lens,
+ // then rise over the obstruction if there is no room left for a full shot.
+ const view=front*smoothstep(distance,1.4,2.9)
+ const height=lerp(lerp(6.6-2.55*doorView,lift,ratio),eyeHeight+2.1*pitch,view)
+ const floor=alpine?summit(z)+lerp(2.65,.45,view):-Infinity
+ camera.position.set(p.x-distance*dx,Math.max(groundY+height,floor),z)
+ const ahead=2*ratio*(1-view)
+ let aim=lerp(.54+.55*climb+(close?1.3:2.65)*approach*ratio,eyeHeight-.2,view)
+ aim=lerp(aim,1.86,doorView)
+ // Leave room for the guardian's crown above the warning on the floor.
+ // Lower the sightline as the player turns away or the guardian falls.
+ if(r.chamber===2){
+  const boss=r.boss,x=boss.pos.x-p.x,z=boss.pos.z-p.z
+  const facing=(x*dx+z*dz)/Math.max(.01,Math.hypot(x,z))
+  const active=boss.hp?1:1-smoothstep(g.t-boss.hit,0,.62)
+  aim+=smoothstep(facing,.03,.78)*active*(2.61+.53*smoothstep(x*dx+z*dz,3,8))
+ }
+ camera.lookAt(p.x+ahead*dx,groundY+aim,p.z+ahead*dz)
+ const wide=camera.aspect<1?73:55
+ const fit=2*Math.atan(2.25/distance)*180/Math.PI
+ camera.fov=lerp(wide,MathUtils.clamp(fit,wide,82),view)
+ camera.updateProjectionMatrix()
+ return distance
+}

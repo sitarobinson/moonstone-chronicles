@@ -1,0 +1,406 @@
+import * as T from 'three'
+
+const {sin,cos,sqrt,abs,max,min,exp,PI}=Math
+const {smoothstep}=T.MathUtils
+const bell=x=>exp(-x*x)
+const mix=(a,b,t)=>a+(b-a)*t
+
+// Cross sections of the skull, from the chin to the crown. Sample a smooth
+// profile once so lips, eyelids and brows all sit on the same curved skin.
+// Keep the temples nearly vertical. The widest section sits below the
+// eyes, where the cheek rolls forward and rounds under into the jaw.
+const profile=[
+ [-.366,.004,.006,-.104],[-.359,.089,.091,-.112],[-.334,.183,.179,-.112],
+ [-.296,.269,.255,-.105],[-.25,.33,.306,-.087],[-.201,.369,.337,-.072],
+ [-.157,.379,.349,-.063],[-.116,.375,.352,-.061],[-.075,.365,.353,-.06],
+ [-.022,.362,.354,-.056],[.06,.362,.36,-.046],[.148,.36,.352,-.031],
+ [.225,.349,.327,-.014],[.307,.299,.289,0],[.386,.178,.176,.013],[.43,.007,.009,.005]
+]
+const sections=144
+const rows=Array.from({length:sections+1},(_,i)=>{
+ const y=mix(profile[0][0],profile.at(-1)[0],i/sections)
+ let j=1
+ while(j<profile.length-1&&y>profile[j][0])j++
+ const lo=profile[j-1],hi=profile[j],a=profile[max(0,j-2)],b=profile[min(profile.length-1,j+1)]
+ const d=hi[0]-lo[0],t=(y-lo[0])/d
+ function curve(k){
+  const l=(hi[k]-a[k])/(hi[0]-a[0]),r=(b[k]-lo[k])/(b[0]-lo[0])
+  return mix(lo[k],hi[k],t*t*(3-2*t))+d*t*(1-t)*((1-t)*l-t*r)
+ }
+ return [y,curve(1),curve(2),curve(3)]
+})
+function contour(x,y){
+ // A soft bridge and button nose, with a shallow recess under each brow.
+ return -.016*bell(x/.031)*bell((y+.136)/.024)-.006*bell(x/.028)*bell((y+.093)/.066)
+  -.021*bell((abs(x)-.249)/.115)*bell((y+.201)/.077)+.009*bell((abs(x)-.18)/.113)*bell((y-.007)/.128)
+}
+function depth(x,y){
+ const h=(y-rows[0][0])*sections/(rows[sections][0]-rows[0][0])
+ const k=Math.floor(h),a=rows[k],b=rows[k+1],f=h-k
+ const u=x/mix(a[1],b[1],f)
+ return mix(a[3],b[3],f)-mix(a[2],b[2],f)*sqrt(max(0,1-u*u))+contour(x,y)
+}
+
+// A fine grid with stable topology. Animate only the control surface, never
+// rebuild a geometry or material on a blink.
+function patch(root,cols,lines,mat){
+ const geo=new T.PlaneGeometry(1,1,cols,lines)
+ const p=geo.attributes.position
+ p.setUsage(T.DynamicDrawUsage)
+ const mesh=new T.Mesh(geo,mat)
+ mesh.frustumCulled=false
+ root.add(mesh)
+ return mesh
+}
+function skin(root,tone=0xffe8d3){
+ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.69,emissive:0x9b705b})
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec2 cheekUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   cheekUV=uv;
+   if(position.z>-.15)cheekUV.y+=10.;
+  `)
+  shader.fragmentShader='varying vec2 cheekUV;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float radius=length(cheekUV);
+   float edge=max(.036,fwidth(radius));
+   float blush=1.-smoothstep(.12,1.67+edge,radius);
+   outgoingLight=mix(outgoingLight,vec3(1.12,.14,.19),.46*blush);
+   #include <opaque_fragment>
+  `)
+ }
+ const mesh=patch(root,128,sections,material)
+ const geo=mesh.geometry,p=geo.attributes.position,colors=new Float32Array(3*p.count)
+ const tint=new T.Color(tone),warm=new T.Color(0xf89876),shadow=new T.Color(0xb45850)
+ const jaw=[],cheek=[]
+ rows.forEach(([y,w,d,z0],j)=>{
+  for(let k=0;k<=128;k++){
+   const a=2*PI*(k/128-.5),x=w*sin(a),u=abs(x),front=max(0,cos(a))
+   const z=z0-d*cos(a)+contour(x,y)*smoothstep(front,.1,.5)
+   const index=j*129+k
+   p.setXYZ(index,x,y,z)
+   // Interpolate local cheek coordinates before shading to keep the
+   // painted edges smooth as the cheek lifts and the jaw opens.
+   geo.attributes.uv.setXY(index,(u-.222)/.081,(y+.174+.105*(u-.222))/.045)
+   const cheekGlow=bell((u-.23)/.116)*bell((y+.17)/.074)*front
+   const nose=bell(x/.035)*bell((y+.15)/.022)*front
+   const lid=bell((u-.168)/.112)*bell((y-.06)/.059)*front
+   const c=tint.clone().lerp(warm,.31*(1-front)+.22*cheekGlow+.30*nose)
+   c.lerp(shadow,.23*lid+.36*smoothstep(y,.065,.24)+.31*(1-smoothstep(y,-.37,-.294)))
+   c.lerp(warm,.09*cheekGlow)
+   const tip=bell((x-.006)/.013)*bell((y+.128)/.006)*front
+   c.g+=.41*tip
+   c.b+=.43*tip
+   c.toArray(colors,3*index)
+   jaw.push(0,-.018*(1-smoothstep(y,-.36,-.19)),.009*front*(1-smoothstep(y,-.34,-.22)))
+   cheek.push(0,.005*cheekGlow,-.006*cheekGlow)
+  }
+ })
+ geo.setAttribute('color',new T.BufferAttribute(colors,3))
+ geo.computeVertexNormals()
+ geo.morphTargetsRelative=true
+ geo.morphAttributes.position=[jaw,cheek].map(a=>new T.Float32BufferAttribute(a,3))
+ mesh.updateMorphTargets()
+ mesh.castShadow=mesh.receiveShadow=true
+ return f=>{
+  mesh.morphTargetInfluences[0]=f.part
+  mesh.morphTargetInfluences[1]=max(f.joy,f.smirk*.6,f.hurt)
+ }
+}
+
+const vertexShader=`
+ #ifdef IRIS_COORDINATES
+ attribute vec2 iris;
+ #endif
+ varying vec3 pt;
+ varying vec2 st;
+ void main(){
+  #ifdef IRIS_COORDINATES
+  pt=vec3(iris,0.);
+  #else
+  pt=position;
+  #endif
+  st=uv;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+ }`
+
+// Iris coordinates stay fixed as the lid slides over the cornea. A separate
+// light reflection crosses the moving pupil and the lower pool of colour.
+export function cornea(side,coordinates=false,irisColor=new T.Color(.13,.285,.53)){
+ return new T.ShaderMaterial({
+  side:T.DoubleSide,uniforms:{irisColor:{value:irisColor},sideSign:{value:side},gaze:{value:new T.Vector2()},dilation:{value:1}},
+  defines:coordinates?{IRIS_COORDINATES:1}:{PUPIL_RADIUS:.31},vertexShader,
+  fragmentShader:`
+   varying vec3 pt;
+   varying vec2 st;
+   uniform float sideSign,dilation;
+   uniform vec3 irisColor;
+   uniform vec2 gaze;
+   float disc(float d,float r){
+    float aa=max(.004,fwidth(d)*.57);
+    return 1.-smoothstep(r-aa,r+aa,d);
+   }
+   void main(){
+    #ifdef IRIS_COORDINATES
+    vec2 q=(pt.xy-vec2(.162*sideSign,-.045))/vec2(.092,.118)+vec2(gaze.x,-gaze.y);
+    float r=length(q);
+    float a=atan(q.y,q.x);
+    float light=smoothstep(-.2,.83,-q.y);
+    float strands=.5+.19*cos(33.*a+3.*r)+.16*cos(67.*a-7.*r)+.14*sin(13.*a-.7);
+    vec3 ink=vec3(.012,.006,.023);
+    vec3 iris=mix(vec3(.014,.048,.094),vec3(.09,.71,.75),light*(.60+.51*strands));
+    iris+=vec3(.061,.15,.14)*exp(-pow(abs(r-.70)*18.,2.))*light;
+    iris=mix(iris,ink,smoothstep(.84,1.,r));
+    float pupil=length((q-vec2(0.,.105))*vec2(1.,.89));
+    iris=mix(iris,vec3(.007,.004,.017),disc(pupil,.602*dilation));
+    iris+=vec3(.054,.055,.088)*smoothstep(.18,.87,q.y);
+    vec3 white=mix(vec3(1.08,1.,.89),vec3(.46,.34,.48),smoothstep(.53,1.,st.y));
+    vec3 color=mix(white,iris,disc(r,1.));
+    color*=.63+.37*smoothstep(.0,.22,1.-st.y);
+    vec2 reflected=q-vec2(gaze.x,-gaze.y)*.34;
+    float halo=length((reflected-vec2(.28,.48))*vec2(1.,1.13));
+    color+=vec3(.38,.44,.58)*exp(-halo*5.);
+    color=mix(color,vec3(2.2,2.08,1.89),disc(halo,.232));
+    color+=vec3(1.34,1.78,2.)*disc(length(reflected-vec2(.49,.17)),.069);
+    vec2 point=reflected+vec2(.34,.61);
+    point.x-=point.y*.24;
+    float gleam=min(length(point*vec2(1.,4.4)),length(point*vec2(3.6,1.)));
+    color+=vec3(1.6,1.96,2.18)*disc(gleam,.167);
+    color+=vec3(.3,.83,.88)*disc(length(reflected+vec2(.53,.37)),.057);
+    color+=vec3(.16,.33,.41)*exp(-abs(length(q+vec2(0.,.1))-.73)*49.)*light;
+    #else
+    // The upper lid shades the iris. Let the lower half pick up soft skylight.
+    vec2 q=(pt.xy-vec2(.17*sideSign,-.069))/vec2(.073,.093)+vec2(gaze.x,-gaze.y);
+    // Flatten the bottom of the iris slightly, leaving a fine ink edge.
+    float r=length(q)+.065*smoothstep(.75,1.,-q.y);
+    // A shadow from the upper lid crosses the pupil. Reflections move
+    // less than the iris itself when the character changes her gaze.
+    vec3 ink=vec3(.017,.013,.054);
+    vec3 tint=mix(irisColor,vec3(.22,.31,.57),.11);
+    float light=1.-smoothstep(-.68,.56,q.y);
+    vec3 iris=mix(ink,tint,.07+.73*light);
+    vec2 reflected=q-vec2(gaze.x,-gaze.y)*.32;
+    float sky=reflected.y-.18*reflected.x+.075*reflected.x*reflected.x;
+    iris+=vec3(.083,.092,.16)*smoothstep(.38,.44,sky)*(1.-smoothstep(.52,.98,sky));
+    float pool=-q.y-.79*q.x*q.x;
+    iris+=vec3(.1,.18,.22)*smoothstep(.18,.81,pool);
+    iris=mix(iris,tint*.52+vec3(.39,.46,.49),.81*smoothstep(.66,.79,pool));
+    iris=mix(iris,ink,smoothstep(.84,.995,r)*(.83-.51*light));
+    float pupil=length((q-vec2(0.,.025))*vec2(1.,.79))/dilation;
+    iris*=1.-disc(pupil,PUPIL_RADIUS);
+    float mask=disc(r,1.);
+    vec3 white=mix(vec3(.99,.94,.9),vec3(.51,.36,.44),smoothstep(.57,1.,st.y));
+    vec3 color=mix(white,iris,mask);
+    #ifdef SMALL_CATCHLIGHTS
+    float glint=length((reflected-vec2(-.42,.39))*vec2(.9,1.));
+    color+=vec3(.16,.18,.22)*exp(-glint*8.);
+    color=mix(color,vec3(1.1,1.06,1.),disc(glint,.105));
+    color+=vec3(.47,.52,.58)*disc(length(reflected-vec2(-.59,.13)),.054);
+    #else
+    float halo=length((reflected-vec2(.15,.65))*vec2(.91,1.));
+    color+=vec3(.21,.26,.33)*exp(-halo*6.);
+    color=mix(color,vec3(1.,1.03,1.12),disc(halo,.122));
+    vec2 glint=reflected-vec2(.69,-.54);
+    glint.y-=glint.x*.52;
+    color+=vec3(1.02,1.05,1.1)*disc(length(glint*vec2(.89,1.32)),.145);
+    color+=vec3(.69,.81,.92)*disc(length(reflected+vec2(.65,.28)),.045);
+    color+=vec3(.28,.36,.44)*disc(length(reflected+vec2(.37,.55)),.032);
+    #endif
+    #endif
+    gl_FragColor=vec4(color,1.);
+    #ifndef IRIS_COORDINATES
+    // Let the white fade into the cheek and the inner corner.
+    gl_FragColor.a=max(mask,.9*smoothstep(0.,.34,st.y)*smoothstep(.02,.41,st.x));
+    #endif
+    #include <colorspace_fragment>
+   }`
+ })
+}
+
+// Thin tapered ribbons follow the motion of the upper lid, lash tips and brow.
+function stroke(root,mat,steps=36){
+ const mesh=patch(root,steps,1,mat)
+ const p=mesh.geometry.attributes.position
+ return (sample,visible=true)=>{
+  mesh.visible=visible
+  if(!visible)return
+  let lastX,lastY,lastZ,lastWidth
+  for(let i=0;i<=steps;i++){
+   const [x,y,z,w]=sample(i/steps)
+   const dx=x-lastX,dy=y-lastY
+   if(i){
+    const scale=1/Math.hypot(dx,dy)
+    const vertex=(k,cx,cy,cz,r)=>{
+     p.setXYZ(k,cx-dy*scale*r,cy+dx*scale*r,cz)
+     p.setXYZ(k+steps+1,cx+dy*scale*r,cy-dx*scale*r,cz)
+    }
+    if(i===1)vertex(0,lastX,lastY,lastZ,lastWidth)
+    vertex(i,x,y,z,w)
+   }
+   lastX=x;lastY=y;lastZ=z;lastWidth=w
+  }
+  p.needsUpdate=true
+ }
+}
+
+// Precompute the two lash silhouettes along the same eyelid curve.
+// A smooth lash follows the arch without the high crest or outer flicks.
+const eyeColumns=56
+const wingedLashes=Array.from({length:eyeColumns+1},(_,i)=>{
+ const t=i/eyeColumns,arc=sin(PI*t)
+ const peak=(at,width)=>max(0,1-abs(t-at)/width)
+ const crest=peak(.518,.036),wing=peak(.839,.161),tip=peak(.804,.027)
+ const reach=.048*wing+.009*tip
+ const rise=(.03+.021*t)*arc+.01*wing+.009*tip+.011*crest
+ return {u:-cos(t*PI),arc,reach,rise}
+})
+
+const smoothLashes=wingedLashes.map(({u,arc})=>({
+ u,arc,reach:0,rise:(.021+.005*u)*arc
+}))
+
+function eye(root,s,ink,brow,crease,irisColor,{older,shortLashes}){
+ const lashProfile=shortLashes?smoothLashes:wingedLashes
+ if(older){
+  for(const j of [0,1])stroke(root,crease,12)(t=>{
+   const x=s*(.274+.054*t),y=-.121-.022*j+(.017-.018*j)*t*t
+   return [x,y,depth(x,y)-.004,.0035*sin(PI*t)]
+  })
+ }
+ const cols=eyeColumns,lines=26,center=.166,radius=.102
+ const eye=patch(root,cols,lines,cornea(s,false,irisColor))
+ if(shortLashes){
+  eye.material.defines.SMALL_CATCHLIGHTS=1
+  eye.material.defines.PUPIL_RADIUS=.215
+ }
+ eye.material.transparent=true
+ eye.material.depthWrite=false
+ eye.material.forceSinglePass=true
+ const positions=eye.geometry.attributes.position
+ const arch=stroke(root,brow),fold=stroke(root,crease)
+ const pinch=stroke(root,ink,20)
+ const lashes=patch(root,cols,3,ink).geometry.attributes.position
+ return f=>{
+  const shut=f.shut
+  const open=1-shut
+  const lift=s>0?f.smirk:0
+  const low=s<0?f.smirk:0
+  const squeeze=f.resolve*.33+f.hurt*.45+low*.154+f.joy*.035
+  const wide=.105*f.alarm-.035*f.curious
+  function edge(u,top){
+   const arc=sqrt(max(0,1-u*u))
+   // A high inner corner, an arch over the pupil and a lower outer corner.
+   // Both edges share the same seam so the opening collapses on a blink.
+   const seam=mix(-.063+.006*u+(-.017+.048*f.joy)*arc,-.064+.036*u+.008*arc,f.hurt)
+   const corner=-.056-.021*u
+   const y=top?corner+(.075*(1+wide-squeeze)+(.017+.025*f.resolve)*u)*arc**1.14:
+    corner+(-.102+.008*f.joy+.012*low-.01*f.alarm+.022*u)*arc**.84
+   return mix(seam,y,open)
+  }
+  function surface(x,y){
+   const u=(s*x-center)/radius,v=(y+.069)/.111
+   return depth(x,y)-.005-.023*max(0,1-u*u-v*v)
+  }
+  eye.visible=open>.021
+  eye.material.uniforms.gaze.value.set(.30*f.lookX,.245*f.lookY)
+  eye.material.uniforms.dilation.value=1+.078*f.joy-.089*f.alarm
+  for(let i=0;i<=cols;i++){
+   const {u,arc,reach,rise}=lashProfile[i]
+   const x=s*(center+radius*u),hi=edge(u,true),lo=edge(u,false)
+   if(eye.visible){
+    for(let j=0;j<=lines;j++){
+     const y=mix(hi,lo,j/lines)
+     positions.setXYZ(j*(cols+1)+i,x,y,surface(x,y))
+    }
+   }
+   // Follow the curvature of the cheek, even across the widest part.
+   for(let j=0;j<=3;j++){
+    const v=j/3,lx=x+s*reach*v*(.45+.55*open)
+    const ly=hi-.002*arc+v*mix((.017+.01*f.hurt)*arc,rise,open)
+    lashes.setXYZ(j*(cols+1)+i,lx,ly,surface(lx,ly)-.005)
+   }
+  }
+  positions.needsUpdate=eye.visible
+  lashes.needsUpdate=true
+  // The cheek pushes up against a tightly shut lid during a wince.
+  pinch(t=>{
+   const u=-.76+1.57*t,x=s*(center+radius*u)
+   const y=edge(-.76,false)-.035*t+.008*sin(PI*t)
+   return [x,y,surface(x,y)-.011,.008*sin(PI*t)**.6*smoothstep(shut,.7,1)*f.hurt]
+  },shut>.7&&f.hurt>0)
+  fold(t=>{
+   const u=1.13*t-.93,x=s*(center+radius*u)
+   const gap=shortLashes?.023+.01*t:.034+.02*t
+   const y=edge(u,true)+mix(gap,.006+.02*t,shut)
+   return [x,y,depth(x,y)-.004,.0026*sin(PI*t)]
+  })
+  arch(t=>{
+   const x=s*(.072+.174*t-.021*f.hurt*(1-t))
+   const y=.109+.022*sin(PI*(t+.04))+.006*t+.026*f.alarm+.017*f.curious+.038*lift-.012*low
+     +(.051*f.resolve-.02*f.alarm)*(t-.78)-.013*shut+f.hurt*(.024-.092*t-.023*sin(PI*t))
+   return [x,y,depth(x,y)-.007,.0006+(older?.014:.005+.004*f.hurt)*sin(PI*t)**.64*(1.2-.52*t)]
+  })
+ }
+}
+
+function mouth(root){
+ const cols=44,lines=16
+ const mat=new T.ShaderMaterial({
+  side:T.DoubleSide,uniforms:{open:{value:0},joy:{value:0},hurt:{value:0}},vertexShader,
+  fragmentShader:`
+   varying vec2 st;
+   uniform float open,joy,hurt;
+   void main(){
+    float x=2.*st.x-1.,y=1.-st.y;
+    float tongue=smoothstep(.42-.23*joy,.46-.23*joy,y-.27*x*x+.02*x);
+    vec3 interior=mix(vec3(.29,.002,.011),vec3(.49,.016,.054),y);
+    vec3 lip=mix(vec3(.61,.003,.032),vec3(1.05,.051,.11),y);
+    vec3 color=mix(interior,lip,tongue);
+    float teeth=1.-smoothstep(.46,.53,y+.22*x*x-.07*x);
+    color=mix(color,mix(interior,vec3(1.,.87,.8),teeth),hurt);
+    float border=smoothstep(.0,.095,min(y,1.-y))*smoothstep(.0,.15,1.-abs(x));
+    gl_FragColor=vec4(mix(vec3(.148,.019,.03),color,open*border),1.);
+    #include <colorspace_fragment>
+   }`
+ })
+ const lips=patch(root,cols,lines,mat)
+ const p=lips.geometry.attributes.position
+ const highlight=stroke(root,new T.MeshBasicMaterial({color:0xffccaa,side:T.DoubleSide}),16)
+ return f=>{
+  const {part,smile,width,smirk}=f
+  const h=.005+(.111+.029*f.joy)*part
+  const y0=-.214+.025*part-.006*smile
+  mat.uniforms.open.value=smoothstep(part,0,.19)
+  mat.uniforms.joy.value=f.joy
+  mat.uniforms.hurt.value=f.hurt
+  const join=u=>y0+.032*smile*u*u+.024*smirk*max(0,u)**2-.006*smirk*min(0,u)**2+.007*f.hurt*sin(4*u)
+  function z(x,y){
+   return depth(x,y+.018*part*(1-smoothstep(y,-.376,-.19)))-.0045
+  }
+  for(let i=0;i<=cols;i++){
+   const u=i/cols*2-1,x=width*u
+   const taper=max(0,1-u*u)**mix(.83,.53,max(f.alarm,f.joy))
+   const top=join(u)+(.002+.012*part+.012*f.alarm+.054*f.joy)*taper
+   const bottom=join(u)-h*taper
+   for(let j=0;j<=lines;j++){
+    const y=mix(top,bottom,j/lines)
+    p.setXYZ(j*(cols+1)+i,x,y,z(x,y))
+   }
+  }
+  p.needsUpdate=true
+  highlight(t=>{
+   const x=(t-.31)*.031,y=y0-h-.009+.003*t*t
+   return [x,y,z(x,y),.0017*sin(PI*t)]
+  })
+ }
+}
+
+export function createFace(head,scale,tone,irisColor,features={}){
+ const {older}=features
+ const root=new T.Group()
+ root.scale.setScalar(scale)
+ head.add(root)
+ const matte=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide})
+ const colors=[matte(0x372433),matte(older?0x675964:0x56222a),matte(older?0x964e3d:0xc36c63),irisColor,features]
+ const parts=[skin(root,tone),eye(root,-1,...colors),eye(root,1,...colors),mouth(root)]
+ return face=>{for(const update of parts)update(face)}
+}
