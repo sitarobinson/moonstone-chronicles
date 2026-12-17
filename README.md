@@ -25,7 +25,10 @@ Open **Esc → Music player** to [listen to all five tracks](http://127.0.0.1:51
 
 ## Opening cinematic
 
-<!-- Replace this comment with the GitHub video attachment URL for Previews/intro.mp4 on its own line. -->
+https://github.com/user-attachments/assets/66608dbd-f92e-4f9b-a408-9d54bab557d6
+
+
+
 
 [Replay the introduction on the local server](http://127.0.0.1:5173/?intro) or choose **Begin story** on your first visit. Press **Space** to advance or **Esc** to skip.
 
