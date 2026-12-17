@@ -4,7 +4,7 @@ Follow a traveler and her dog, Toto, across four regions to recover the stolen M
 
 ![The traveler and Toto on the road to the Temple of Dawn in Sunvale](Previews/Village.png)
 
-[Play](#getting-started) · [Controls](#controls) · [Screenshots](#screenshots) · [Temples](#the-four-temples) · [Character studio](#character-studio) · [Development](#development)
+[Play](#getting-started) · [Intro](#opening-cinematic) · [Regions](#the-four-regions) · [Controls](#controls) · [Screenshots](#screenshots) · [Temples](#the-four-temples) · [Character studio](#character-studio) · [Development](#development)
 
 ## Getting started
 
@@ -19,13 +19,35 @@ npm start
 
 The server opens [the game](http://127.0.0.1:5173/) in your browser. If port 5173 is busy, use the address printed in the terminal. To use a preview link on another port, append its query string, such as `?studio=wisp`, to that address. Stop the server with **Ctrl+C**.
 
-Choose **Begin story** on your first visit. Press **Space** to advance or **Esc** to skip. [Replay the introduction](http://127.0.0.1:5173/?intro) anytime. Reloading or pressing **R** starts a new adventure. Your progress lasts for the current session.
+Reloading or pressing **R** starts a new adventure. Your progress lasts for the current session.
 
 Open **Esc → Music player** to [listen to all five tracks](http://127.0.0.1:5173/?music) and adjust music separately from sound effects. The game synthesizes the score locally. The introduction and Sunvale conversations have captions and offline voices.
 
+## Opening cinematic
+
+<!-- Replace this comment with the GitHub video attachment URL for Previews/intro.mp4 on its own line. -->
+
+[Replay the introduction on the local server](http://127.0.0.1:5173/?intro) or choose **Begin story** on your first visit. Press **Space** to advance or **Esc** to skip.
+
+## The four regions
+
+Follow the traveler and Toto from Sunvale to Cloudspire. Defeating each of the first three [temple guardians](#the-four-temples) opens the next crossing. Leave through the temple’s south doorway, then follow the compass to the trail along the northern boundary.
+
+| Arrival | Where to go |
+| --- | --- |
+| [![The traveler and Toto on Sunvale’s cobbled street between the bakery and fruit trees](Previews/Sunvale.png)](Previews/Sunvale.png) | **Sunvale** · Region 1<br>Search the cottages for three sunstones to open the Temple of Dawn. When the bell rings, take the west trail. |
+| [![Fireflies over the wooden footbridges of Firefly Marsh](Previews/FireflyMarsh.png)](Previews/FireflyMarsh.png) | **Firefly Marsh** · Crossing<br>At the first fork, go left for the spring or right to cross the marsh toward Gloamwood. |
+| [![A purple path between glowing mushrooms at the entrance to Gloamwood](Previews/Gloamwood.png)](Previews/Gloamwood.png) | **Gloamwood** · Region 2<br>Light the flower with one spark first, then the ones with two and three. After the Lantern Crypt, take the east trail. |
+| [![Giant lily pads branching across Lotus Delta](Previews/LotusDelta.png)](Previews/LotusDelta.png) | **Lotus Delta** · Crossing<br>Explore both branches of the lily pad trail. Step on both pink seed beds to grow the last bridge to Orchid Wilds. |
+| [![Rain falling on the fork in the trail through Orchid Wilds](Previews/OrchidWilds.png)](Previews/OrchidWilds.png) | **Orchid Wilds** · Region 3<br>Defeat the Orchid Wisps in the southwest and northeast ruins to open the Rain Temple. Take the west trail into the mountains. |
+| [![Snow falling over the icy stone bridges at Frostwind Pass](Previews/FrostwindPass.png)](Previews/FrostwindPass.png) | **Frostwind Pass** · Crossing<br>Take the left bridge first. Follow the icy bridges back to the middle, then head north toward Cloudspire. |
+| [![The traveler and Toto arriving among the snowy pines and blue crystals of Cloudspire](Previews/Cloudspire.png)](Previews/Cloudspire.png) | **Cloudspire** · Region 4<br>Light the beacons on both ridges and climb to the Sky Temple. Defeat the Aurora Lynx and claim the Moonstone at the altar. |
+
+Press **V** and choose another region you’ve visited to travel straight to its entrance with Toto.
+
 ## Screenshots
 
-Select an image to open it at full resolution. These pictures come from the game’s Three.js scenes and character studio. The `Previews/` folder is for documentation only. You can play, build and test without it.
+Select any screenshot to open it at full resolution. These pictures come from the game’s Three.js scenes and character studio. The `Previews/` folder is for documentation only. You can play, build and test without it.
 
 | Explore | Screenshots |
 | --- | --- |
@@ -33,7 +55,7 @@ Select an image to open it at full resolution. These pictures come from the game
 | Sunvale | [Village square](Previews/Village.png) · [Running with Toto](Previews/run.png) · [Pip at Honeycomb Bakery](Previews/inside.png) |
 | The traveler and Toto | [Celebration](Previews/close.png) · [A glance at Toto](Previews/HeroineGlance.png) · [Facial expressions](Previews/HeroinePortrait.png) |
 | Creatures | [Roaming monsters](Previews/Roaming.png) · [Dragon expressions](Previews/DragonExpressions.png) |
-| Across the regions | [Crossings and the marsh map](Previews/Crossings.png) · [Temple puzzles](Previews/TemplePuzzles.png) |
+| Across the regions | [All seven arrivals](#the-four-regions) · [Crossings and the marsh map](Previews/Crossings.png) · [Temple puzzles](Previews/TemplePuzzles.png) |
 | Temple encounters | [Rivals](Previews/TempleRivals.png) · [Guardian battles](Previews/FourTemples.png) · [Full temple cast](Previews/TempleCast.png) |
 
 ## Controls
@@ -102,15 +124,15 @@ Touching a living monster costs half a heart. You have 0.9 seconds after a hit t
 
 Meet the Orchid Wisps at the [southwest ruin](http://127.0.0.1:5173/?region=3&wisp) and [northeast ruin](http://127.0.0.1:5173/?region=3&wisp=2), or inspect their idle, attack and hit animations in the [studio](http://127.0.0.1:5173/?studio=wisp).
 
-Preview [Gloamwood](http://127.0.0.1:5173/?region=2), [Orchid Wilds](http://127.0.0.1:5173/?region=3) or [Cloudspire](http://127.0.0.1:5173/?region=4) at the start of each region. Preview the outdoor routes with `?crossing=1`, `?crossing=2` or `?crossing=3`. Mist hides distant paths. Explored ground stays on the local map until restart.
+With the [local server](#getting-started) running, preview [Sunvale](http://127.0.0.1:5173/?region=1), [Gloamwood](http://127.0.0.1:5173/?region=2), [Orchid Wilds](http://127.0.0.1:5173/?region=3) or [Cloudspire](http://127.0.0.1:5173/?region=4). The links below start you on each crossing.
 
-The south doorway always returns you to the temple steps. Each of the first three bosses unlocks a separate trail along the northern boundary. Follow the compass through the open gate and onto the bridge. Walk north across the water to enter the next region or south to backtrack. Visit the spring on each crossing once for full health and stamina.
+Walk north across the water to enter the next region or south to backtrack. Mist hides distant paths, but explored ground stays on the local map until restart. Visit the spring on each crossing once for full health and stamina.
 
-- **Firefly Marsh** connects Sunvale and Gloamwood by wooden footbridges.
-- **Lotus Delta** connects Gloamwood and Orchid Wilds by giant lily pads. Step on both pink seed beds to grow the final bridge.
-- **Frostwind Pass** connects Orchid Wilds and Cloudspire by icy stone bridges.
+- [**Firefly Marsh**](http://127.0.0.1:5173/?crossing=1) connects Sunvale and Gloamwood by wooden footbridges.
+- [**Lotus Delta**](http://127.0.0.1:5173/?crossing=2) connects Gloamwood and Orchid Wilds by giant lily pads. Step on both pink seed beds to grow the final bridge.
+- [**Frostwind Pass**](http://127.0.0.1:5173/?crossing=3) connects Orchid Wilds and Cloudspire by icy stone bridges.
 
-Temples stay open for revisits. Walk south out of a region to backtrack through the previous crossing. Choose Sunvale on the world map to go straight home.
+Temples stay open for revisits. Choose Sunvale on the world map to go straight home.
 
 ## Character studio
 
