@@ -1,17 +1,20 @@
-import * as T from 'three'
+import {
+ Color,DirectionalLight,Fog,Frustum,Group,HemisphereLight,MathUtils,Matrix4,Mesh,
+ MeshBasicMaterial,PerspectiveCamera,PlaneGeometry,Scene,Vector3,WebGLRenderTarget
+} from 'three'
 import {gate,entrance,shrine} from './reaches.js'
 
 // Reuse the destination's actual scenery. A single short view down the
 // passage keeps the other region's terrain and sky behind the door frame.
 export function doorway(renderer,createMonsters){
  if(!renderer)return ()=>{}
- const target=new T.WebGLRenderTarget(320,416)
- const glass=new T.MeshBasicMaterial({map:target.texture,fog:false})
- const view=new T.Scene(),eye=new T.PerspectiveCamera(54,320/416,.08,84)
- const sun=new T.DirectionalLight(0xffead0,2.5)
- const actors=new T.Group(),pose=createMonsters(actors)
- view.add(sun,new T.HemisphereLight(0xe4eeff,0xffc6b9,2),actors)
- const corner=new T.Vector3(),matrix=new T.Matrix4(),frustum=new T.Frustum()
+ const target=new WebGLRenderTarget(320,416)
+ const glass=new MeshBasicMaterial({map:target.texture,fog:false})
+ const view=new Scene(),eye=new PerspectiveCamera(54,320/416,.08,84)
+ const sun=new DirectionalLight(0xffead0,2.5)
+ const actors=new Group(),pose=createMonsters(actors)
+ view.add(sun,new HemisphereLight(0xe4eeff,0xffc6b9,2),actors)
+ const corner=new Vector3(),matrix=new Matrix4(),frustum=new Frustum()
  let screen,previous,last=-1,angle=0
  return (game,camera,current,dawn,village,sheet)=>{
   if(screen){screen.visible=false;screen=null}
@@ -26,9 +29,9 @@ export function doorway(renderer,createMonsters){
   portal.updateWorldMatrix(true,false)
   const local=portal.worldToLocal(corner.copy(camera.position))
   if(local.z<=z)return
-  const shift=T.MathUtils.clamp(local.x/(local.z-z),-.62,.62)
+  const shift=MathUtils.clamp(local.x/(local.z-z),-.62,.62)
   if(!portal.userData.view){
-   const plane=new T.Mesh(new T.PlaneGeometry(3.32,5.46-y),glass)
+   const plane=new Mesh(new PlaneGeometry(3.32,5.46-y),glass)
    plane.name='Beyond the doorway'
    plane.position.set(0,(5.46+y)/2,z+.012)
    portal.add(plane)
@@ -46,8 +49,8 @@ export function doorway(renderer,createMonsters){
   if(previous===source.id&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
   previous=source.id;last=game.t;angle=shift
   const sky=south?[0x88cbed,0x392858,0x429890,0x95caf0][i]:0x211c37
-  view.background=new T.Color(sky)
-  view.fog=new T.Fog(sky,south?10:18,south?42:36)
+  view.background=new Color(sky)
+  view.fog=new Fog(sky,south?10:18,south?42:36)
   const x=south&&!i?gate.x:0,h=south?(i?i===3?14:0:gate.y):0
   const start=south?entrance.z+.38:7.82,forward=south?1:-1
   // Flick and Flare guard opposite sides of the gallery.

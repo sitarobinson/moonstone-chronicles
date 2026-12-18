@@ -1,4 +1,8 @@
-import * as T from 'three'
+import {
+ BackSide,Color,DataTexture,DataUtils,DirectionalLight,EquirectangularReflectionMapping,FogExp2,
+ HalfFloatType,HemisphereLight,LinearFilter,MathUtils,Mesh,RGBAFormat,ShaderMaterial,
+ SphereGeometry,Vector3
+} from 'three'
 import {landing} from './reaches.js'
 
 // The same warm sky and cool horizon light the varnish, silk and metal.
@@ -6,29 +10,29 @@ import {landing} from './reaches.js'
 // even in the shade of an eave.
 function reflections(){
  const w=256,h=128,pixels=new Uint16Array(w*h*4)
- const sun=new T.Vector3(-.4,.83,.45).normalize()
- const direction=new T.Vector3()
+ const sun=new Vector3(-.4,.83,.45).normalize()
+ const direction=new Vector3()
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const a=(x/w-.5)*2*Math.PI,b=(y/h-.5)*Math.PI
   direction.set(Math.cos(b)*Math.cos(a),Math.sin(b),Math.cos(b)*Math.sin(a))
   const t=direction.y
-  const sky=new T.Color(0xffdfbc).lerp(new T.Color(0x79caff),Math.max(0,t))
-  if(t<0)sky.lerp(new T.Color(0xb18369),Math.min(1,-t*4))
+  const sky=new Color(0xffdfbc).lerp(new Color(0x79caff),Math.max(0,t))
+  if(t<0)sky.lerp(new Color(0xb18369),Math.min(1,-t*4))
   const panel=Math.max(0,direction.dot(sun))**36*6+
     (t>.15&&t<.67&&Math.cos(4*a)>.72?2:0)
   sky.multiplyScalar(t<0?.21:.49).addScalar(panel)
   const offset=4*(y*w+x)
-  for(const [i,c] of [sky.r,sky.g,sky.b,1].entries())pixels[offset+i]=T.DataUtils.toHalfFloat(c)
+  for(const [i,c] of [sky.r,sky.g,sky.b,1].entries())pixels[offset+i]=DataUtils.toHalfFloat(c)
  }
- const texture=new T.DataTexture(pixels,w,h,T.RGBAFormat,T.HalfFloatType)
- texture.mapping=T.EquirectangularReflectionMapping
- texture.minFilter=texture.magFilter=T.LinearFilter
+ const texture=new DataTexture(pixels,w,h,RGBAFormat,HalfFloatType)
+ texture.mapping=EquirectangularReflectionMapping
+ texture.minFilter=texture.magFilter=LinearFilter
  texture.needsUpdate=true
  return texture
 }
 function skydome(clock){
- const material=new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{clock},
+ const material=new ShaderMaterial({
+  side:BackSide,depthWrite:false,uniforms:{clock},
   vertexShader:`varying vec3 vDir;
    void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 vDir;
@@ -63,17 +67,17 @@ function skydome(clock){
     #include <colorspace_fragment>
    }`
  })
- const mesh=new T.Mesh(new T.SphereGeometry(164,36,24),material)
+ const mesh=new Mesh(new SphereGeometry(164,36,24),material)
  mesh.renderOrder=50
  return mesh
 }
 
 export function light(scene,renderer,studio=false){
  const clock={value:0}
- if(studio)scene.background=new T.Color(0xc5c4d3)
- else scene.fog=new T.FogExp2(0xbedff3,.0125)
+ if(studio)scene.background=new Color(0xc5c4d3)
+ else scene.fog=new FogExp2(0xbedff3,.0125)
  const sky=skydome(clock)
- const sun=new T.DirectionalLight(0xffe5c2,2.84)
+ const sun=new DirectionalLight(0xffe5c2,2.84)
  sun.position.set(-18,41,34)
  sun.castShadow=true
  const max=renderer.capabilities.maxTextureSize
@@ -82,8 +86,8 @@ export function light(scene,renderer,studio=false){
  Object.assign(sun.shadow.camera,{left:-26,right:26,bottom:-27,top:27,near:.5,far:116})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.000095;sun.shadow.normalBias=.018;sun.shadow.radius=2.25
- const bounce=new T.HemisphereLight(0xc6deff,0xffb796,1.15)
- const rim=new T.DirectionalLight(0xffe9cc,1.01)
+ const bounce=new HemisphereLight(0xc6deff,0xffb796,1.15)
+ const rim=new DirectionalLight(0xffe9cc,1.01)
  rim.position.set(8,11,-16)
  scene.add(sky,sun,sun.target,bounce,rim)
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
@@ -100,7 +104,7 @@ export function light(scene,renderer,studio=false){
   const inside=!studio&&g.reaches.temple
   // Raise the sun over the first deck so shadows stay closer to the trees.
   const marsh=g.reaches.road&&g.reaches.area===0
-  const trail=!studio&&g.reaches.trail?(marsh?T.MathUtils.smoothstep(landing.z-g.pos.z,0,6):1):0
+  const trail=!studio&&g.reaches.trail?(marsh?MathUtils.smoothstep(landing.z-g.pos.z,0,6):1):0
   const reach=1-.55*trail
   sun.position.set(-18*reach,41,34*reach).add(sun.target.position)
   sun.shadow.intensity=1-.62*trail

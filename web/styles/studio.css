@@ -1,0 +1,108 @@
+#studio{
+ position:absolute;inset:0;pointer-events:none;color:#fff5da;font:14px system-ui;text-shadow:none;
+ --edge:1px solid #e6c59273;--sun:#ffd689;--night:#21162eef;
+}
+#studio button,#studio a{
+ font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;
+ justify-content:center;text-decoration:none;
+}
+#studio .barrel{background:var(--night);box-shadow:0 6px 28px #21102b50;border:var(--edge);border-radius:19px;pointer-events:auto}
+#studio header{
+ position:absolute;top:18px;left:20px;right:20px;display:grid;grid-template-columns:1fr auto auto;
+ align-items:start;gap:10px;z-index:1;
+}
+#studio .caption{justify-self:start;padding:11px 17px;min-width:155px}
+#studio .caption small{
+ display:block;font:600 10px system-ui;letter-spacing:.15em;color:var(--sun);
+ text-transform:uppercase;white-space:nowrap;
+}
+#studio h1{font:26px Georgia;letter-spacing:.01em;margin:4px 0 0;color:#fff4df}
+#studio #picker{display:flex;align-items:center;gap:6px;margin:4px -6px -2px}
+#studio #picker button{color:var(--sun);font:26px/1 Georgia;padding:2px 7px}
+#studio select{cursor:pointer;min-width:152px;background:transparent;border:0;color:#fff4df;font:21px Georgia}
+#studio option,#studio optgroup{color:#fff4df;background:#251e39;font:15px system-ui}
+#studio optgroup{color:var(--sun)}
+#studio .views{display:flex;gap:4px;padding:5px;border-radius:28px}
+#studio .cameraTools{position:relative;justify-self:end}
+#studio .cameraTools summary{padding:13px 16px;border-radius:24px;list-style:none;cursor:pointer}
+#studio .cameraTools summary::-webkit-details-marker{display:none}
+#studio .cameraTools summary::after{content:' ▾';color:var(--sun)}
+#studio .cameraTools summary:hover,#studio .cameraTools[open] summary{color:var(--sun)}
+#studio .cameraTools .angles{position:absolute;top:calc(100% + 7px);right:0;display:grid;gap:4px;padding:6px;min-width:134px}
+#studio #recenter{position:absolute;right:0;top:calc(100% + 6px);padding:8px 13px;color:var(--sun)}
+#studio #recenter:hover{background:#382945}
+#studio details[open]+#recenter{display:none}
+#studio button,#studio a{padding:8px 13px;border-radius:24px;white-space:nowrap}
+#studio button:hover,#studio a:hover{background:#fff1d51c}
+#studio [aria-pressed=true],#studio [aria-pressed=true]:hover{background:var(--sun);color:#29152d;font-weight:600}
+#studio .dock{
+ position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;
+ max-width:96vw;padding:11px 15px 9px;
+}
+#studio nav{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
+#studio nav[hidden]{display:none}
+#studio kbd{margin:0 7px 0 0;opacity:.68;font:11px system-ui;color:inherit}
+#studio .dock{min-width:min(595px,96vw)}
+#studio .playback{border-top:1px solid #e3b46740;margin-top:9px;padding-top:7px;display:flex;align-items:center;gap:9px}
+#studio #toggle{background:var(--sun);color:#20142e;width:32px;height:32px;padding:0}
+#studio svg{width:14px;height:14px;fill:currentColor}
+#studio #playhead{flex:1;min-width:32px;accent-color:var(--sun);cursor:pointer;height:19px;touch-action:none}
+#studio output{font:12px ui-monospace,monospace;color:var(--sun);min-width:44px}
+#studio #cycle,#studio #speed{padding:5px 10px;font-size:13px}
+#studio #listen{padding:5px;color:var(--sun)}
+#studio #listen svg{width:18px;height:18px}
+#studio .note{font-size:11px;opacity:.78}
+@media(max-width:1020px){
+ #studio{font-size:12px}
+ #studio button,#studio a{padding:6px 9px}
+ #studio .note{display:none}
+ #studio nav button{flex:1;padding:5px 6px}
+ #studio header{left:10px;right:10px;top:10px}
+ #studio .dock{bottom:9px;padding:7px 10px}
+ #studio .views{flex-wrap:wrap;justify-content:center}
+ #studio .cameraTools summary{padding:11px 12px}
+ #studio select{font-size:17px;min-width:124px}
+}
+@media(max-width:800px){
+ #studio nav{display:flex}
+ #studio nav button{min-width:17%}
+ #studio header{grid-template-columns:auto auto;justify-content:center;align-items:center;gap:7px}
+ #studio .views{grid-column:1/-1;grid-row:1;justify-self:center}
+ #studio .caption{grid-row:2;justify-self:center}
+ #studio .caption:has(~.cameraTools[hidden]){grid-column:1/-1}
+ #studio .caption{display:flex;align-items:center;gap:12px;border-radius:14px}
+ #studio #picker{margin:0}
+ #studio h1{margin:0}
+ #studio kbd{display:none}
+ #studio nav button{padding:7px 1px;font-size:11px}
+ #studio .dock{width:96vw}
+ #studio .views{gap:0}
+ #studio .caption{padding:7px 11px;min-width:92px}
+ #studio .caption small{font-size:8px}
+ #studio h1{font-size:18px}
+ #studio .playback{gap:4px}
+ #studio .views button,#studio .views a{padding:6px 8px}
+}
+@media(max-width:485px){
+ #studio .views a{display:none}
+ #studio .caption{min-width:80px}
+ #studio .views button{padding:6px}
+ #studio .caption:has(#take[hidden]){display:block}
+ #studio .caption:has(#take[hidden]) small{text-align:center}
+ #studio .cameraTools summary{padding:9px}
+ #studio #cycle,#studio #speed{padding:5px}
+}
+@media(max-width:350px){
+ #studio .views button{font-size:11px;padding:6px 3px}
+}
+@media(max-height:490px){
+ #studio .dock{padding:5px 8px;bottom:4px}
+ #studio nav{display:flex}
+ #studio .playback{margin-top:3px;padding-top:3px}
+ #studio kbd{display:none}
+ #studio h1{font-size:18px}
+ #studio .caption{padding:5px 10px}
+ #studio .views{gap:0}
+ #studio .views button,#studio .views a{padding:5px}
+ #studio .note{display:none}
+}

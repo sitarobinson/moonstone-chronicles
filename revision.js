@@ -1,1 +1,1 @@
-window.sunvaleRevision?.("9fbdacd89627b0f7")
+window.sunvaleRevision?.("bea06e252c1100eb")

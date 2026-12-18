@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {BufferGeometry,Float32BufferAttribute} from 'three'
 import {mesh,V} from '../world.js'
 
 // Round a closed quad surface with Catmull-Clark subdivision. Adjacent
@@ -97,8 +97,8 @@ function sculpt(side,pose){
  join(thumb,end)
  cap(end)
  const surface=smooth(smooth({points,faces}))
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(surface.points.flatMap(p=>p.toArray()),3))
+ const geo=new BufferGeometry()
+ geo.setAttribute('position',new Float32BufferAttribute(surface.points.flatMap(p=>p.toArray()),3))
  geo.setIndex(surface.faces.flatMap(([a,b,c,d])=>side>0?[a,b,c,a,c,d]:[a,c,b,a,d,c]))
  geo.computeVertexNormals()
  return geo

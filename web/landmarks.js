@@ -1,5 +1,8 @@
 // The astronomical clock and the lamps share the village's eight-point sun.
-import * as T from 'three'
+import {
+ BufferGeometry,CatmullRomCurve3,Color,DoubleSide,Float32BufferAttribute,Group,MeshBasicMaterial,
+ MeshStandardMaterial,TorusGeometry,TubeGeometry,Vector3
+} from 'three'
 import {mesh,group,box,cyl,limb,orb} from '../world.js'
 import {height,clockSite,lampLift} from './sites.js'
 
@@ -7,10 +10,10 @@ const {PI,sin,cos}=Math,tau=2*PI
 const limestone=0xe5bd8f,ivory=0xffe0ab,ochre=0xc28859,shade=0x7e5445
 const iron=0x243444,brass=0xd38a36,honey=0xffc554,gleam=0xffe9a0
 const mahogany=0x522e2b,blue=0x144061,teal=0x287688,night=0x142036
-const glass=new T.MeshBasicMaterial({color:0xffdf8b})
-const ceramic=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
-const amber=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-const shadeBy=(c,a)=>new T.Color(c).multiplyScalar(a).getHex()
+const glass=new MeshBasicMaterial({color:0xffdf8b})
+const ceramic=new MeshStandardMaterial({vertexColors:true,side:DoubleSide})
+const amber=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
+const shadeBy=(c,a)=>new Color(c).multiplyScalar(a).getHex()
 
 // Duplicate vertices along crisp edges for sculpted silhouettes and painted
 // occlusion on the stone bevels, roof shingles and cast bronze.
@@ -20,14 +23,14 @@ function panels(parent,draw,material=ceramic) {
     const i=points.length/3
     corners.forEach((v,k)=>{
       points.push(...v)
-      rgb.push(...new T.Color(Array.isArray(color)?color[k]:color))
+      rgb.push(...new Color(Array.isArray(color)?color[k]:color))
     })
     for(let j=2;j<corners.length;j++)index.push(i,i+j-1,i+j)
   }
   draw(face)
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  const geo=new BufferGeometry()
+  geo.setAttribute('position',new Float32BufferAttribute(points,3))
+  geo.setAttribute('color',new Float32BufferAttribute(rgb,3))
   geo.setIndex(index)
   geo.computeVertexNormals()
   return mesh(parent,geo,material)
@@ -48,7 +51,7 @@ function turn(g,profile,n=12,mat=ceramic){
   },mat)
 }
 function ring(g,x,y,z,r,w,c,n=24){
-  return mesh(g,new T.TorusGeometry(r,w,5,n),c,x,y,z)
+  return mesh(g,new TorusGeometry(r,w,5,n),c,x,y,z)
 }
 function stud(g,x,y,z,r,h,c){
   return orb(g,c,x,y,z,r,h,r,true)
@@ -281,7 +284,7 @@ function belfry(tower){
 }
 
 function sunvaleBell(){
-  const g=new T.Group()
+  const g=new Group()
   g.name='Sunvale bell'
   g.position.set(clockSite.x,height(clockSite.x,clockSite.z)+11,clockSite.z)
   turn(g,[[.176,-.226,shade],[.566,-.504,shade],[.767,-1.205,mahogany],[1.03,-1.625,shade],
@@ -301,7 +304,7 @@ function sunvaleBell(){
 }
 
 function clapper(){
-  const g=new T.Group()
+  const g=new Group()
   g.name='Bell clapper'
   g.position.y=-.34
   cyl(g,mahogany,0,-.66,0,.074,.081,1.32,20)
@@ -369,15 +372,15 @@ function lamppost(post,s){
   const path=[[-.214,3.625,0],[-.269,3.891,0],[.117,3.939,0],[.701,3.689,0]]
   const scroll=[[.041,2.768,0],[.235,3.063,0],[.604,3.303,0],[.549,3.522,0],[.315,3.508,0],[.354,3.363,0]]
   for(const [points,r,c] of [[path,.032,brass],[scroll,.047,iron]]){
-    const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
-    mesh(bracket,new T.TubeGeometry(curve,19,r,6),c)
+    const curve=new CatmullRomCurve3(points.map(p=>new Vector3(...p)))
+    mesh(bracket,new TubeGeometry(curve,19,r,6),c)
     orb(bracket,honey,...points.at(-1),r*1.676)
   }
   for(const z of [-.141,.141])stud(bracket,0,3.639,z,.072,.089,honey)
 }
 
 function pendant(x,y,z){
-  const g=new T.Group()
+  const g=new Group()
   g.name='Street lantern'
   g.position.set(x,y,z)
   ring(g,0,-.096,0,.089,.019,brass,10)

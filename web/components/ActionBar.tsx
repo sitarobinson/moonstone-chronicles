@@ -1,0 +1,39 @@
+import {memo} from 'react'
+
+export type Actions={
+ pressSword:()=>boolean,releaseSword:()=>void,useSword:()=>void,bomb:()=>void,
+ jump:()=>void,interact:()=>void
+}
+
+function BombIcon(){
+ return <svg viewBox="0 0 48 48" aria-hidden="true">
+  <defs><radialGradient id="orb" cx=".29" cy=".24" r=".77">
+   <stop stopColor="#bbacff"/><stop offset=".43" stopColor="#7956d5"/>
+   <stop offset=".84" stopColor="#372271"/><stop offset="1" stopColor="#170e42"/>
+  </radialGradient></defs>
+  <path d="M26 16Q28 4 38 8" stroke="#ffcf66" fill="none" strokeWidth="3"/>
+  <path d="M38 0L40 6 47 8 40 10 38 16 36 10 29 8 36 6Z" fill="#fff4ac"/>
+  <circle cx="21" cy="28" r="16" fill="url(#orb)" stroke="#edb359" strokeWidth="2"/>
+  <path fill="#ffe58c" d="M21 16L24 25 33 28 24 31 21 40 18 31 9 28 18 25Z"/>
+ </svg>
+}
+
+type Props={actions:Actions,indoors:boolean,sleeping:boolean,bombSeconds:number,prompt:string,greeting:boolean}
+
+export const ActionBar=memo(function ActionBar({actions,indoors,sleeping,bombSeconds,prompt,greeting}:Props){
+ return <>
+  <div id="actions" hidden={indoors||sleeping}>
+   <button id="sword" aria-label="Sword" aria-keyshortcuts="F"
+    onPointerDown={e=>{if(e.button===0&&actions.pressSword())e.currentTarget.setPointerCapture(e.pointerId)}}
+    onPointerUp={actions.releaseSword} onPointerCancel={actions.releaseSword} onLostPointerCapture={actions.releaseSword}
+    onClick={e=>{if(!e.detail)actions.useSword()}}>
+    <i className="relic"/><kbd>F</kbd><span>Sword</span>
+   </button>
+   <button id="bomb" aria-label="Star Bomb" aria-keyshortcuts="B" disabled={bombSeconds>0} onClick={actions.bomb}>
+    <BombIcon/><kbd>B</kbd><span>{bombSeconds?bombSeconds+'s':'Star Bomb'}</span>
+   </button>
+  </div>
+  <button id="hint" hidden={!prompt} className={greeting?'greet':undefined} onClick={actions.interact}>E · {prompt}</button>
+  <button className="round" id="jump" hidden={indoors} aria-label="Jump" onClick={actions.jump}>↑</button>
+ </>
+})

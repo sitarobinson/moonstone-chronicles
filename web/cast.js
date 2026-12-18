@@ -1,4 +1,7 @@
-import * as T from 'three'
+import {
+ Color,DoubleSide,Float32BufferAttribute,MathUtils,Mesh,MeshBasicMaterial,PlaneGeometry,
+ ShaderMaterial,Vector3
+} from 'three'
 import {hero,body,arms,legs,head,scarf} from '../actors.js'
 import {toto,pup,wag,muzzle,paws} from '../friends.js'
 import {acting,puppyPose} from './acting.js'
@@ -17,10 +20,10 @@ function turn(node,to,speed){
  node.rotation.y+=Math.atan2(sin(delta),cos(delta))*speed
 }
 function footprint(scene,rx,rz){
- const geometry=new T.PlaneGeometry(2*rx,2*rz,6,6)
+ const geometry=new PlaneGeometry(2*rx,2*rz,6,6)
  geometry.rotateX(-Math.PI/2)
  const base=geometry.attributes.position.clone()
- const material=new T.ShaderMaterial({
+ const material=new ShaderMaterial({
   transparent:true,depthWrite:false,
   uniforms:{strength:{value:1}},
   vertexShader:`varying vec2 spot;
@@ -28,7 +31,7 @@ function footprint(scene,rx,rz){
   fragmentShader:`varying vec2 spot;uniform float strength;
    void main(){float d=dot(spot,spot);gl_FragColor=vec4(.043,.013,.055,strength*.46*pow(max(0.,1.-d),2.));}`
  })
- const mesh=new T.Mesh(geometry,material)
+ const mesh=new Mesh(geometry,material)
  mesh.frustumCulled=false
  scene.add(mesh)
  return (p,h,visible,g)=>{
@@ -55,12 +58,12 @@ function cloth(){
   const sway=[],lift=[]
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-   const w=T.MathUtils.smoothstep(1.07-y,0,.84)
+   const w=MathUtils.smoothstep(1.07-y,0,.84)
    sway.push((.044+.048*z)*w,-.056*x*w,-.048*x*w)
    lift.push(x*.084*w,w*(.031-.051*z+.012*cos(8*x)),.06*w*(1+z))
   }
   geo.morphTargetsRelative=true
-  geo.morphAttributes.position=[sway,lift].map(a=>new T.Float32BufferAttribute(a,3))
+  geo.morphAttributes.position=[sway,lift].map(a=>new Float32BufferAttribute(a,3))
   mesh.updateMorphTargets()
   skirts.push(mesh)
  }
@@ -74,14 +77,14 @@ function cloth(){
 
 // A short tapered glint follows the outer edge of the blade during a spin.
 function bladeTrail(scene){
- const geo=new T.PlaneGeometry(1,1,24,1),colors=[],tip=new T.Vector3()
+ const geo=new PlaneGeometry(1,1,24,1),colors=[],tip=new Vector3()
  for(let j=0;j<=1;j++)for(let k=0;k<=24;k++){
   const u=k/24,r=1-j*.15*(1-u)
   geo.attributes.position.setXYZ(j*25+k,r*sin(1.32*u),.05*(u-j),-r*cos(1.32*u))
   colors.push(1,.7,.19,(1-u)**2*(j?.1:.85))
  }
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,4))
- const trail=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false}))
+ geo.setAttribute('color',new Float32BufferAttribute(colors,4))
+ const trail=new Mesh(geo,new MeshBasicMaterial({vertexColors:true,transparent:true,side:DoubleSide,depthWrite:false}))
  scene.add(trail)
  return (angle,wand)=>{
   trail.visible=hero.visible&&angle>0&&angle<2*Math.PI
@@ -113,7 +116,7 @@ function buildRig(design){
   if(!joint.isMesh)batch(joint)
   parent.add(joint)
  }
- const iris=new T.Color(pigment(design,'eyes'))
+ const iris=new Color(pigment(design,'eyes'))
  const expression=createFace(head,headScale,pigment(design,'skin'),iris,{male:!!design.gender,customSkin:!!design.skin})
  const skirt=cloth()
  const change=wardrobe(body,arms,pup,dog.collar,design)
@@ -143,7 +146,7 @@ export function createCast(scene,design=original){
   }
   design=next
  }
- const nose=new T.Vector3()
+ const nose=new Vector3()
  let previousSpin=0,seated=0
  return cast
  function cast(g,dt,first){
@@ -233,7 +236,7 @@ export function createCast(scene,design=original){
   const puppy=puppyPose(g,checkIn)
   // Ease out of a sit as Toto starts following. A studio seek samples
   // the pose directly so playing backward never carries over a stance.
-  seated=wake||g.petResting?puppy.sit:T.MathUtils.damp(seated,puppy.sit,16,dt)
+  seated=wake||g.petResting?puppy.sit:MathUtils.damp(seated,puppy.sit,16,dt)
   puppy.sit=seated
   const {pace,excited,woof,pant,tracking,sniff,inhale,lift,sweep}=puppy
   dog?.animate(puppy)
@@ -254,7 +257,7 @@ export function createCast(scene,design=original){
    p.rotation.set(hind?1.24*seated:0,hind?-.32*side*seated:0,0,'YXZ')
    const {x,z}=p.position
    const slope=g.groundAt(g.pet.x+x*dz+z*dx,g.pet.z+z*dz-x*dx)-g.pet.y
-   p.position.y=.15-(hind?.036:0)*seated+T.MathUtils.clamp(slope,-.075,.075)+.108*pace*max(0,sin(phase))
+   p.position.y=.15-(hind?.036:0)*seated+MathUtils.clamp(slope,-.075,.075)+.108*pace*max(0,sin(phase))
   })
   wag.position.set(-.218*seated,.437-.17*seated,.394-.091*seated)
   wag.rotation.z=design.pet?.38+.35*seated+.28*sin(2.6*t):
@@ -281,10 +284,10 @@ export function createCast(scene,design=original){
    muzzle.localToWorld(nose.set(0,-.06,-.445))
    const trail=ground(nose.x,nose.z)+.176-.024*inhale
    const bloom=g.pet.y+g.sniffHeight-.031*inhale+.021*cos(t*6)
-   const goal=max(trail,T.MathUtils.lerp(trail,bloom,sniff*(.68+.29*sin(t*5.4))))
+   const goal=max(trail,MathUtils.lerp(trail,bloom,sniff*(.68+.29*sin(t*5.4))))
    // The chest and neck have already dipped. Limit the extra reach on
    // downhill trails so he can't tuck his head into his front paws.
-   muzzle.position.y+=tracking*T.MathUtils.clamp(goal-nose.y,-.064,.128)
+   muzzle.position.y+=tracking*MathUtils.clamp(goal-nose.y,-.064,.128)
   }
   pawShade(g.pet,bounce,toto.visible,g)
  }

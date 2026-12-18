@@ -1,6 +1,6 @@
 // Meter-space architectural kit. +Z is the street, local Y=0 the finished floor.
 // Keep every first-floor aperture aligned with the existing interior and pawn.
-import * as T from 'three'
+import {Color,DoubleSide,LatheGeometry,MathUtils,TorusGeometry,Vector2,Vector3} from 'three'
 import {group,mesh,orb,cyl,limb,faces,pi,sin,cos,box} from '../world.js'
 const beam=0x573024,edge=0x99532c,shadow=0x352024,brass=0xf8b752,copper=0xd58643,
     ochre=0xd88e43,bone=0xffecc0,iron=0x2b343d
@@ -13,12 +13,12 @@ const guilds=[
  {ridge:6.58,bow:1.17,roof:0x96432b,trim:0x633829,bloom:0xd84b46},
  {ridge:6.86,bow:1.53,roof:0x768135,trim:0x3f672e,bloom:0xff617b}
 ]
-const tint=(color,value)=>new T.Color(color).multiplyScalar(value).getHex()
+const tint=(color,value)=>new Color(color).multiplyScalar(value).getHex()
 
 // Prismatic timber lengths follow their actual grain direction in the atlas.
-const axis=new T.Vector3(1,0,0)
+const axis=new Vector3(1,0,0)
 function brace(g,color,a,b,w,d=w){
- const pa=new T.Vector3(...a),pb=new T.Vector3(...b),m=pa.clone().lerp(pb,.5)
+ const pa=new Vector3(...a),pb=new Vector3(...b),m=pa.clone().lerp(pb,.5)
  const bar=box(g,color,...m,pa.distanceTo(pb)+.022,w,d)
  bar.quaternion.setFromUnitVectors(axis,pb.sub(pa).normalize())
  return bar
@@ -27,7 +27,7 @@ function stud(g,x,y,z,r=.04){
  cyl(g,brass,x,y,z,r*.63,r,.036,6).rotation.x=pi/2
 }
 function hoop(g,color,x,y,z,r,thick){
- mesh(g,new T.TorusGeometry(r,thick,5,20),color,x,y,z)
+ mesh(g,new TorusGeometry(r,thick,5,20),color,x,y,z)
 }
 function gemstone(g,x,y,z,r){
  orb(g,brass,x,y,z,r*.77,r,.069,true)
@@ -262,7 +262,7 @@ function shingles(g,id,s){
    const x=pitch*row-.035
    const top=[],lip=[],base=[]
    for(let k=0;k<=5;k++){
-    const f=k/5,z=T.MathUtils.clamp(start+.004+(step-.008)*f,-overhang,overhang)
+    const f=k/5,z=MathUtils.clamp(start+.004+(step-.008)*f,-overhang,overhang)
     const u=row===rows-1?run+.01:x+pitch+.029
     const out=u+(.069+.016*sin(pattern))*sin(pi*f)
     const crown=.018*sin(pi*f)
@@ -424,8 +424,8 @@ function rooftop(g,id,c){
   }
   const points=id===1?[[.665,.799],[.696,.882],[.511,.967],[.398,1.217],[.189,1.37],[.054,1.614]]
     :[[.695,.799],[.692,.861],[.384,.992],[.076,id===4?1.662:1.341]]
-  const cap=mesh(p,new T.LatheGeometry(points.map(a=>new T.Vector2(...a)),8),patina)
-  cap.material.side=T.DoubleSide
+  const cap=mesh(p,new LatheGeometry(points.map(a=>new Vector2(...a)),8),patina)
+  cap.material.side=DoubleSide
   cyl(p,copper,0,.8,0,.72,.707,.08)
   cyl(p,brass,0,.747,0,.61,.598,.038)
   for(let k=0;k<8;k++){
@@ -454,7 +454,7 @@ function rooftop(g,id,c){
   }else if(id===2){
    const rose=group(p,0,.973,0)
    for(let j=0;j<3;j++){
-    const ring=mesh(rose,new T.TorusGeometry(.486,.027,5,24),brass)
+    const ring=mesh(rose,new TorusGeometry(.486,.027,5,24),brass)
     ring.rotation.set(.3,j*pi/3,.5)
    }
    hoop(rose,copper,0,0,0,.538,.029)

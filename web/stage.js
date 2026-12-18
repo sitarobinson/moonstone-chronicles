@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {Group,MathUtils,OrthographicCamera,PerspectiveCamera,Scene,Vector2,Vector3} from 'three'
 import {scene} from '../world.js'
 import {world,chestHomes} from './sites.js'
 import {ground,chests,room} from '../game.js'
@@ -19,26 +19,26 @@ import {light} from './light.js'
 import {lens} from './lens.js'
 
 export function createStage(renderer,studio=false,character){
- const camera=new T.PerspectiveCamera(53,16/9,.065,230)
- const focus=new T.Vector3(),look=new T.Vector3()
+ const camera=new PerspectiveCamera(53,16/9,.065,230)
+ const focus=new Vector3(),look=new Vector3()
  const flowers=studio?studioFlowers():[]
- const players=new T.Group()
+ const players=new Group()
  scene.add(players)
- const villageRoot=new T.Group()
+ const villageRoot=new Group()
  scene.add(villageRoot)
  const cast=createCast(players,character),village=studio?null:createVillage(villageRoot,flowers)
  const villagers=studio?null:createVillagers(scene,character)
- const skyEffects=new T.Group()
+ const skyEffects=new Group()
  scene.add(skyEffects)
- const patrol=new T.Group()
+ const patrol=new Group()
  skyEffects.add(patrol)
  const flight=createFlight(patrol),meadow=studio?null:createMeadow(skyEffects)
  const frost=createFrost(studio?players:scene)
  const lighting=light(scene,renderer,studio),render=lens(renderer,scene,camera)
  const islands=studio?null:createIslands(scene,villageRoot,renderer)
- const roster=new T.Group(),shops=new T.Group()
+ const roster=new Group(),shops=new Group()
  let poseMonsters,poseShop
- const framing=new T.Vector2(),offset=new T.Vector2()
+ const framing=new Vector2(),offset=new Vector2()
  let shopPullback=0,shopWidth=0
  let boom=Infinity,zoom=8,portrait=0,peek=0,frontView=0
  function resize(){
@@ -100,16 +100,16 @@ export function createStage(renderer,studio=false,character){
     reach=Math.max(0,d-.16);break
    }
   }
-  zoom=snap?reach:Math.min(reach,T.MathUtils.damp(zoom,reach,7,dt))
+  zoom=snap?reach:Math.min(reach,MathUtils.damp(zoom,reach,7,dt))
   // The cottage eaves behind the gate approach obstruct a trailing camera.
-  const trailBlend=g.reaches.trailOpen?1-T.MathUtils.smoothstep(p.distanceTo(g.reaches.trailhead),2,9):0
+  const trailBlend=g.reaches.trailOpen?1-MathUtils.smoothstep(p.distanceTo(g.reaches.trailhead),2,9):0
   const atGate=forwardZ<-.6&&p.distanceTo(gate)<8
   const person=g.neighbor
   const facing=person&&(person.x-p.x)*forwardX+(person.z-p.z)*forwardZ>
    .8*Math.hypot(person.x-p.x,person.z-p.z)
   const first=trailBlend<.5&&(zoom<2.84||(!close&&atGate)||facing)
   const tight=close&&!first
-  portrait=snap?Number(tight):T.MathUtils.damp(portrait,Number(tight),10,dt)
+  portrait=snap?Number(tight):MathUtils.damp(portrait,Number(tight),10,dt)
   const narrow=camera.aspect<1
   // Back away before a keeper fills the first-person view. Include working
   // residents even when a counter, chest or staircase owns the prompt.
@@ -119,12 +119,12 @@ export function createStage(renderer,studio=false,character){
   if(keeper){
    const dx=keeper.x-p.x,dz=keeper.z-p.z,d=Math.hypot(dx,dz)
    const front=(dx*forwardX+dz*forwardZ)/Math.max(.01,d)
-   const weight=T.MathUtils.smoothstep(front,.38,.86)*(1-T.MathUtils.smoothstep(d,2.5,3.8))
+   const weight=MathUtils.smoothstep(front,.38,.86)*(1-MathUtils.smoothstep(d,2.5,3.8))
    pullback=weight*Math.max(0,3.5-d)
    width=weight
   }
-  shopPullback=snap||!keeper?pullback:T.MathUtils.damp(shopPullback,pullback,12,dt)
-  shopWidth=snap||!keeper?width:T.MathUtils.damp(shopWidth,width,12,dt)
+  shopPullback=snap||!keeper?pullback:MathUtils.damp(shopPullback,pullback,12,dt)
+  shopWidth=snap||!keeper?width:MathUtils.damp(shopWidth,width,12,dt)
   if(g.sleeping){
    const [x,z]=world(4,.35,-1.49)
    const [a,b]=world(4,1.91,.86)
@@ -156,16 +156,16 @@ export function createStage(renderer,studio=false,character){
    camera.fov=(narrow?81:62)+shopWidth*(narrow?9:12)+Math.min(22,13*(shopPullback-retreat))
   }else{
    const x=p.x-forwardX*zoom*cos,z=p.z-forwardZ*zoom*cos
-   const height=T.MathUtils.lerp(1.61+.107*zoom-.48*portrait,eyeHeight,frontView)
+   const height=MathUtils.lerp(1.61+.107*zoom-.48*portrait,eyeHeight,frontView)
    const y=p.y+height+zoom*Math.sin(g.pitch)
    camera.position.set(x,Math.max(ground(x,z)+.45,y),z)
-   const lift=T.MathUtils.lerp(.95,-.117,portrait)
+   const lift=MathUtils.lerp(.95,-.117,portrait)
    focus.copy(p)
-   focus.y+=T.MathUtils.lerp(1.61+lift*zoom/8,eyeHeight-.36*portrait,frontView)
+   focus.y+=MathUtils.lerp(1.61+lift*zoom/8,eyeHeight-.36*portrait,frontView)
    camera.lookAt(focus)
    const tightFov=2*Math.atan(Math.max(1.98,2.41/camera.aspect)/zoom)*180/Math.PI
    const wide=narrow?Math.min(85,54/camera.aspect):53
-   camera.fov=T.MathUtils.lerp(wide,Math.min(tightFov,wide),portrait)
+   camera.fov=MathUtils.lerp(wide,Math.min(tightFov,wide),portrait)
    // Keep the end of Toto's nose clear of the item bar, without following
    // every step or changing the player's heading or close-up camera.
    offset.set(0,0)
@@ -181,8 +181,8 @@ export function createStage(renderer,studio=false,character){
      const width=slope*camera.aspect
      const x=Math.atan2(look.x,-look.z),y=Math.atan2(look.y,-look.z)
      const limit=Math.atan(width*.76)
-     offset.x=T.MathUtils.clamp(x-T.MathUtils.clamp(x,-limit,limit),-width*.52,width*.52)
-     offset.y=T.MathUtils.clamp(y+Math.atan(slope*edge),-.27,0)
+     offset.x=MathUtils.clamp(x-MathUtils.clamp(x,-limit,limit),-width*.52,width*.52)
+     offset.y=MathUtils.clamp(y+Math.atan(slope*edge),-.27,0)
     }
    }
    framing.lerp(offset,snap?1:1-Math.exp(-(g.roaming?4.7:6)*dt))
@@ -197,8 +197,8 @@ export function createStage(renderer,studio=false,character){
    const distance=Math.hypot(stone.x-p.x,stone.z-p.z)
    const age=g.t-g.collectedAt[chest]
    const lifting=age<pickupDuration
-   const target=g.collected[chest]&&!lifting?0:g.lid[chest]*(1-T.MathUtils.smoothstep(distance,1.78,2.4))
-   peek=snap?target:T.MathUtils.damp(peek,target,11,dt)
+   const target=g.collected[chest]&&!lifting?0:g.lid[chest]*(1-MathUtils.smoothstep(distance,1.78,2.4))
+   peek=snap?target:MathUtils.damp(peek,target,11,dt)
    if(peek>.001){
     const lift=g.collected[chest]?stoneLift(age):0
     const [x,z]=world(g.room,-2.08+.62*lift,.245)
@@ -208,7 +208,7 @@ export function createStage(renderer,studio=false,character){
     camera.position.lerp(look,peek)
     camera.lookAt(focus)
     camera.quaternion.slerp(rotation,1-peek)
-    camera.fov=T.MathUtils.lerp(camera.fov,narrow?78:48,peek)
+    camera.fov=MathUtils.lerp(camera.fov,narrow?78:48,peek)
    }
   }
   if(trailBlend){
@@ -220,7 +220,7 @@ export function createStage(renderer,studio=false,character){
    const rotation=camera.quaternion.clone()
    camera.lookAt(focus)
    camera.quaternion.slerp(rotation,1-blend)
-   camera.fov=T.MathUtils.lerp(camera.fov,narrow?73:55,blend)
+   camera.fov=MathUtils.lerp(camera.fov,narrow?73:55,blend)
    portrait*=1-trailBlend
   }
   camera.updateProjectionMatrix()
@@ -276,7 +276,7 @@ export function createStage(renderer,studio=false,character){
   const extent=portrait?1.85:view.dragon?7.38:height
   const span=portrait?2.1:view.dragon?8:width
   const phase=g.t%circuit
-  const ridge=T.MathUtils.smoothstep(phase,touchdown-3,touchdown-1)*(1-T.MathUtils.smoothstep(phase,liftoff+1,liftoff+3))
+  const ridge=MathUtils.smoothstep(phase,touchdown-3,touchdown-1)*(1-MathUtils.smoothstep(phase,liftoff+1,liftoff+3))
   const radius=portrait?8:view.dragon?18.6-9.2*ridge:view.dog?3.55:5.3
   const flat=radius*Math.cos(view.pitch)
   const flightYaw=view.dragon?flight(g,0):0
@@ -326,7 +326,7 @@ export function createStage(renderer,studio=false,character){
    focus.set(x,y+1.44,z)
    if(mira)focus.set(x-.36,y+1.27,z+.23)
    if(person.sale){
-    const shelf=T.MathUtils.smoothstep(z,3,5)
+    const shelf=MathUtils.smoothstep(z,3,5)
     camera.position.set(8.68+2.76*shelf,y+2.28+.12*shelf,4.38+2.79*shelf)
     if(person.sale.present)camera.position.lerp(look.set(x,y+1.87,z),.18*person.sale.present)
     focus.set(x+.43*shelf,y+1.39,z+.13*shelf)
@@ -357,7 +357,7 @@ export function createStage(renderer,studio=false,character){
  function fitting(g,choice,bottom){
   const y=ground(11,-7)
   const model=Object.assign(Object.create(g),choice,{
-   pos:new T.Vector3(12.09,y,-7.58),pet:new T.Vector3(11.87,y,-6.32),
+   pos:new Vector3(12.09,y,-7.58),pet:new Vector3(11.87,y,-6.32),
    face:Math.PI/2+(choice.back?Math.PI:0),petYaw:choice.back?-1.32:1.84,
    pace:0,moving:false,tracking:0,petPace:0,petRunning:false
   })
@@ -376,7 +376,7 @@ export function createStage(renderer,studio=false,character){
  }
  // North is -Z, so one metre in X or Z occupies exactly "scale" CSS pixels.
  // Keep the player's perspective camera and its collision state untouched.
- const atlas=new T.OrthographicCamera(-1,1,1,-1,.1,170)
+ const atlas=new OrthographicCamera(-1,1,1,-1,.1,170)
  atlas.up.set(0,0,-1)
  function overhead(g,x,z,scale){
   atlas.right=innerWidth/(2*scale)
@@ -404,10 +404,10 @@ export function createStage(renderer,studio=false,character){
  // Borrow the animated cast for the fitting room. Its own camera, sky
  // and lights leave the current story shot or exploration view untouched.
  let previewRoom,illuminate
- const mirror=new T.PerspectiveCamera(30,1,.065,40)
+ const mirror=new PerspectiveCamera(30,1,.065,40)
  function previewCharacter(g,box,view){
   if(!previewRoom){
-   previewRoom=new T.Scene()
+   previewRoom=new Scene()
    previewRoom.environment=scene.environment
    illuminate=light(previewRoom,renderer,true)
   }

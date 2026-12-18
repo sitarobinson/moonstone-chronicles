@@ -1,13 +1,13 @@
-import * as T from 'three'
+import {MathUtils,MeshBasicMaterial,SphereGeometry} from 'three'
 import {group,mesh} from '../world.js'
 import {smile,storyEyes} from './splashers.js'
 import {mushroomModel} from './wilderness.js'
 import {shellRadius} from './reaches.js'
 
 const {sin,cos,PI}=Math
-const smooth=T.MathUtils.smoothstep
-const globe=new T.SphereGeometry(1,28,18)
-const light=new T.MeshBasicMaterial({color:0xfffee1})
+const smooth=MathUtils.smoothstep
+const globe=new SphereGeometry(1,28,18)
+const light=new MeshBasicMaterial({color:0xfffee1})
 function oval(p,color,x,y,z,w,h,d){
  const m=mesh(p,globe,color,x,y,z)
  m.scale.set(w,h,d)

@@ -49,7 +49,7 @@ export function createMap(game,stage,close){
  document.body.append(root)
  const veil=document.createElement('canvas')
  veil.width=veil.height=64
- veil.style.cssText='position:absolute;pointer-events:none;max-width:none;max-height:none;inset:auto'
+ veil.className='veil'
  const ink=veil.getContext('2d')
  const markers=root.querySelector('#atlasPins')
  root.insertBefore(veil,markers)
@@ -217,9 +217,7 @@ export function createMap(game,stage,close){
    if(!veil.hidden){
     const trail=game.reaches.trail
     const [left,top]=v.screen(-32,-32)
-    // Stretch the unexplored border beyond the edges of a wide viewport.
-    Object.assign(veil.style,{left:left+'px',top:top+'px',width:64*v.scale+'px',
-     height:64*v.scale+'px',boxShadow:'0 0 0 200vmax #17172e'})
+    Object.assign(veil.style,{left:left+'px',top:top+'px',width:64*v.scale+'px',height:64*v.scale+'px'})
     ink.fillStyle='#17172e'
     ink.fillRect(0,0,64,64)
     trail.forEach((seen,j)=>{if(seen)ink.clearRect(j%64,j>>6,1,1)})

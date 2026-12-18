@@ -1,4 +1,7 @@
-import * as T from 'three'
+import {
+ Color,LatheGeometry,MathUtils,MeshPhysicalMaterial,MeshStandardMaterial,SphereGeometry,
+ TorusGeometry,Vector2,Vector3
+} from 'three'
 import {group,mesh,orb,box,cyl,limb,pi,sin,cos} from '../world.js'
 import {world} from './sites.js'
 import {ground} from '../game.js'
@@ -8,10 +11,10 @@ import {batch} from './batch.js'
 import {worktable} from './display.js'
 
 const mint=0x54ba46,jade=0x176a63,gold=0xffc047,cream=0xffebc9
-const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.46})
+const finish=new MeshStandardMaterial({vertexColors:true,roughness:.46})
 const bake=g=>batch(g,()=>finish)
-const globe=new T.SphereGeometry(1,24,16)
-const glass=new T.MeshPhysicalMaterial({color:0xcbffff,transparent:true,opacity:.29,roughness:.17,depthWrite:false})
+const globe=new SphereGeometry(1,24,16)
+const glass=new MeshPhysicalMaterial({color:0xcbffff,transparent:true,opacity:.29,roughness:.17,depthWrite:false})
 function potionBottle(parent,color=0xe61e36){
  const bottle=group(parent)
  mesh(bottle,globe,glass,0,.174,0).scale.set(.18,.185,.18)
@@ -67,7 +70,7 @@ function bookcase(scene){
   })
  })
  return (fern,t)=>{
-  const turn=fern.stock===shelfSize?T.MathUtils.smoothstep(t,56.6,58):0
+  const turn=fern.stock===shelfSize?MathUtils.smoothstep(t,56.6,58):0
   const angle=turn*pi
   pivot.rotation.y=-pi/2+fern.side*pi+angle
   // Slide out from the wall while the corners sweep past it.
@@ -98,10 +101,10 @@ function herbs(p){
 // Stay low between setting the can down and gathering the wildmint.
 // The return reach starts before the can leaves the ground.
 export function gardenPose(time,sale,slot=3){
- const t=time%gardenCycle,ease=(a,b)=>T.MathUtils.smoothstep(t,a,b)
+ const t=time%gardenCycle,ease=(a,b)=>MathUtils.smoothstep(t,a,b)
  if(sale||t>=51&&t<58){
   const trip=sale?sale.trip:t-51
-  const atShelf=1-T.MathUtils.smoothstep(Math.abs(trip-3.5),0,.46)
+  const atShelf=1-MathUtils.smoothstep(Math.abs(trip-3.5),0,.46)
   const low=potionSlot(sale?.slot??slot).y<.6
   return {put:1,gather:1,grip:0,bend:low?.56*atShelf:0,gardening:true}
  }
@@ -115,7 +118,7 @@ export function brewing(scene,character,root,left,right,studio=false){
  const can=group(root)
  cyl(can,0x419eb3,0,0,0,.165,.194,.31,20)
  for(const h of [-.14,.141])cyl(can,gold,0,h,0,.196,.196,.029,20)
- mesh(can,new T.TorusGeometry(.141,.026,8,24),gold,.198,0,0)
+ mesh(can,new TorusGeometry(.141,.026,8,24),gold,.198,0,0)
  limb(can,0x419eb3,[-.12,-.096,0],[-.434,.182,0],.067,.033)
  orb(can,gold,-.434,.182,0,.078,.052,.069)
  bake(can)
@@ -138,9 +141,9 @@ export function brewing(scene,character,root,left,right,studio=false){
  const mortar=group(desk)
  mortar.name='Mortar'
  const profile=[[0,0],[.182,0],[.268,.123],[.294,.322],[.245,.322],[.207,.163],[0,.09]]
- mesh(mortar,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),32),jade)
+ mesh(mortar,new LatheGeometry(profile.map(([r,y])=>new Vector2(r,y)),32),jade)
  cyl(mortar,gold,0,.061,0,.234,.234,.026,32)
- mesh(mortar,new T.TorusGeometry(.273,.027,10,36),gold,0,.32,0).rotation.x=pi/2
+ mesh(mortar,new TorusGeometry(.273,.027,10,36),gold,0,.32,0).rotation.x=pi/2
  bake(mortar)
  const pulp=orb(mortar,mint,0,.212,0,.225,.05,.225)
  const pestle=group(desk)
@@ -169,9 +172,9 @@ export function brewing(scene,character,root,left,right,studio=false){
  root.add(carried)
  const stream=cyl(desk,0xff58a4,.414,1.626,-.718,.026,.032,.29)
  stream.name='Potion stream'
- const tip=new T.Vector3()
+ const tip=new Vector3()
  return (_,resident,pose)=>{
-  const t=resident.time%gardenCycle,ease=(a,b)=>T.MathUtils.smoothstep(t,a,b)
+  const t=resident.time%gardenCycle,ease=(a,b)=>MathUtils.smoothstep(t,a,b)
   if(studio){
    garden.visible=t<40
    desk.visible=t>=40
@@ -230,17 +233,17 @@ export function brewing(scene,character,root,left,right,studio=false){
     stream.visible=bundle.visible=false
    }
    const remaining=sale?sale.duration-sale.elapsed:Infinity
-   const reach=sale&&!fetch?0:1-T.MathUtils.smoothstep(Math.abs(trip-3.5),0,.45)
+   const reach=sale&&!fetch?0:1-MathUtils.smoothstep(Math.abs(trip-3.5),0,.45)
    const slot=potionSlot(fetch?sale.slot:resident.slot)
-   const offer=1-T.MathUtils.smoothstep(remaining,1.16,1.83)
-   const accept=1-T.MathUtils.smoothstep(remaining,.68,1.04)
-   const lower=1-T.MathUtils.smoothstep(remaining,0,.48)
+   const offer=1-MathUtils.smoothstep(remaining,1.16,1.83)
+   const accept=1-MathUtils.smoothstep(remaining,.68,1.04)
+   const lower=1-MathUtils.smoothstep(remaining,0,.48)
    const pos=carried.position.set(.34,.96,-.56)
    if(!sale||sale.fresh&&!sale.carrying){
-    const lift=sale?T.MathUtils.smoothstep(sale.elapsed,0,.45):ease(50.6,51)
+    const lift=sale?MathUtils.smoothstep(sale.elapsed,0,.45):ease(50.6,51)
     pos.lerp(tip.set(.414,1.044,-.718),1-lift)
     pos.y+=.13*sin(pi*lift)
-   }else if(!fetch&&!sale.fresh)pos.y-=.38*(1-T.MathUtils.smoothstep(sale.elapsed,0,.54))
+   }else if(!fetch&&!sale.fresh)pos.y-=.38*(1-MathUtils.smoothstep(sale.elapsed,0,.54))
    pos.lerp(tip.set(.32/.91,slot.y/.91,-.68/.91),reach)
    pos.y+=.046*sin(reach*pi)
    pos.lerp(tip.set(.04,1.07,-.81),offer)
@@ -285,4 +288,4 @@ export function brewing(scene,character,root,left,right,studio=false){
   return -.287+.16*lift
  }
 }
-const potionColor=new T.Color(0xef2032)
+const potionColor=new Color(0xef2032)

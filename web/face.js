@@ -1,7 +1,10 @@
-import * as T from 'three'
+import {
+ BufferAttribute,Color,DoubleSide,DynamicDrawUsage,Float32BufferAttribute,Group,MathUtils,Mesh,
+ MeshBasicMaterial,MeshStandardMaterial,PlaneGeometry,ShaderMaterial,Vector2
+} from 'three'
 
 const {sin,cos,sqrt,abs,max,min,exp,PI}=Math
-const {smoothstep}=T.MathUtils
+const {smoothstep}=MathUtils
 const bell=x=>exp(-x*x)
 const mix=(a,b,t)=>a+(b-a)*t
 
@@ -56,18 +59,18 @@ const rounded=skull(profile,.021),angular=skull(maleProfile,.012,-.17)
 // A fine grid with stable topology. Animate only the control surface, never
 // rebuild a geometry or material on a blink.
 function patch(root,cols,lines,mat){
- const geo=new T.PlaneGeometry(1,1,cols,lines)
+ const geo=new PlaneGeometry(1,1,cols,lines)
  const p=geo.attributes.position
- p.setUsage(T.DynamicDrawUsage)
- const mesh=new T.Mesh(geo,mat)
+ p.setUsage(DynamicDrawUsage)
+ const mesh=new Mesh(geo,mat)
  mesh.frustumCulled=false
  root.add(mesh)
  return mesh
 }
 function skin(root,tone=0xffe8d3,{customSkin,male,shape:{rows,contour,noseY}}){
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.69,emissive:0x9b705b})
+ const material=new MeshStandardMaterial({vertexColors:true,roughness:.69,emissive:0x9b705b})
  // Scale the warm fill with the complexion, including in dim interiors.
- const tint=new T.Color(tone),warm=new T.Color(0xf89876),shadow=new T.Color(0xb45850)
+ const tint=new Color(tone),warm=new Color(0xf89876),shadow=new Color(0xb45850)
  const glow=customSkin?tint.r:1
  if(customSkin)material.emissive.multiply(tint)
  material.onBeforeCompile=shader=>{
@@ -115,10 +118,10 @@ function skin(root,tone=0xffe8d3,{customSkin,male,shape:{rows,contour,noseY}}){
    cheek.push(0,.005*cheekGlow,-.006*cheekGlow)
   }
  })
- geo.setAttribute('color',new T.BufferAttribute(colors,3))
+ geo.setAttribute('color',new BufferAttribute(colors,3))
  geo.computeVertexNormals()
  geo.morphTargetsRelative=true
- geo.morphAttributes.position=[jaw,cheek].map(a=>new T.Float32BufferAttribute(a,3))
+ geo.morphAttributes.position=[jaw,cheek].map(a=>new Float32BufferAttribute(a,3))
  mesh.updateMorphTargets()
  mesh.castShadow=mesh.receiveShadow=true
  return f=>{
@@ -145,9 +148,9 @@ const vertexShader=`
 
 // Iris coordinates stay fixed as the lid slides over the cornea. A separate
 // light reflection crosses the moving pupil and the lower pool of colour.
-export function cornea(side,coordinates=false,irisColor=new T.Color(.13,.285,.53)){
- return new T.ShaderMaterial({
-  side:T.DoubleSide,uniforms:{irisColor:{value:irisColor},sideSign:{value:side},gaze:{value:new T.Vector2()},dilation:{value:1}},
+export function cornea(side,coordinates=false,irisColor=new Color(.13,.285,.53)){
+ return new ShaderMaterial({
+  side:DoubleSide,uniforms:{irisColor:{value:irisColor},sideSign:{value:side},gaze:{value:new Vector2()},dilation:{value:1}},
   defines:coordinates?{IRIS_COORDINATES:1}:{PUPIL_RADIUS:.31},vertexShader,
   fragmentShader:`
    varying vec3 pt;
@@ -388,8 +391,8 @@ function eye(root,s,ink,brow,crease,irisColor,{older,male,shape:{depth}}){
 
 function mouth(root,{depth,noseY},tone=0xffe8d3){
  const cols=44,lines=16
- const mat=new T.ShaderMaterial({
-  side:T.DoubleSide,uniforms:{open:{value:0},joy:{value:0},hurt:{value:0}},vertexShader,
+ const mat=new ShaderMaterial({
+  side:DoubleSide,uniforms:{open:{value:0},joy:{value:0},hurt:{value:0}},vertexShader,
   fragmentShader:`
    varying vec2 st;
    uniform float open,joy,hurt;
@@ -408,7 +411,7 @@ function mouth(root,{depth,noseY},tone=0xffe8d3){
  })
  const lips=patch(root,cols,lines,mat)
  const p=lips.geometry.attributes.position
- const highlight=stroke(root,new T.MeshBasicMaterial({color:new T.Color(0xffccaa).multiplyScalar(new T.Color(tone).r),side:T.DoubleSide}),16)
+ const highlight=stroke(root,new MeshBasicMaterial({color:new Color(0xffccaa).multiplyScalar(new Color(tone).r),side:DoubleSide}),16)
  return f=>{
   const {part,smirk,smile,width}=f
   const h=.005+(.111+.029*f.joy)*part
@@ -441,10 +444,10 @@ function mouth(root,{depth,noseY},tone=0xffe8d3){
 export function createFace(head,scale,tone,irisColor,features={}){
  const {older,male}=features
  const shape=male?angular:rounded
- const root=new T.Group()
+ const root=new Group()
  root.scale.setScalar(scale)
  head.add(root)
- const matte=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide})
+ const matte=color=>new MeshBasicMaterial({color,side:DoubleSide})
  const model={...features,shape}
  const colors=[matte(male?0x190e18:0x372433),matte(older?0x554c59:male?0x281824:0x56222a),
   matte(older?0x964e3d:0xc36c63),irisColor,model]

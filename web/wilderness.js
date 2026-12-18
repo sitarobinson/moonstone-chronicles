@@ -1,6 +1,9 @@
 // Hand-shaped foliage, stone and snow in local metres. Repeated plants share
 // models. Shortcut plants live under the same pivot as their retracting ridge.
-import * as T from 'three'
+import {
+ BufferGeometry,Color,Float32BufferAttribute,Group,MathUtils,Mesh,MeshStandardMaterial,
+ PlaneGeometry,SphereGeometry
+} from 'three'
 import {mesh,cyl,orb,group,limb} from '../world.js'
 import {Scenery} from './scenery.ts'
 import {Batch,noise,bough,crown} from './valley.js'
@@ -11,7 +14,7 @@ import {summit,islands,span} from './reaches.js'
 
 const {sin,cos,PI,abs,max,min,hypot}=Math
 const tau=2*PI
-const smooth=new T.SphereGeometry(1,12,8)
+const smooth=new SphereGeometry(1,12,8)
 function cushion(p,c,x,y,z,w,h,d){
  const m=mesh(p,smooth,c,x,y,z)
  m.scale.set(w,h,d)
@@ -30,10 +33,10 @@ function blade(width,bend){
   const a=j*3
   if(j)for(let b=a;b<a+2;b++)indices.push(b-3,b,b+1,b-3,b+1,b-2)
  }
- const geo=new T.BufferGeometry()
+ const geo=new BufferGeometry()
  geo.setIndex(indices)
- geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.setAttribute('position',new Float32BufferAttribute(points,3))
+ geo.setAttribute('color',new Float32BufferAttribute(colors,3))
  geo.computeVertexNormals()
  return geo
 }
@@ -43,7 +46,7 @@ const tinted=new Map()
 function tint(shape,color){
  const key=shape.id+':'+color
  if(!tinted.has(key)){
-  const geo=shape.clone(),a=geo.attributes.color,c=new T.Color(color)
+  const geo=shape.clone(),a=geo.attributes.color,c=new Color(color)
   for(let j=0;j<a.count;j++)a.setXYZ(j,a.getX(j)*c.r,a.getY(j)*c.g,a.getZ(j)*c.b)
   tinted.set(key,geo)
  }
@@ -67,13 +70,13 @@ function tropicalLeaf(){
   for(let k=-3;k<=3;k++){
    const q=abs(k)/3,split=q===1&&(j+2*k)%5===0
    const width=w*(split?.52:1)
-   const c=new T.Color(k===0?0xe6ff94:0xecfff8)
+   const c=new Color(k===0?0xe6ff94:0xecfff8)
    c.multiplyScalar((.32+.65*t+.32*(1-q))*(j%2?.86:1))
    const m=b.v(width*k/3,.3*sin(PI*t)-.16*t**4+w*q*(.21+.09*cos(j*PI))+.056*(1-q),t+.11*q*w,c)
    if(j&&k>-3)b.quad(m-8,m-1,m,m-7)
   }
  }
- return b.finish(new T.Group()).geometry
+ return b.finish(new Group()).geometry
 }
 const banana=tropicalLeaf()
 const palm=[0x13835c,0x6abc3c,0x179a65,0x98cd39]
@@ -111,17 +114,17 @@ function toadstool(color,capOnly){
   if(i<first)continue
   for(let j=0;j<n;j++){
    const a=j*tau/n,gill=i===5&&j%2,lip=r*(.057*sin(5*a)+.031*cos(3*a))
-   const pigment=new T.Color(c).multiplyScalar(gill?.46:i===9?.64:i===11?1.29:1)
+   const pigment=new Color(c).multiplyScalar(gill?.46:i===9?.64:i===11?1.29:1)
    const m=b.v(.12*h*h+(r+lip*.48)*sin(a),h+lip-(gill?.058:0),r*cos(a),pigment)
    const next=j===n-1?m-n+1:m+1
    if(i>first)b.quad(m-n,next-n,next,m)
   }
  }
- const geometry=b.finish(new T.Group()).geometry
+ const geometry=b.finish(new Group()).geometry
  caps.set(key,geometry)
  return geometry
 }
-const spot=new T.SphereGeometry(1,7,4)
+const spot=new SphereGeometry(1,7,4)
 export function mushroom(p,x,y,z,h,color,light){
  const node=group(p,x,y,z)
  node.rotation.y=x*7+z
@@ -146,8 +149,8 @@ function spruce(wood,needles,x,y,z,h,r){
  bough(wood,[axis(-.12),axis(.25),axis(.63),axis(1)],h*.051,h*.002,10,[0x312435,0x93573b])
  const base=.13+r()*.116,width=h*(.243+r()*.119),start=tau*r()
  const layers=10+Math.floor(h*.65)
- const ink=new T.Color(0x102d46),sun=new T.Color(0x488987)
- const blue=new T.Color(0x93b9de),white=new T.Color(0xf6fcff)
+ const ink=new Color(0x102d46),sun=new Color(0x488987)
+ const blue=new Color(0x93b9de),white=new Color(0xf6fcff)
  for(let level=0;level<layers;level++){
   const f=level/layers,n=9-Math.floor(f*3)
   const spread=width*(1-f)**.66*(.84+.25*r())
@@ -207,7 +210,7 @@ function iceSpire(){
    if(k)for(let i=0;i<4;i++)b.quad(id+i-5,id+i,id+i+1,id+i-4)
   }
  }
- return b.finish(new T.Group()).geometry
+ return b.finish(new Group()).geometry
 }
 const shard=iceSpire()
 export function crystal(p,x,y,z,size){
@@ -298,7 +301,7 @@ const tracks=[
 function forestFloor(p,i,r,trail,clear,time,puppy,patrolCenters){
  const leaves=new Batch()
  function leaf(x,y,z,a,len,w,rise,tint,bend){
-  const u=cos(a),v=sin(a),c=new T.Color(tint)
+  const u=cos(a),v=sin(a),c=new Color(tint)
   const mid=c.clone().multiplyScalar(1.34)
   const k=leaves.v(x,y,z,c.clone().multiplyScalar(.44))
   for(const s of [-1,0,1]){
@@ -324,7 +327,7 @@ function forestFloor(p,i,r,trail,clear,time,puppy,patrolCenters){
   }
   if(roots.p.length){
    const m=roots.finish(p)
-   m.material=new T.MeshStandardMaterial({vertexColors:true})
+   m.material=new MeshStandardMaterial({vertexColors:true})
    m.userData.ownsMaterial=true
   }
  }else{
@@ -354,22 +357,22 @@ function forestFloor(p,i,r,trail,clear,time,puppy,patrolCenters){
  if(patrolCenters)cover.castShadow=false
 }
 function grade(i,z){return i===3?summit(z):0}
-const powder=new T.Color(0xedfaff),shadow=new T.Color(0x85a6d6)
-const packed=new T.Color(0xa0c3df),iceBlue=new T.Color(0x6dbfe8)
+const powder=new Color(0xedfaff),shadow=new Color(0x85a6d6)
+const packed=new Color(0xa0c3df),iceBlue=new Color(0x6dbfe8)
 function snowColor(c,x,z,fine,track,speckle){
  const drift=z+.27*x+.47*sin(1.65*x+z)
  const coarse=noise(.2*x,drift*.88)
- const ice=T.MathUtils.smoothstep(noise(x*.49+1,z*.38)+.12*coarse,.65,.84)
+ const ice=MathUtils.smoothstep(noise(x*.49+1,z*.38)+.12*coarse,.65,.84)
  return c.copy(shadow).lerp(powder,.82*coarse+.23*fine).lerp(packed,track)
   .lerp(iceBlue,ice*.73).multiplyScalar(.94+.06*cos(drift*8+fine)+.038*speckle)
 }
 
 export function* basin(p,i,random,time,puppy,patrolCenters){
  const nx=220,nz=240
- const floor=new T.PlaneGeometry(1,1,nx,nz)
+ const floor=new PlaneGeometry(1,1,nx,nz)
  const v=floor.attributes.position,colors=[]
- const [shade,turf,path]=[[],[0x191935,0x36476a,0x8961a0],[0x124435,0x74ac3a,0xe7a354],[]][i].map(c=>new T.Color(c))
- const c=new T.Color(),ridges=islands[i].slice(0,-1)
+ const [shade,turf,path]=[[],[0x191935,0x36476a,0x8961a0],[0x124435,0x74ac3a,0xe7a354],[]][i].map(c=>new Color(c))
+ const c=new Color(),ridges=islands[i].slice(0,-1)
  // Keep a mossy verge between the trail and the permanent ridges.
  if(i!==3)ridges.push(...borders[i])
  const level=(_,z)=>grade(i,z)
@@ -395,20 +398,20 @@ export function* basin(p,i,random,time,puppy,patrolCenters){
   const edge=margin(x,z)
   let d=trail(x,z)+.52*(fine-.5)
   if(i!==3)d=max(d,.4-edge)
-  const track=(1-T.MathUtils.smoothstep(d,-.63,.54))*.91
+  const track=(1-MathUtils.smoothstep(d,-.63,.54))*.91
   if(i===3)snowColor(c,x,z,fine,track,random())
   else{
    const coarse=noise(.35*x,.35*z)
    c.copy(shade).lerp(turf,.82*coarse+.23*fine).lerp(path,track)
    c.multiplyScalar(i===1?.58+.55*coarse+.24*fine+.08*random():.62+.39*coarse+.11*random()+.21*fine)
   }
-  c.multiplyScalar(.51+.49*T.MathUtils.smoothstep(edge,0,1.8))
+  c.multiplyScalar(.51+.49*MathUtils.smoothstep(edge,0,1.8))
   colors.push(...c)
  }
- floor.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ floor.setAttribute('color',new Float32BufferAttribute(colors,3))
  floor.computeVertexNormals()
  const stone=group(p)
- const ground=new T.Mesh(floor)
+ const ground=new Mesh(floor)
  ground.receiveShadow=true
  stone.add(ground)
  stoneSurface(stone)
@@ -429,7 +432,7 @@ export function* forest(parts,i,light,bake){
    const id=Number(h>5)*5+Math.abs(Math.floor(11*x+71*z))%5
    const height=id<5?4.2:6.5
    if(!variants.has(id)){
-    const prototype=new T.Group(),wood=new Batch(),foliage=new Batch()
+    const prototype=new Group(),wood=new Batch(),foliage=new Batch()
     let seed=(id+1)*2731
     const random=()=>((seed=seed*16807%2147483647)/2147483647)
     if(i===3)spruce(wood,foliage,0,0,0,height,random)
@@ -455,13 +458,13 @@ export function ridge(p,i,[cx,cz,w,d],random,light,bake,outer=false){
  const plants=p.userData.plants??=new Scenery()
  const snow=i===3,night=i===1,high=outer?1.42:1
  const [rock,face,lichen,top]=[[],[0x211b43,0x6d6292,0x19425d,0x4aa795],
-  [0x123838,0x688477,0x226539,0x9dbb39],[0x263657,0x7894bd,0xa4c8ec,0xf6fbff]][i].map(c=>new T.Color(c))
+  [0x123838,0x688477,0x226539,0x9dbb39],[0x263657,0x7894bd,0xa4c8ec,0xf6fbff]][i].map(c=>new Color(c))
  function surface(x,z){
   const u=abs(x-cx)-w/2,v=abs(z-cz)-d/2,r=.74
   const edge=r-hypot(max(0,u+r),max(0,v+r))-min(0,max(u+r,v+r))
   const erosion=noise(x*1.4,z*1.4),mass=noise(x*.38+3,z*.38)
   const t=edge+.49*(erosion-.5)+.42*(mass-.5)
-  let slope=T.MathUtils.smoothstep(t,-.62,snow?1.32:.69)
+  let slope=MathUtils.smoothstep(t,-.62,snow?1.32:.69)
   // Snow collects on shelves above each band of exposed slate.
   if(snow)slope-=.033*sin(4*PI*slope)
   const height=high*(snow?.95+mass*2.65+erosion*.87:night?.63+mass*1.34+erosion*.36:.44+mass*1.65+erosion*.56)
@@ -477,9 +480,9 @@ export function ridge(p,i,[cx,cz,w,d],random,light,bake,outer=false){
    const band=y-grade(i,z)+.17*mass+.12*sin(.9*x+z)
    color.multiplyScalar(.76+.21*sin(13*band)+.13*cos(23*band))
    const shelf=.5+.5*cos(7*band)
-   color.lerp(cap,T.MathUtils.smoothstep(t+.49*erosion+.31*shelf,.53,1.04))
-  }else color.lerp(cap,T.MathUtils.smoothstep(t+.28*erosion,.25,.7))
-  color.multiplyScalar(.62+.39*T.MathUtils.smoothstep(t,-.36,.43)+.12*sin(14*y+3*erosion))
+   color.lerp(cap,MathUtils.smoothstep(t+.49*erosion+.31*shelf,.53,1.04))
+  }else color.lerp(cap,MathUtils.smoothstep(t+.28*erosion,.25,.7))
+  color.multiplyScalar(.62+.39*MathUtils.smoothstep(t,-.36,.43)+.12*sin(14*y+3*erosion))
   const id=blocks.v(x,y,z,color)
   if(k&&j)blocks.quad(id-nx-2,id-1,id,id-nx-1)
  }
@@ -525,7 +528,7 @@ export function ridge(p,i,[cx,cz,w,d],random,light,bake,outer=false){
    const variant=j%3
    const kind=night?'fern':j%5===0?'bromeliad':'palm'
    plants.place(kind==='bromeliad'?kind:kind+variant,far=>{
-    const node=new T.Group(),angle=.33+variant*.265
+    const node=new Group(),angle=.33+variant*.265
     if(kind==='bromeliad'&&!far)bromeliad(node,0,0,0,1,0)
     else{
      const leaf=night?frond:far?petal:banana
@@ -535,10 +538,10 @@ export function ridge(p,i,[cx,cz,w,d],random,light,bake,outer=false){
     return bake(node)
    },x,y-(night?.04:.07),z,size*(night?1.31:kind==='palm'?1.97:2.18),j,tilt*.12)
    if(night&&j%3===0){
-    const h=(.33+1.23*random())*(.48+.52*T.MathUtils.smoothstep(t,-.3,.32))
+    const h=(.33+1.23*random())*(.48+.52*MathUtils.smoothstep(t,-.3,.32))
     const color=[0xb5489f,0x7654c5,0xd05d89,0x388bbe][j%4]
     const fungi=far=>{
-     const node=new T.Group()
+     const node=new Group()
      if(far)mesh(node,toadstool(color,false),0xffffff)
      else mushroomModel(node,color,light)
      return bake(node)
@@ -547,7 +550,7 @@ export function ridge(p,i,[cx,cz,w,d],random,light,bake,outer=false){
     if(j%2===0)plants.place('cap'+color,fungi,x+.29,surface(x+.29,z).y-.02,z,h*.46,(x+.29)*7+z)
    }
    if(!night&&j%3===0)plants.place('flower',far=>{
-    const node=new T.Group()
+    const node=new Group()
     if(far){
      spray(node,0,0,0,5,1,petal,[0xe62975,0xff6986],.14)
      spray(node,0,.11,0,4,.55,petal,[0xffbf61],.65)
@@ -581,8 +584,8 @@ export function undergrowth(p,i,random,light,banks){
 // The pass joins Cloudspire along its north shore, which stays open.
 export function passRidges(p){
  const rock=new Batch()
- const granite=new T.Color(0x2b4469),slate=new T.Color(0x91acc6)
- const snow=new T.Color(0xe0f1ff)
+ const granite=new Color(0x2b4469),slate=new Color(0x91acc6)
+ const snow=new Color(0xe0f1ff)
  for(const side of [-1,1]){
   const length=54,n=length*4
   for(let k=0;k<=52;k++){
@@ -593,10 +596,10 @@ export function passRidges(p){
     const z=along+2
     const fold=noise(x*.55,z*.55)
     const mass=noise(x*.16+7,z*.16)
-    const apron=T.MathUtils.smoothstep(depth,0,3.1)
+    const apron=MathUtils.smoothstep(depth,0,3.1)
     const y=-1.96+apron*(1.2+fold*2.3+mass*2.8+depth*(.51+mass*.92))+.24*noise(2*x,2*z)
     const c=granite.clone().lerp(slate,.53*mass+.39*fold)
-    const cover=T.MathUtils.smoothstep(y+fold*3-1.5*mass,2.1,5.3)
+    const cover=MathUtils.smoothstep(y+fold*3-1.5*mass,2.1,5.3)
     c.lerp(snow,cover*(.54+.46*noise(x*1.6,z*1.6)))
     const m=rock.v(x,y,z,c)
     if(k&&j)rock.quad(m-n-2,m-1,m,m-n-1)
@@ -614,7 +617,7 @@ export function* shores(p,road,i,radius){
   [0x181736,0x48405d,0x2d6263,0x775990],
   [0x143445,0x566a52,0x1b784f,0xacc94a],
   [0x203765,0x729bcb,0x98d9f6,0xf4faff]
- ][i].map(c=>new T.Color(c))
+ ][i].map(c=>new Color(c))
  for(const [x,z] of road.banks){
   yield
   for(let j=0;j<=n;j++){
@@ -634,7 +637,7 @@ export function* shores(p,road,i,radius){
     const r=k*radius/19,X=x+r*u,Z=z+r*v
     if(i===2){
      const fine=noise(2*X,2*Z)
-     const c=snowColor(new T.Color(),X,Z,fine,0,noise(7*X,7*Z))
+     const c=snowColor(new Color(),X,Z,fine,0,noise(7*X,7*Z))
      sample(r,-.045+.026*fine,c.lerp(rim,.65*(k/19)**8))
      continue
     }
@@ -649,7 +652,7 @@ export function* shores(p,road,i,radius){
   for(let slab=-2;slab<=2;slab++)for(let j=0;j<=5;j++)for(let k=0;k<=22;k++){
    const u=(k/22-.5)*(deckWidth-.18),v=slab+(j/5-.5)*.94
    const X=x+(east?v:u),Z=z+(east?-u:v),fine=noise(2*X,2*Z)
-   const c=snowColor(new T.Color(),X,Z,fine,.45,noise(7*X,7*Z))
+   const c=snowColor(new Color(),X,Z,fine,.45,noise(7*X,7*Z))
    const m=banks.v(X,.011+.016*fine,Z,c)
    if(j&&k)banks.quad(m-24,m-1,m,m-23)
   }
@@ -660,7 +663,7 @@ export function* shores(p,road,i,radius){
 }
 
 export function* lagoon(p,road,time){
- const water=new Batch(),base=new T.Color(road.water),foam=new T.Color(0x83e6ee)
+ const water=new Batch(),base=new Color(road.water),foam=new Color(0x83e6ee)
  for(let j=0;j<=240;j++)for(let k=0;k<=160;k++){
   if(!k&&j%20===0)yield
   const x=k*.55-44,z=j*.32-47
@@ -672,7 +675,7 @@ export function* lagoon(p,road,time){
  const m=water.finish(p)
  m.castShadow=false
  m.userData.ownsMaterial=true
- m.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.34})
+ m.material=new MeshStandardMaterial({vertexColors:true,roughness:.34})
  m.material.onBeforeCompile=shader=>{
   shader.uniforms.clock=time
   shader.vertexShader='uniform float clock;\n'+shader.vertexShader.replace(
@@ -694,14 +697,14 @@ function padGeometry(){
    const f=min(k/8,1),r=f*(1-.58*notch+.026*sin(7*a)+.018*sin(12*a))
    const vein=rib===0
    const y=k===9?-.15:.027*f**6*(1+sin(a*5))+(vein?.005*f:0)
-   const color=new T.Color(0x397838).lerp(new T.Color(0x9cca3f),.71*f+.22*cos(a))
-   if(vein)color.lerp(new T.Color(0xc4df5a),.26)
+   const color=new Color(0x397838).lerp(new Color(0x9cca3f),.71*f+.22*cos(a))
+   if(vein)color.lerp(new Color(0xc4df5a),.26)
    if(k===9)color.multiplyScalar(.37)
    const m=b.v(u*r,y,v*r,color)
    if(j&&k)b.quad(m-11,m-10,m,m-1)
   }
  }
- return b.finish(new T.Group()).geometry
+ return b.finish(new Group()).geometry
 }
 const pad=padGeometry()
 export function lilyPad(p,x,y,z,s){

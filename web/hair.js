@@ -1,4 +1,7 @@
-import * as T from 'three'
+import {
+ BufferGeometry,CatmullRomCurve3,Color,DataTexture,DoubleSide,Float32BufferAttribute,LinearFilter,
+ LinearMipmapLinearFilter,MathUtils,Mesh,MeshPhysicalMaterial,RepeatWrapping,Vector3
+} from 'three'
 
 // A shared strip of combed fibres. The texture repeats across a lock, while
 // the bend and varying contrast break up long streaks from root to tip.
@@ -18,34 +21,34 @@ function fibres(){
    rgba[i+3]=255
   }
  }
- const map=new T.DataTexture(rgba,width,height)
- map.wrapS=T.RepeatWrapping
+ const map=new DataTexture(rgba,width,height)
+ map.wrapS=RepeatWrapping
  map.generateMipmaps=true
- map.minFilter=T.LinearMipmapLinearFilter
- map.magFilter=T.LinearFilter
+ map.minFilter=LinearMipmapLinearFilter
+ map.magFilter=LinearFilter
  map.needsUpdate=true
  return map
 }
 
-export const hairFinish=new T.MeshPhysicalMaterial({
- vertexColors:true,side:T.DoubleSide,map:fibres(),color:new T.Color(1.25,1.25,1.25),
+export const hairFinish=new MeshPhysicalMaterial({
+ vertexColors:true,side:DoubleSide,map:fibres(),color:new Color(1.25,1.25,1.25),
  roughness:.74,specularIntensity:.32,sheen:.1,sheenColor:0xffe5f3,sheenRoughness:.85
 })
 
 const {sin,cos,PI:pi}=Math
-const V=T.Vector3
+const V=Vector3
 export function hairLocks(head,color,{mulberry=false,detail=40}={}){
  // Each lock is a flattened, tapered ribbon with a rounded underside. Carry
  // the grain around bends with the cross section so it follows the hair.
  return function lock(points,r,tint,{parent=head,steps=detail,flat=.62,crown=false,glint=.37,drape=false,highlight=false}={}){
-  const path=new T.CatmullRomCurve3(points.map(p=>new V(...p)))
+  const path=new CatmullRomCurve3(points.map(p=>new V(...p)))
   const frames=path.computeFrenetFrames(steps,false)
-  const dark=new T.Color(0x260720),mid=new T.Color(tint),light=new T.Color(0xc864ad)
+  const dark=new Color(0x260720),mid=new Color(tint),light=new Color(0xc864ad)
   if(!mulberry){
    dark.copy(color).multiplyScalar(.16)
    mid.copy(color).multiplyScalar(.75+mid.r*2)
-   light.copy(color).lerp(new T.Color(0xfff0dc),color.r<.04?.19:.36)
-  }else mid.multiply(new T.Color(1.34,.51,.95))
+   light.copy(color).lerp(new Color(0xfff0dc),color.r<.04?.19:.36)
+  }else mid.multiply(new Color(1.34,.51,.95))
   const sides=detail<30?18:r>.11?42:r>.06?32:r>.035?24:12
   const xyz=[],rgb=[],index=[],uv=[]
   // Keep the wide axis in the plane of the bangs, then twist at the tip.
@@ -82,13 +85,13 @@ export function hairLocks(head,color,{mulberry=false,detail=40}={}){
     }
    }
   }
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  const geometry=new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute(xyz,3))
+  geometry.setAttribute('color',new Float32BufferAttribute(rgb,3))
+  geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
   geometry.setIndex(index)
   geometry.computeVertexNormals()
-  parent.add(new T.Mesh(geometry,hairFinish))
+  parent.add(new Mesh(geometry,hairFinish))
  }
 }
 
@@ -100,7 +103,7 @@ export function sidePart(lock,{hat=false,glasses=false,shaggy=false}={}){
   if(hat)points=points.map(([x,y,z])=>{
    const h=Math.min(.335,y*.68+lift)
    // Pull the roots inside the band of the tilted cap.
-   const tuck=glasses?T.MathUtils.smoothstep(h,.205,.335):0
+   const tuck=glasses?MathUtils.smoothstep(h,.205,.335):0
    return [x*(1-.25*tuck),h-.06*x*tuck,z*(.927-.24*tuck)]
   })
   lock(points,width,tint,{flat:.56,glint:.54,highlight:true})

@@ -1,22 +1,25 @@
-import * as T from 'three'
+import {
+ DepthTexture,HalfFloatType,LinearMipmapLinearFilter,Mesh,OrthographicCamera,PlaneGeometry,Scene,
+ ShaderMaterial,UnsignedByteType,UnsignedIntType,Vector2,WebGLRenderTarget
+} from 'three'
 
 // Multisampled color and depth, followed by a single full-screen pass.
 // Work in metres so the contact shading and portrait focus stay consistent
 // at every canvas size. Keep a simple rendering path for older GPUs.
 export function lens(renderer,scene,camera){
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
- const depth=new T.DepthTexture(1,1,T.UnsignedIntType)
- const target=new T.WebGLRenderTarget(1,1,{
+ const depth=new DepthTexture(1,1,UnsignedIntType)
+ const target=new WebGLRenderTarget(1,1,{
   samples:hdr?Math.min(4,renderer.capabilities.maxSamples):0,
-  type:hdr?T.HalfFloatType:T.UnsignedByteType,depthTexture:depth,
-  generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  type:hdr?HalfFloatType:UnsignedByteType,depthTexture:depth,
+  generateMipmaps:true,minFilter:LinearMipmapLinearFilter
  })
- const screen=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ const screen=new Scene(),ortho=new OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={
-  rgb:{value:target.texture},zBuffer:{value:depth},pixel:{value:new T.Vector2()},
-  haze:{value:new T.Vector2(240,241)},focal:{value:8},portrait:{value:0},overhead:{value:false},nearFar:{value:new T.Vector2(camera.near,camera.far)}
+  rgb:{value:target.texture},zBuffer:{value:depth},pixel:{value:new Vector2()},
+  haze:{value:new Vector2(240,241)},focal:{value:8},portrait:{value:0},overhead:{value:false},nearFar:{value:new Vector2(camera.near,camera.far)}
  }
- const fx=new T.ShaderMaterial({
+ const fx=new ShaderMaterial({
   depthTest:false,depthWrite:false,uniforms,
   vertexShader:`varying vec2 v;
   void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -77,7 +80,7 @@ export function lens(renderer,scene,camera){
    #include <colorspace_fragment>
   }`
  })
- screen.add(new T.Mesh(new T.PlaneGeometry(2,2),fx))
+ screen.add(new Mesh(new PlaneGeometry(2,2),fx))
  let enabled=true
  return (portrait,focal,view=camera,source=scene)=>{
   if(enabled){

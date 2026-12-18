@@ -1,10 +1,14 @@
-import * as T from 'three'
+import {
+ BufferAttribute,Color,DoubleSide,DynamicDrawUsage,Float32BufferAttribute,Group,MathUtils,Mesh,
+ MeshBasicMaterial,MeshPhysicalMaterial,MeshStandardMaterial,OctahedronGeometry,PlaneGeometry,
+ ShaderMaterial,SphereGeometry
+} from 'three'
 import {circuit} from './patrol.js'
 import {cornea} from './face.js'
 
 const {sin,cos,PI,abs,exp,sqrt,max}=Math
 const bell=x=>exp(-x*x)
-const {lerp,smoothstep}=T.MathUtils
+const {lerp,smoothstep}=MathUtils
 // Angle from the snout and height locate every feature on the same skin.
 function surface(a,y,h=0,open=0){
  const r=sqrt(max(0,1-((y-1.57)/1.12)**2))
@@ -19,10 +23,10 @@ function surface(a,y,h=0,open=0){
 }
 
 function skin(root){
- const geo=new T.PlaneGeometry(1,1,192,100)
+ const geo=new PlaneGeometry(1,1,192,100)
  const p=geo.attributes.position,colors=[],drop=[]
- const base=new T.Color(0x7fd9ff),pink=new T.Color(0xff89bc),pearl=new T.Color(0xe3fbff)
- const shadow=new T.Color(0x4276ce),c=new T.Color()
+ const base=new Color(0x7fd9ff),pink=new Color(0xff89bc),pearl=new Color(0xe3fbff)
+ const shadow=new Color(0x4276ce),c=new Color()
  for(let i=0;i<p.count;i++){
   const a=PI*((i%193)/96-1),u=abs(a)
   const y=1.57+1.12*cos(PI*Math.floor(i/193)/100)
@@ -34,22 +38,22 @@ function skin(root){
   c.lerp(pink,.77*bell((u-.942)/.21)*bell((y-1.235)/.112))
   colors.push(...c)
  }
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.setAttribute('color',new Float32BufferAttribute(colors,3))
  geo.computeVertexNormals()
  geo.morphTargetsRelative=true
- geo.morphAttributes.position=[new T.Float32BufferAttribute(drop,3)]
- const head=new T.Mesh(geo,new T.MeshPhysicalMaterial({vertexColors:true,roughness:.51,clearcoat:.16,side:T.DoubleSide}))
+ geo.morphAttributes.position=[new Float32BufferAttribute(drop,3)]
+ const head=new Mesh(geo,new MeshPhysicalMaterial({vertexColors:true,roughness:.51,clearcoat:.16,side:DoubleSide}))
  head.castShadow=head.receiveShadow=true
  root.add(head)
  return head
 }
 
 function patch(root,mat,w,h){
- const geo=new T.PlaneGeometry(1,1,w,h)
- const mesh=new T.Mesh(geo,mat)
+ const geo=new PlaneGeometry(1,1,w,h)
+ const mesh=new Mesh(geo,mat)
  mesh.frustumCulled=false
  root.add(mesh)
- geo.attributes.position.setUsage(T.DynamicDrawUsage)
+ geo.attributes.position.setUsage(DynamicDrawUsage)
  return mesh
 }
 
@@ -57,7 +61,7 @@ function eye(root,s,ink,brow){
  const cols=36,rows=16
  const lens=patch(root,cornea(s,true),cols,rows)
  const p=lens.geometry.attributes.position
- const iris=new T.BufferAttribute(new Float32Array(2*p.count),2).setUsage(T.DynamicDrawUsage)
+ const iris=new BufferAttribute(new Float32Array(2*p.count),2).setUsage(DynamicDrawUsage)
  lens.geometry.setAttribute('iris',iris)
  const lines=[ink,ink,brow].map(mat=>patch(root,mat,cols,1).geometry.attributes.position)
  return (blink,focus,joy,lift,x,y,sad,laugh)=>{
@@ -91,18 +95,18 @@ function eye(root,s,ink,brow){
 }
 
 export function dragonFace(dragon,ears){
- const root=new T.Group()
+ const root=new Group()
  dragon.add(root)
  const head=skin(root)
  const lips=mouth(root)
- const ink=new T.MeshBasicMaterial({color:0x201739,side:T.DoubleSide})
- const brow=new T.MeshBasicMaterial({color:0x355493,side:T.DoubleSide})
- const pearl=new T.MeshStandardMaterial({color:0xfff7d9})
- const gold=new T.MeshStandardMaterial({color:0xffcb63})
- const gem=new T.OctahedronGeometry(1,1)
- const oval=new T.SphereGeometry(1,24,14)
+ const ink=new MeshBasicMaterial({color:0x201739,side:DoubleSide})
+ const brow=new MeshBasicMaterial({color:0x355493,side:DoubleSide})
+ const pearl=new MeshStandardMaterial({color:0xfff7d9})
+ const gold=new MeshStandardMaterial({color:0xffcb63})
+ const gem=new OctahedronGeometry(1,1)
+ const oval=new SphereGeometry(1,24,14)
  function detail(mat,a,y,w,h,d,shape=oval){
-  const m=new T.Mesh(shape,mat)
+  const m=new Mesh(shape,mat)
   m.position.set(...surface(a,y,.004))
   m.scale.set(d,h,w)
   m.rotation.set(0,a,y>2?-.83:-.49,'YZX')
@@ -152,8 +156,8 @@ export function expression(t,roar,attack,climb){
 // A curved lip surface follows the chin morph. Tongue and milk teeth are
 // clipped to the opening so they disappear naturally as the mouth closes.
 function mouth(root){
- const material=new T.ShaderMaterial({
-  side:T.DoubleSide,
+ const material=new ShaderMaterial({
+  side:DoubleSide,
   uniforms:{open:{value:0}},
   vertexShader:`
    varying vec2 st;

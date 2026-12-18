@@ -1,24 +1,24 @@
-import * as T from 'three'
+import {MathUtils,MeshStandardMaterial,Vector3} from 'three'
 import {group,orb,box,limb,pi,cos,sin} from '../world.js'
 import {fruitTrees,harvestCycle} from './neighbors.js'
 import {turntable} from './display.js'
 import {batch} from './batch.js'
 import {ground} from '../game.js'
 
-const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.58})
+const finish=new MeshStandardMaterial({vertexColors:true,roughness:.58})
 const bake=g=>batch(g,()=>finish)
 const bark=0x844630,wood=0xc1793c,leaf=0x559a35
 // Stagger the fruit on two low boughs within reach of Bram's right hand.
 const spots=[
  [.244,1.69,-.749],[.492,1.919,-.753],[.736,1.722,-.727],
  [.235,1.49,-.956],[.493,1.737,-.953],[.699,1.518,-.915]
-].map(p=>new T.Vector3(...p))
+].map(p=>new Vector3(...p))
 const pickTime=1.86
 export function pickingPose(time){
  const t=time%harvestCycle,i=Math.floor(t/pickTime),age=t-i*pickTime
  if(i>=spots.length)return 0
- const lift=T.MathUtils.smoothstep(age,.08,.63)*(1-T.MathUtils.smoothstep(age,.76,1.36))
- return lift*(i>=3?1:.32+.68*T.MathUtils.smoothstep(spots[i].y,1.68,1.92))
+ const lift=MathUtils.smoothstep(age,.08,.63)*(1-MathUtils.smoothstep(age,.76,1.36))
+ return lift*(i>=3?1:.32+.68*MathUtils.smoothstep(spots[i].y,1.68,1.92))
 }
 function produce(p,x,y,z,kind){
  const fruit=group(p,x,y,z)
@@ -110,7 +110,7 @@ export function orchard(scene,studio=false){
  const empty=tray.clone()
  display.tray.parent.add(empty)
  empty.position.z=-.36
- const slots=spots.map((_,i)=>new T.Vector3(.257*(i%3-1),.203,-.13+.26*Math.floor(i/3)))
+ const slots=spots.map((_,i)=>new Vector3(.257*(i%3-1),.203,-.13+.26*Math.floor(i/3)))
  // The counter and the carry animation reuse the same meshes as the trees.
  function movable(parent,p){
   const item=group(parent,...p)
@@ -137,12 +137,12 @@ export function orchard(scene,studio=false){
   box(cloth,0xfbe9ba,0,0,0,.22,.037,.186)
   box(cloth,0x477142,0,.021,.054,.218,.007,.026)
   bake(cloth)
-  const grip=new T.Vector3(),target=new T.Vector3(),release=new T.Vector3(),polish=new T.Vector3(.32,.534,-.043)
-  const aboveRim=new T.Vector3(.5,1.39,-.445)
+  const grip=new Vector3(),target=new Vector3(),release=new Vector3(),polish=new Vector3(.32,.534,-.043)
+  const aboveRim=new Vector3(.5,1.39,-.445)
   return (time,resident)=>{
    const t=resident.time%harvestCycle,row=Math.floor(resident.time/harvestCycle)%fruitTrees.length
    if(studio)trees.visible=t<12
-   const ease=(a,b)=>T.MathUtils.smoothstep(t,a,b)
+   const ease=(a,b)=>MathUtils.smoothstep(t,a,b)
    display.turn(ease(50,52.3))
    const ready=ease(11.4,12.2)-ease(57.17,58)
    const place=ease(21.76,22.63)-ease(45.66,46.65)
@@ -173,7 +173,7 @@ export function orchard(scene,studio=false){
      grip.y-=.052
      grip.lerp(aboveRim,1-reach+ease(pick+1.31,pick+1.57))
     }
-    const fall=T.MathUtils.clamp((t-pick-1.31)/.27,0,1)
+    const fall=MathUtils.clamp((t-pick-1.31)/.27,0,1)
     item.position.x+=(target.x-item.position.x)*fall
     item.position.z+=(target.z-item.position.z)*fall
     item.position.y+=(target.y-item.position.y)*fall*fall

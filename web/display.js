@@ -1,9 +1,9 @@
-import * as T from 'three'
+import {MeshStandardMaterial} from 'three'
 import {group,box,cyl,pi,sin,cos} from '../world.js'
 import {batch} from './batch.js'
 
 const oak=0x884528,trim=0xf1b656
-const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.48})
+const finish=new MeshStandardMaterial({vertexColors:true,roughness:.48})
 // A freestanding worktop for studio clips that normally use a shop counter.
 export function worktable(parent,y,z,width,depth){
  const table=group(parent,0,0,z)

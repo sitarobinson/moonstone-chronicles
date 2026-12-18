@@ -1,5 +1,5 @@
 import {mannequin} from './wardrobe.js'
-import * as T from 'three'
+import {Color,Group,LatheGeometry,MeshBasicMaterial,TorusGeometry,Vector2} from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {group,mesh,orb,cyl,limb,faces,pi,sin,cos,box} from '../world.js'
 import {totoBed,sites,stairCorners,floor,chestHomes} from './sites.js'
@@ -11,15 +11,15 @@ function bevel(g,c,x,y,z,w,h,d,r=.035){
  if(!geo.has(key))geo.set(key,new RoundedBoxGeometry(w,h,d,1,r))
  return mesh(g,geo.get(key),c,x,y,z)
 }
-function shade(c,n){return new T.Color(c).multiplyScalar(n).getHex()}
+function shade(c,n){return new Color(c).multiplyScalar(n).getHex()}
 function ring(g,c,x,y,z,r,b){
- const m=mesh(g,new T.TorusGeometry(r,b,6,24),c,x,y,z)
+ const m=mesh(g,new TorusGeometry(r,b,6,24),c,x,y,z)
  return m
 }
 function vessel(g,x,y,z,color,h){
  const shape=[[0,0],[.25,0],[.33,.12],[.37,.57],[.18,.78],[.16,.91],[.21,.93],[.21,1],[.12,1],[.12,.82],[0,.77]]
- const pts=shape.map(([r,v])=>new T.Vector2(r*h,h*v))
- mesh(g,new T.LatheGeometry(pts,14),color,x,y,z)
+ const pts=shape.map(([r,v])=>new Vector2(r*h,h*v))
+ mesh(g,new LatheGeometry(pts,14),color,x,y,z)
 }
 function bouquet(g,x,y,z,c){
  vessel(g,x,y,z,0x2a808a,.45)
@@ -150,7 +150,7 @@ function interiors(g,id,c){
  for(let j=-2;j<=2;j++)bevel(g,dark,j*1.51,3.72,0,.148,.219,6.14)
 }
 export function cottage(id){
- const [x,z,angle,name,c]=sites[id],root=new T.Group()
+ const [x,z,angle,name,c]=sites[id],root=new Group()
  root.name='home'+id
  root.scale.x=sites[id][5]??1
  root.position.set(x,floor(x,z),z);root.rotation.y=angle
@@ -177,7 +177,7 @@ export function cottage(id){
  }
  box(g,plaster,0,3.5,3,1.81,1,.19)
  street(g,id,c,plaster)
- const door=new T.Group()
+ const door=new Group()
  door.name='door'+id
  door.position.set(-.89,0,3)
  for(let i=0;i<8;i++)bevel(door,shade(c,.9+.075*sin(i)),.111+i*.222,1.5,0,.222,2.98,.13,.022)
@@ -489,7 +489,7 @@ function bath(g){
   box(tub,(j+k)%2?0x72aca9:cream,j*.397,.015,k*.399,.39,.03,.392)
  for(const s of [-1,1])for(const f of [-1,1])orb(tub,amber,.354*s,.206,.612*f,.127,.21,.145)
  const profile=[[0,.22],[.36,.22],[.52,.295],[.642,.65],[.683,.864],[.732,.885],[.736,.935],[.684,.972],[.603,.939],[.565,.71],[.421,.354],[0,.354]]
- const porcelain=mesh(tub,new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),48),0xfffaf0)
+ const porcelain=mesh(tub,new LatheGeometry(profile.map(([x,y])=>new Vector2(x,y)),48),0xfffaf0)
  porcelain.scale.z=1.69
  cyl(tub,0x67cfd0,0,.808,0,.576,.576,.012,44).scale.z=1.69
  for(let j=0;j<19;j++)orb(tub,0xdffafa,.372*sin(j*4),.819,.79*cos(j*3),.047+.061*cos(j)**2)
@@ -592,7 +592,7 @@ function stairwell(g,c){
  box(g,0x99715e,3.48,-1.16,mid,.11,2.34,depth)
  // A small brass lamp marks the turn below the upper floor.
  bevel(g,oak,3.4,-.63,mid,.09,.65,.48)
- const glass=new T.MeshBasicMaterial({color:0xffda87})
+ const glass=new MeshBasicMaterial({color:0xffda87})
  cyl(g,glass,3.25,-.62,mid,.117,.153,.3,16)
  for(const a of [-1,1])cyl(g,amber,3.25,-.62+a*.16,mid,.154,.161,.053,16)
  cyl(g,dark,3.25,-.38,mid,.039,.158,.14,12)
@@ -635,7 +635,7 @@ function stairwell(g,c){
 
 // A separate interior layer uses the same local axes as the shop below.
 export function loft(id){
- const [x,z,yaw,,c]=sites[id],root=new T.Group()
+ const [x,z,yaw,,c]=sites[id],root=new Group()
  root.scale.x=sites[id][5]??1
  root.position.set(x,floor(x,z),z)
  root.rotation.y=yaw
@@ -692,9 +692,9 @@ export function loft(id){
  const pane=group(g,0,1.97,2.856)
  pane.rotation.y=pi
  bevel(pane,dark,0,0,0,2.21,2.36,.16)
- const sky=new T.MeshBasicMaterial({color:0x96d9ff})
+ const sky=new MeshBasicMaterial({color:0x96d9ff})
  box(pane,sky,0,0,.099,1.957,2.106,.073)
- orb(pane,new T.MeshBasicMaterial({color:0xffdb77}),-.43,.619,.153,.222,.222,.018)
+ orb(pane,new MeshBasicMaterial({color:0xffdb77}),-.43,.619,.153,.222,.222,.018)
  for(let j=0;j<9;j++){
   const x=(j-4)*.201
   const y=-.46+.15*sin(j)

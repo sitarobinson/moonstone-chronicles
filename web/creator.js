@@ -5,7 +5,8 @@ import {original,saveCharacter} from './character.js'
 export function createEditor(stage,canvas,character,finish){
  const root=document.getElementById('creator')
  const find=id=>root.querySelector('#'+id)
- const preview=find('turntable'),designer=createDesigner(find('designer'))
+ const designer=createDesigner(root)
+ let preview
  const model=new Game(undefined,[],true)
  model.groundAt=()=>0
  model.done=true
@@ -44,30 +45,35 @@ export function createEditor(stage,canvas,character,finish){
   pose('petBadge',box)
   capture('--toto-badge')
  }
- function setView(mode){
-  view=mode
-  find('framing').textContent=views[step]==='gear'?(view==='gear'?'Full length':'Details'):
-   view==='pair'?'Close-up':'Show both'
- }
- function update(){
-  stage.customize(draft)
+ function controls(){
+  const gear=views[step]==='gear'
+  const framing=gear?(view==='gear'?'Full length':'Details'):view==='pair'?'Close-up':'Show both'
   designer({draft,step,page,change,close,reset(){
    draft={...original,gender:draft.gender}
    yaw=0
    page(0)
-  }})
+  }},{
+   framing,rotate:delta=>{yaw+=delta},front:()=>{yaw=0},
+   frame(){
+    if(gear)view=view==='gear'?'outfit':'gear'
+    else view=view==='pair'?(step===0?'face':views[step]):'pair'
+    controls()
+   }
+  })
  }
  function page(index){
   step=index
-  setView(views[step]==='gear'?'outfit':views[step])
-  update()
+  view=views[step]==='gear'?'outfit':views[step]
+  stage.customize(draft)
+  controls()
   find('features').scrollTop=0
  }
  function change(field,id){
   draft={...draft,[field]:id}
-  if(field==='style'||step===1)setView('face')
-  if(field==='pet'||field==='collar')setView('pet')
-  update()
+  if(field==='style'||step===1)view='face'
+  if(field==='pet'||field==='collar')view='pet'
+  stage.customize(draft)
+  controls()
  }
  function close(save){
   if(save)Object.assign(character,draft)
@@ -77,20 +83,7 @@ export function createEditor(stage,canvas,character,finish){
   if(save)portraits()
   finish(save,stored)
  }
- find('framing').onclick=()=>{
-  if(views[step]==='gear')setView(view==='gear'?'outfit':'gear')
-  else setView(view==='pair'?(step===0?'face':views[step]):'pair')
- }
- find('rotateLeft').onclick=()=>{yaw-=Math.PI/4}
- find('rotateRight').onclick=()=>{yaw+=Math.PI/4}
- find('frontLook').onclick=()=>{yaw=0}
  root.oncancel=e=>{e.preventDefault();close(false)}
- preview.onpointerdown=e=>{
-  preview.setPointerCapture(e.pointerId)
-  const start=e.clientX,angle=yaw
-  preview.onpointermove=event=>{yaw=angle+(event.clientX-start)*.013}
- }
- preview.onlostpointercapture=()=>{preview.onpointermove=null}
  portraits()
  return {
   get open(){return root.open},
@@ -98,6 +91,7 @@ export function createEditor(stage,canvas,character,finish){
    time=yaw=0
    draft={...character}
    page(0)
+   preview=find('turntable')
    root.showModal()
    find('creatorHeading').focus({preventScroll:true})
   },

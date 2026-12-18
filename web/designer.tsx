@@ -1,3 +1,4 @@
+import {useRef} from 'react'
 import {companions,costumes,genders,gloves,hairstyles,palettes} from './character.js'
 import {Choice,screen} from './ui.tsx'
 
@@ -62,7 +63,37 @@ function Designer({step,draft,page,change,close,reset}:Props){
  </>
 }
 
+type Orbit={
+ framing:string,frame:()=>void,rotate:(angle:number)=>void,front:()=>void
+}
+
+function PreviewControls({framing,frame,rotate,front}:Orbit){
+ const previous=useRef<number|null>(null)
+ return <div id="modelPreview">
+  <div id="turntable" title="Drag to rotate"
+   onPointerDown={e=>{
+    e.currentTarget.setPointerCapture(e.pointerId)
+    previous.current=e.clientX
+   }}
+   onPointerMove={e=>{
+    if(previous.current===null||!e.currentTarget.hasPointerCapture(e.pointerId))return
+    rotate((e.clientX-previous.current)*.013)
+    previous.current=e.clientX
+   }}
+   onLostPointerCapture={()=>{previous.current=null}}/>
+  <div id="orbit">
+   <button id="rotateLeft" aria-label="Turn left" onClick={()=>rotate(-Math.PI/4)}>‹</button>
+   <button id="frontLook" onClick={front}>Front</button>
+   <button id="rotateRight" aria-label="Turn right" onClick={()=>rotate(Math.PI/4)}>›</button>
+   <button id="framing" onClick={frame}>{framing}</button>
+  </div>
+ </div>
+}
+
 export function createDesigner(element:HTMLElement){
  const render=screen(element)
- return (props:Props)=>render(<Designer {...props}/>)
+ return (props:Props,orbit:Orbit)=>render(<>
+  <PreviewControls {...orbit}/>
+  <section id="designer"><Designer {...props}/></section>
+ </>)
 }

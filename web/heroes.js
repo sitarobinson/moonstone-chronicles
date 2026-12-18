@@ -1,6 +1,10 @@
 // The heroine and Toto use the same object references as the game controller.
 // Every mesh carries linear vertex colour so the renderer can batch by finish.
-import * as T from 'three'
+import {
+ BufferAttribute,BufferGeometry,CatmullRomCurve3,Color,DoubleSide,Float32BufferAttribute,
+ MathUtils,Mesh,MeshBasicMaterial,MeshPhysicalMaterial,MeshStandardMaterial,OctahedronGeometry,
+ SphereGeometry,TorusGeometry
+} from 'three'
 import {pigment} from './character.js'
 import {modelHand} from './hands.js'
 import {gearFinish} from './wardrobe.js'
@@ -13,23 +17,23 @@ const gold=0xffbd33, shine=0xffe985, brass=0xb76424, cream=0xffefca
 const aqua=0x33d8c7, marine=0x18385a, cacao=0x43212a, onyx=0x170e24
 const pearl=0xfffdf4, silk=0xe5e3fd, shadow=0x9184ba, plum=0x552243, purple=0x583197, violet=0x51477d, ink=0x282143
 const mulberry=0x782565, orchid=0x973e90
-const ellipse=new T.SphereGeometry(1,20,12), smooth=new T.SphereGeometry(1,40,28)
-const gem=new T.OctahedronGeometry(1)
-const base={vertexColors:true,side:T.DoubleSide}
-const satin=new T.MeshPhysicalMaterial({...base,roughness:.51,sheen:.38,sheenColor:0xbca4fc,sheenRoughness:.58})
-const velvet=new T.MeshPhysicalMaterial({...base,roughness:.71,sheen:.51,sheenColor:0xf9dcb1,sheenRoughness:.72})
-const metal=new T.MeshStandardMaterial({...base,roughness:.264,metalness:.66})
-const enamel=new T.MeshPhysicalMaterial({...base,roughness:.29,clearcoat:.34,clearcoatRoughness:.24})
-const gloss=new T.MeshPhysicalMaterial({...base,roughness:.166,clearcoat:.69,clearcoatRoughness:.103})
-const porcelain=new T.MeshStandardMaterial({...base,roughness:.655})
-const sparkle=new T.MeshBasicMaterial({...base,toneMapped:false})
+const ellipse=new SphereGeometry(1,20,12), smooth=new SphereGeometry(1,40,28)
+const gem=new OctahedronGeometry(1)
+const base={vertexColors:true,side:DoubleSide}
+const satin=new MeshPhysicalMaterial({...base,roughness:.51,sheen:.38,sheenColor:0xbca4fc,sheenRoughness:.58})
+const velvet=new MeshPhysicalMaterial({...base,roughness:.71,sheen:.51,sheenColor:0xf9dcb1,sheenRoughness:.72})
+const metal=new MeshStandardMaterial({...base,roughness:.264,metalness:.66})
+const enamel=new MeshPhysicalMaterial({...base,roughness:.29,clearcoat:.34,clearcoatRoughness:.24})
+const gloss=new MeshPhysicalMaterial({...base,roughness:.166,clearcoat:.69,clearcoatRoughness:.103})
+const porcelain=new MeshStandardMaterial({...base,roughness:.655})
+const sparkle=new MeshBasicMaterial({...base,toneMapped:false})
 const metals=new Set([gold,shine,brass])
 function mesh(parent,shape,c,x=0,y=0,z=0,finish){
  let geo=shape
  if(!geo.attributes.color){
   geo=shape.clone()
-  const n=geo.attributes.normal,color=new T.Color(c)
-  const paint=new T.BufferAttribute(new Float32Array(n.count*3),3)
+  const n=geo.attributes.normal,color=new Color(c)
+  const paint=new BufferAttribute(new Float32Array(n.count*3),3)
   for(let j=0;j<n.count;j++){
    const k=.934+.105*n.getY(j)
    paint.setXYZ(j,color.r*k,color.g*k,color.b*(.98+.02*n.getY(j)))
@@ -37,7 +41,7 @@ function mesh(parent,shape,c,x=0,y=0,z=0,finish){
   geo.setAttribute('color',paint)
  }
  const surface=finish??(metals.has(c)?metal:c===aqua?gloss:satin)
- const out=new T.Mesh(geo,surface)
+ const out=new Mesh(geo,surface)
  out.position.set(x,y,z)
  out.castShadow=out.receiveShadow=surface!==sparkle
  parent.add(out)
@@ -54,9 +58,9 @@ function oval(p,c,x,y,z,w,h=w,d=w,detail=false){
  return shape
 }
 function painted(p,xyz,index,rgb){
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ const geo=new BufferGeometry()
+ geo.setAttribute('position',new Float32BufferAttribute(xyz,3))
+ geo.setAttribute('color',new Float32BufferAttribute(rgb,3))
  geo.setIndex(index)
  geo.computeVertexNormals()
  return mesh(p,geo,0xffffff)
@@ -66,7 +70,7 @@ function loft(p,rows,n=28,shape){
  const xyz=[],rgb=[],index=[]
  rows.forEach(([y,w,d,c,x=0,z=0],j)=>{
   for(let k=0;k<n;k++){
-   const a=2*pi*k/n, col=new T.Color(c)
+   const a=2*pi*k/n, col=new Color(c)
    const v=new V(x+w*sin(a),y,z+d*cos(a))
    if(shape)shape(v,a,j,col)
    xyz.push(...v);rgb.push(...col)
@@ -81,7 +85,7 @@ function loft(p,rows,n=28,shape){
 // Tapered, smoothly shaded sweeps for piping, the silhouette of each lock,
 // small strands of fur and fine embroidered motifs.
 function sweep(p,path,r,c,segments=20,sides=10){
- const spline=new T.CatmullRomCurve3(path.map(v=>new V(...v)))
+ const spline=new CatmullRomCurve3(path.map(v=>new V(...v)))
  const {normals,binormals}=spline.computeFrenetFrames(segments,false)
  const xyz=[],rgb=[],index=[]
  for(let j=0;j<=segments;j++){
@@ -90,7 +94,7 @@ function sweep(p,path,r,c,segments=20,sides=10){
    const a=2*pi*k/sides
    const pt=center.clone().addScaledVector(normals[j],cos(a)*width).addScaledVector(binormals[j],sin(a)*width)
    xyz.push(...pt)
-   rgb.push(...(typeof c==='function'?c(t,a,pt,center):new T.Color(c)))
+   rgb.push(...(typeof c==='function'?c(t,a,pt,center):new Color(c)))
    if(j){
     const u=(j-1)*sides+k,v=(j-1)*sides+(k+1)%sides
     index.push(u,v,u+sides,v,v+sides,u+sides)
@@ -107,7 +111,7 @@ function badge(p,x,y,z,r,reversed=false){
  g.scale.setScalar(r)
  oval(g,brass,0,0,0,1.04,1.04,.265)
  oval(g,marine,0,0,-.13,.872,.872,.202)
- mesh(g,new T.TorusGeometry(.866,.102,7,30),gold,0,0,-.241)
+ mesh(g,new TorusGeometry(.866,.102,7,30),gold,0,0,-.241)
  for(let j=0;j<8;j++){
   const q=group(g);q.rotation.z=j*pi/4
   orb(q,j%2?gold:shine,0,.459,-.33,.14,j%2?.221:.5,.11,true)
@@ -124,7 +128,7 @@ function ears(drops,design,skin){
    shell.material=porcelain
    // Tint the inner curve on the skin itself, leaving a soft outer rim.
    const {color,position}=shell.geometry.attributes
-   const blush=new T.Color(skin).multiply(new T.Color(0xf5ae95)),tone=new T.Color()
+   const blush=new Color(skin).multiply(new Color(0xf5ae95)),tone=new Color()
    for(let i=0;i<position.count;i++){
     const radius=(position.getY(i)-.06)**2+(position.getZ(i)+.19)**2
     tone.fromBufferAttribute(color,i).lerp(blush,.84*Math.exp(-4.5*radius))
@@ -134,14 +138,14 @@ function ears(drops,design,skin){
   const stud=group(head,.394*s,-.16,-.082)
   drops.push(stud)
   if(design.gender)continue
-  mesh(stud,new T.TorusGeometry(.04,.008,8,28),gold,0,-.041,0)
+  mesh(stud,new TorusGeometry(.04,.008,8,28),gold,0,-.041,0)
   orb(stud,aqua,0,-.101,-.009,.026,.044,.031)
  }
 }
 
 function curls(ringlets,design){
  const {gender,style}=design
- const color=new T.Color(pigment(design,'hair'))
+ const color=new Color(pigment(design,'hair'))
  const root=design.hair?color.clone().multiplyScalar(.36):0x350f3d
  if(gender)oval(head,root,0,.096,.069,.414,.405,.387,true).material=hairFinish
  else oval(head,root,0,.083,.084,.459,.431,.422,true).material=hairFinish
@@ -311,7 +315,7 @@ function curls(ringlets,design){
     }
     lock(path,.079,colors[j%5],{parent:bun,drape:true})
    }
-   const band=mesh(bun,new T.TorusGeometry(.163,.019,10,48),gold,-s*.063,-.075,-.019)
+   const band=mesh(bun,new TorusGeometry(.163,.019,10,48),gold,-s*.063,-.075,-.019)
    band.rotation.set(pi/2,0,-s*.57,'ZXY')
    badge(bun,-s*.04,-.085,-.155,.057)
   }
@@ -353,7 +357,7 @@ function curls(ringlets,design){
  scarf.position.copy(knot)
  scarf.scale.setScalar(1)
  const hair=group(scarf,-knot.x,-knot.y,-knot.z)
- const tail=new T.CatmullRomCurve3([knot,new V(-.254,.641,.393),new V(-.361,.621,.506),
+ const tail=new CatmullRomCurve3([knot,new V(-.254,.641,.393),new V(-.361,.621,.506),
   new V(-.462,.442,.554),new V(-.481,.272,.58),new V(-.449,.121,.613),
   new V(-.507,.034,.619),new V(-.583,.074,.582),new V(-.566,.145,.543)])
  for(let j=0;j<5;j++){
@@ -400,8 +404,8 @@ function overskirt(s){
   const start=xyz.length/3
   for(let [x,y] of [[i,j],[i+1,j],[i,j+1],[i+1,j+1]]){
    const u=x/n,v=y/m
-   const c=trim?new T.Color(0xe99726).lerp(new T.Color(0xffdf68),.4*v+.5*sin(v*3)):
-    new T.Color(0x351630).lerp(new T.Color(0x823765),.22*v+.64*sin(v*3))
+   const c=trim?new Color(0xe99726).lerp(new Color(0xffdf68),.4*v+.5*sin(v*3)):
+    new Color(0x351630).lerp(new Color(0x823765),.22*v+.64*sin(v*3))
    xyz.push(...point(u,v,c))
    rgb.push(...c)
   }
@@ -443,8 +447,8 @@ function jacket(cut,skin){
   const w=[.232,.329,.321,.303,.338],d=[.197,.259,.262,.247,.259]
   const p=Math.min(3,t*4|0),u=t*4-p
   const spread=stars?.177:captain?.124:scout?.056:.011
-  const width=T.MathUtils.lerp(w[p],w[p+1],u)+spread*t**5
-  const depth=T.MathUtils.lerp(d[p],d[p+1],u)+spread*t**5
+  const width=MathUtils.lerp(w[p],w[p+1],u)+spread*t**5
+  const depth=MathUtils.lerp(d[p],d[p+1],u)+spread*t**5
   for(let j=0;j<=cols;j++){
    const f=j/cols,edge=Math.min(j,cols-j)
    const back=sin(pi*f)
@@ -456,7 +460,7 @@ function jacket(cut,skin){
    xyz.push((width+.012*fold)*sin(angle),y,-(depth+.012*fold)*cos(angle))
    const trim=edge===0||i===rows||i===rows-2&&stars
    const color=trim?gold:edge===1&&sailor?pearl:stars||captain?ink:violet
-   rgb.push(...new T.Color(color).multiplyScalar(.89+.1*cos(angle*4)+.12*fold))
+   rgb.push(...new Color(color).multiplyScalar(.89+.1*cos(angle*4)+.12*fold))
    if(i&&j){
     const k=i*(cols+1)+j
     index.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1)
@@ -477,7 +481,7 @@ function jacket(cut,skin){
   oval(bag,0xb36d38,0,.048,-.045,.147,.082,.06)
   oval(bag,shine,0,.014,-.106,.024)
   for(let j=0;j<3;j++){
-   const fold=mesh(body,new T.TorusGeometry(.257-j*.027,.067,14,48),j===0?ink:purple,0,1.4+j*.056,0)
+   const fold=mesh(body,new TorusGeometry(.257-j*.027,.067,14,48),j===0?ink:purple,0,1.4+j*.056,0)
    fold.rotation.set(pi/2,.21*cos(3*j),0)
   }
   badge(body,-.137,1.388,-.282,.066)
@@ -592,13 +596,13 @@ function costume(cut,skin){
    [1.535,.279,.268,pearl],[1.548,.244,.239,pearl],[1.563,.198,.19,silk],
    [1.569,.151,.148,pearl],[1.548,.123,.119,silk]],96,(v,a)=>{
     const front=Math.max(0,-cos(a)),back=Math.max(0,cos(a))
-    const edge=1-T.MathUtils.smoothstep(v.y,1.51,1.556)
+    const edge=1-MathUtils.smoothstep(v.y,1.51,1.556)
     v.y-=edge*.075*front**2
     v.z+=edge*.057*back**2
    })
  }else if(ranger){
   for(let i=0;i<3;i++){
-   const wrap=mesh(body,new T.TorusGeometry(.237-i*.018,.069,14,54),0x8d4224,0,1.433+i*.046,0)
+   const wrap=mesh(body,new TorusGeometry(.237-i*.018,.069,14,54),0x8d4224,0,1.433+i*.046,0)
    wrap.rotation.set(pi/2,.16*cos(i*3),0)
   }
  }else{
@@ -687,7 +691,7 @@ function gown(skin){
     const x=.012+.256*reach*(1-.116*v*v)
     const y=.046*reach-.014*rise+v*(.025+.084*reach)
     const z=-.04+.038*reach-rise*(.064-.016*gather)-.023*(1-v*v)-.014*v**4
-    const c=new T.Color(0x310c35).lerp(new T.Color(0x8c299d),.33+.26*rise-.25*gather+.13*v)
+    const c=new Color(0x310c35).lerp(new Color(0x8c299d),.33+.26*rise-.25*gather+.13*v)
     return [x,y,z,c]
    })
    ribbon(16,16,(t,v)=>{
@@ -695,7 +699,7 @@ function gown(skin){
     const y=-.005-.249*t+.048*t**5*(1-Math.abs(v))
     const wave=cos(1.25*pi*v+.84*t)
     const z=-.04-.013*wave-(back?.107*t:-.016*sin(pi*t))
-    const c=new T.Color(0x370f40).lerp(new T.Color(0x8a30a0),.51+.33*wave+.14*t)
+    const c=new Color(0x370f40).lerp(new Color(0x8a30a0),.51+.33*wave+.14*t)
     return [x,y,z,c]
    })
   }
@@ -774,7 +778,7 @@ export function receivingHands(parent,style){
  })
 }
 function makeArm(arm,s,skin,style){
- const shade=new T.Color(skin).multiply(new T.Color(0xe8b698))
+ const shade=new Color(skin).multiply(new Color(0xe8b698))
  const elbow=group(arm,0,-.395,0)
  loft(arm,[[-.396,.089,.089,skin],[-.342,.095,.095,skin],[-.292,.097,.097,shade],
   [-.236,.099,.099,shade]]).material=porcelain
@@ -929,9 +933,9 @@ function plush(parent,center,size,color,count,depth,shape){
 function companion(cat){
  const fur=cat?0xfff6ed:0xefa45f,apricot=cat?0xfa9b57:0xe7934b
  const pad=cat?0xf59a98:0xb95b38,coffee=cat?0xac504b:0x53281b
- const honey=new T.Color(cat?fur:0xffce86),caramel=new T.Color(0xd37b40)
- const ginger=new T.Color(apricot)
- const smooth=T.MathUtils.smoothstep
+ const honey=new Color(cat?fur:0xffce86),caramel=new Color(0xd37b40)
+ const ginger=new Color(apricot)
+ const smooth=MathUtils.smoothstep
  const parts=[]
  function pivot(parent,...point){
   const joint=group(parent,...point)
@@ -966,7 +970,7 @@ function companion(cat){
  }
  if(cat){
   // A long soft hook, with two cream bands and a white tip.
-  const cream=new T.Color(fur)
+  const cream=new Color(fur)
   sweep(wag,[[0,0,0],[-.085,.036,.225],[-.26,.155,.336],[-.368,.426,.277],
    [-.278,.548,.216],[-.167,.492,.176]],t=>.092*Math.min(1,Math.sqrt(12*(1-t)))+.001,
    t=>ginger.clone().lerp(cream,Math.max(smooth(t,.815,.838),smooth(cos(25*t-3.17),.18,.53)*(1-smooth(t,.55,.6)))),64,22)
@@ -989,7 +993,7 @@ function companion(cat){
   [-.042,.289,.282,purple],[.042,.289,.282,0x7b4aad],
   [.05,.29,.284,shine],[.059,.284,.278,gold],[.066,.265,.26,plum]
  ],80,(v,a)=>{
-  const back=cos(a),turn=T.MathUtils.smoothstep(back,-.73,.8)
+  const back=cos(a),turn=MathUtils.smoothstep(back,-.73,.8)
   const edge=v.y*.84
   const rise=.5*(back+Math.sqrt(back*back+.072))
   v.y=.061+.23*v.z+.245*rise+edge*(1-turn)
@@ -997,11 +1001,11 @@ function companion(cat){
  })
  oval(pup,gold,0,.357,-.488,.024,.021,.029)
  const tag=pivot(pup,0,.345,-.502)
- mesh(tag,new T.TorusGeometry(.021,.007,8,22),gold,0,0,0)
+ mesh(tag,new TorusGeometry(.021,.007,8,22),gold,0,0,0)
  badge(tag,0,-.064,-.011,.068)
 
  // Place the eyes and nose flush with the cheeks on either coat.
- const cheek=new T.Color(cat?0xff8e99:0xff8a68)
+ const cheek=new Color(cat?0xff8e99:0xff8a68)
  const width=y=>.427*(1-.148*y)
  const depth=y=>.389*(1-.075*y)
  const faceZ=(x,y)=>{

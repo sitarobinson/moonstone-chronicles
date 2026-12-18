@@ -1,18 +1,21 @@
 // The temple cast uses one continuous torso-to-cheek silhouette. Mantles,
 // crests and tails are sculpted around it, with pivots at their attachments.
-import * as T from 'three'
+import {
+ CatmullRomCurve3,Color,Float32BufferAttribute,MathUtils,MeshBasicMaterial,MeshStandardMaterial,
+ RingGeometry,SphereGeometry,Vector3
+} from 'three'
 import {group,mesh,orb} from '../world.js'
 import {batch} from './batch.js'
 import {plume,smile} from './splashers.js'
 import {guardians,rivals,sparks as sparkNames} from './reaches.js'
 
 const {PI,cos,sin}=Math
-const {smoothstep,lerp}=T.MathUtils
-const velvet=new T.MeshStandardMaterial({vertexColors:true,roughness:.64})
-const gleam=new T.MeshBasicMaterial({vertexColors:true})
-const light=new T.MeshBasicMaterial({color:0xfff9e6})
+const {smoothstep,lerp}=MathUtils
+const velvet=new MeshStandardMaterial({vertexColors:true,roughness:.64})
+const gleam=new MeshBasicMaterial({vertexColors:true})
+const light=new MeshBasicMaterial({color:0xfff9e6})
 const bake=p=>batch(p,m=>m.material.isMeshBasicMaterial?gleam:velvet)
-const sphere=new T.SphereGeometry(1,22,15)
+const sphere=new SphereGeometry(1,22,15)
 const ink=0x322438,cream=0xffefcd,ice=0xcafaff,coral=0xff5167,gold=0xffc444
 const sides=[-1,1]
 function oval(p,c,x,y,z,w,h=w,d=w){
@@ -21,7 +24,7 @@ function oval(p,c,x,y,z,w,h=w,d=w){
  return m
 }
 function paint(p,geometry,colors,material=0xffffff){
- geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geometry.setAttribute('color',new Float32BufferAttribute(colors,3))
  geometry.computeVertexNormals()
  return mesh(p,geometry,material)
 }
@@ -29,11 +32,11 @@ function paint(p,geometry,colors,material=0xffffff){
 // A bent, tapered surface with a ridge down the middle. The direction and
 // curve control the silhouette from above as well as in a frontal portrait.
 function leaf(p,base,tip,from,to,width,depth,bend=0,lift=0){
- const start=new T.Vector3(...from),axis=new T.Vector3(...to).sub(start)
- const across=new T.Vector3(axis.y,-axis.x,0).normalize()
+ const start=new Vector3(...from),axis=new Vector3(...to).sub(start)
+ const across=new Vector3(axis.y,-axis.x,0).normalize()
  const normal=across.clone().cross(axis).normalize()
- const n=16,h=14,geometry=new T.SphereGeometry(1,n,h),point=new T.Vector3()
- const colors=[],a=new T.Color(base),b=new T.Color(tip)
+ const n=16,h=14,geometry=new SphereGeometry(1,n,h),point=new Vector3()
+ const colors=[],a=new Color(base),b=new Color(tip)
  for(let j=0;j<=h;j++){
   const u=1-j/h,arc=sin(PI*u),r=arc**(.6+.55*u)*(1.23-.41*u)
   const c=a.clone().lerp(b,smoothstep(u,.13,.93))
@@ -49,13 +52,13 @@ function leaf(p,base,tip,from,to,width,depth,bend=0,lift=0){
  return paint(p,geometry,colors)
 }
 function coat(p,top,base,bib,spotted){
- const path=new T.CatmullRomCurve3([
+ const path=new CatmullRomCurve3([
   [0,-1.12,0],[.417,-1.055,.434],[.65,-.8,.65],[.64,-.45,.637],
   [.695,-.26,.65],[.84,-.07,.699],[.9,.182,.74],[.829,.5,.71],
   [.635,.738,.584],[.345,.865,.39],[0,.916,0]
- ].map(v=>new T.Vector3(...v)))
- const w=64,h=52,geometry=new T.SphereGeometry(1,w,h),colors=[]
- const fur=new T.Color(top),belly=new T.Color(bib),low=new T.Color(base)
+ ].map(v=>new Vector3(...v)))
+ const w=64,h=52,geometry=new SphereGeometry(1,w,h),colors=[]
+ const fur=new Color(top),belly=new Color(bib),low=new Color(base)
  for(let j=0;j<=h;j++){
   const {x:rx,y,z:rz}=path.getPointAt(1-j/h)
   const c=low.clone().lerp(fur,smoothstep(y,-.94,.47))
@@ -71,7 +74,7 @@ function coat(p,top,base,bib,spotted){
  if(spotted)for(const s of sides){
   // Wrap each spot around the same curved profile as the forehead.
   for(const [angle,t,r] of [[.54,.751,.143],[.67,.694,.079],[.291,.687,.046],[.87,.665,.038]]){
-   const spot=new T.RingGeometry(0,1,28,4),a=spot.attributes.position
+   const spot=new RingGeometry(0,1,28,4),a=spot.attributes.position
    for(let j=0;j<a.count;j++){
     const v=path.getPointAt(t+a.getY(j)*r/path.getLength())
     const u=s*angle-a.getX(j)*r/.763
@@ -87,7 +90,7 @@ function eye(parent,s,[base,tip],slit){
  pivot.rotation.y=s*.37
  for(const rim of [true,false]){
   const g=sphere.clone(),a=g.attributes.position,colors=[]
-  const upper=new T.Color(base),lower=new T.Color(tip)
+  const upper=new Color(base),lower=new Color(tip)
   for(let j=0;j<a.count;j++){
    const x=a.getX(j),y=a.getY(j),z=a.getZ(j)
    const u=x*(.94-.24*y)+s*.105*y

@@ -1,36 +1,39 @@
 // Kilnwing. Bind-space geometry only; animation lives on the existing
 // dragon, wing pivots and nine linked tail bones in the Sunvale pawn.
-import * as T from 'three'
+import {
+ BufferGeometry,CatmullRomCurve3,Color,DoubleSide,Float32BufferAttribute,Group,MathUtils,Mesh,
+ MeshBasicMaterial,MeshStandardMaterial,Raycaster,SphereGeometry,Vector3
+} from 'three'
 import {dragon, wings, tail} from '../actors.js'
 
 const {sin, cos, PI} = Math
 const tau = 2*PI
-const V = (x,y,z) => new T.Vector3(x,y,z)
-const color = hex => new T.Color(hex)
+const V = (x,y,z) => new Vector3(x,y,z)
+const color = hex => new Color(hex)
 const hide=0x69caff, sky=0x94e1ff, ice=0xc8f8ff, blue=0x4588db
 const indigo=0x404a96, amber=0xffb863, honey=0xffde91, horn=0xfff3d8
-const paint = new T.MeshStandardMaterial({vertexColors:true, side:T.DoubleSide})
-const light = new T.MeshBasicMaterial({vertexColors:true, side:T.DoubleSide})
+const paint = new MeshStandardMaterial({vertexColors:true, side:DoubleSide})
+const light = new MeshBasicMaterial({vertexColors:true, side:DoubleSide})
 
 function finish(parent, pos, tint, index, emissive=false) {
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  const geo = new BufferGeometry()
+  geo.setAttribute('position',new Float32BufferAttribute(pos,3))
+  geo.setAttribute('color',new Float32BufferAttribute(tint,3))
   geo.setIndex(index)
   geo.computeVertexNormals()
-  const m = new T.Mesh(geo,emissive ? light : paint)
+  const m = new Mesh(geo,emissive ? light : paint)
   m.castShadow=m.receiveShadow=true
   parent.add(m)
   return m
 }
 
 function egg(parent,c,at,size,tilt=0,glow=false,sides=12) {
-  const geometry = new T.SphereGeometry(1,sides,Math.max(5,sides/2))
+  const geometry = new SphereGeometry(1,sides,Math.max(5,sides/2))
   const p=geometry.attributes.position
   const rgb=[]
   for(let i=0;i<p.count;i++)rgb.push(...color(c).multiplyScalar(.89+.109*p.getY(i)))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-  const m = new T.Mesh(geometry,glow?light:paint)
+  geometry.setAttribute('color',new Float32BufferAttribute(rgb,3))
+  const m = new Mesh(geometry,glow?light:paint)
   m.position.set(...at)
   m.scale.set(...size)
   m.rotation.z=tilt
@@ -43,7 +46,7 @@ function egg(parent,c,at,size,tilt=0,glow=false,sides=12) {
 // frame, so horns, toes and wing bones keep their section through bends.
 // Section rows are [x,y,z,depth,width?].
 function loft(parent,rows,root,tip=root,sides=10,samples=rows.length*3) {
-  const center = new T.CatmullRomCurve3(rows.map(r=>V(...r.slice(0,3))))
+  const center = new CatmullRomCurve3(rows.map(r=>V(...r.slice(0,3))))
   const pos=[],tint=[],index=[]
   const tangent=center.getTangent(0)
   const axis=Math.abs(tangent.z)<.94?V(0,0,1):V(1,0,0)
@@ -51,8 +54,8 @@ function loft(parent,rows,root,tip=root,sides=10,samples=rows.length*3) {
   for(let j=0;j<=samples;j++){
     const t=j/samples, f=t*(rows.length-1), k=Math.min(rows.length-2,Math.floor(f))
     const a=rows[k],b=rows[k+1]
-    const r=T.MathUtils.lerp(a[3],b[3],f-k)
-    const w=T.MathUtils.lerp(a[4]??a[3],b[4]??b[3],f-k)
+    const r=MathUtils.lerp(a[3],b[3],f-k)
+    const w=MathUtils.lerp(a[4]??a[3],b[4]??b[3],f-k)
     const at=center.getPoint(t),dir=center.getTangent(t)
     const side=dir.clone().cross(cross).normalize()
     cross=side.clone().cross(dir).normalize()
@@ -100,7 +103,7 @@ function neckAndChest(){
   for(const [x,y,t,w] of plates){
     const inward=V(cos(t),sin(t),0)
     const origin=V(x,y,.0001).addScaledVector(inward,-1.5)
-    const at=new T.Raycaster(origin,inward).intersectObject(chest,false)[0].point
+    const at=new Raycaster(origin,inward).intersectObject(chest,false)[0].point
     const base=at.clone().addScaledVector(inward,.085)
     egg(dragon,0x73bce7,base,[.135,.254,w],t,false,24)
     const rim=at.clone().addScaledVector(inward,.049)
@@ -134,7 +137,7 @@ function crown(){
       [-1.99,2.18,1.574,.191,.131],[-1.79,2.38,1.632,.028]],blue,ice,18)
     const inner=oval(0xfaa5c7,-2.398,1.989,1.465,.067,.158,.33,.85)
     inner.rotation.x=-s*.57
-    const ear=new T.Group()
+    const ear=new Group()
     ear.position.set(-2.57,1.77,1.08*s)
     for(const part of [outer,inner]){
       part.position.sub(ear.position)
@@ -150,7 +153,7 @@ function crown(){
 }
 
 function paw(s,hind){
-  const leg=new T.Group()
+  const leg=new Group()
   dragon.add(leg)
   const x=hind?.92:-.93
   egg(leg,hide,[x,-.38,s*.71],[.43,.59,.38],.4,false,24)
@@ -176,7 +179,7 @@ function sail(parent,s) {
     [[.319,.821,2.114],[1.201,.043,1.258],[1.716,-.393,.811]],
     [[-.334,.875,1.447],[-.146,.329,.867],[-.749,.003,.141]]
   ]
-  const ribs=fingers.map(points=>new T.CatmullRomCurve3([wrist,...points.map(p=>V(...p))]))
+  const ribs=fingers.map(points=>new CatmullRomCurve3([wrist,...points.map(p=>V(...p))]))
   const cells=14,rows=22
   for(let j=0;j<ribs.length-1;j++){
     const pos=[],tint=[],index=[]

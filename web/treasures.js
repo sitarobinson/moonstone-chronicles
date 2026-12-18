@@ -1,10 +1,13 @@
-import * as T from 'three'
+import {
+ Color,ExtrudeGeometry,Float32BufferAttribute,Group,MathUtils,Mesh,MeshBasicMaterial,
+ MeshStandardMaterial,Shape,TorusGeometry,Vector2
+} from 'three'
 import {group,mesh,box,orb,pi,sin,cos} from '../world.js'
 
 // Separate hinge and pickup nodes. Use an arched slatted lid fitted around
 // the hinge axis and repeat the clock tower's eight-point star on its lock.
 export function chest(add,i){
- const body=new T.Group(),lid=group(body,0,.72,-.44),sun=group(body,0,.349,-.047)
+ const body=new Group(),lid=group(body,0,.72,-.44),sun=group(body,0,.349,-.047)
  // Lean the medallion back with its lower ray resting on the lining.
  poseSunstone(sun,0)
  const bronze=0x915120,gold=0xf2ac42,light=0xffd880,dark=0x401f29
@@ -38,10 +41,10 @@ export function chest(add,i){
   }
  }
  for(const s of [-1,1]){
-  const end=new T.Shape()
+  const end=new Shape()
   end.absarc(0,0,.42,0,pi,false)
   end.closePath()
-  const cap=new T.ExtrudeGeometry(end,{depth:.057,bevelEnabled:false})
+  const cap=new ExtrudeGeometry(end,{depth:.057,bevelEnabled:false})
   mesh(lid,cap,0x702c24,s*.695-.0285,0,.44).rotation.y=pi/2
   for(const face of [-1,1]){
    box(body,bronze,s*.531,.36,face*.44,.16,.72,.04)
@@ -52,7 +55,7 @@ export function chest(add,i){
  }
  for(const [c,z,l] of [[bronze,.49,.324],[gold,.515,.275],[dark,.532,.216],[0x32daca,.549,.14]])
   box(body,c,0,.596,z,l,l,.042).rotation.z=pi/4
- mesh(sun,new T.TorusGeometry(.283,.012,5,36),0xff8c17)
+ mesh(sun,new TorusGeometry(.283,.012,5,36),0xff8c17)
  for(let j=0;j<8;j++){
   const a=j*pi*.25,d=j%2?.333:.376
   orb(sun,0xffac19,d*sin(a),d*cos(a),0,.058,j%2?.064:.125,.041,true).rotation.z=-a
@@ -62,7 +65,7 @@ export function chest(add,i){
 }
 
 // Use simulation time so the stone and the camera pause together.
-const {smoothstep}=T.MathUtils
+const {smoothstep}=MathUtils
 export const pickupDuration=1.24
 export const stoneLift=t=>smoothstep(t,0,.63)+.12*smoothstep(t,.93,pickupDuration)
 
@@ -77,10 +80,10 @@ export function poseSunstone(sun,t){
 
 // Rounded points and a gold bevel keep the star legible against snow and foliage.
 export function hiddenStar(){
- const shape=new T.Shape()
+ const shape=new Shape()
  const points=Array.from({length:10},(_,j)=>{
   const a=j*pi/5,r=j%2?.397:.893
-  return new T.Vector2(r*sin(a),r*cos(a))
+  return new Vector2(r*sin(a),r*cos(a))
  })
  points.forEach((tip,j)=>{
   const start=tip.clone().lerp(points[(j+9)%10],.12)
@@ -90,21 +93,21 @@ export function hiddenStar(){
   shape.quadraticCurveTo(tip.x,tip.y,end.x,end.y)
  })
  shape.closePath()
- const geo=new T.ExtrudeGeometry(shape,{depth:.12,curveSegments:5,bevelSegments:4,bevelSize:.074,bevelThickness:.09})
+ const geo=new ExtrudeGeometry(shape,{depth:.12,curveSegments:5,bevelSegments:4,bevelSize:.074,bevelThickness:.09})
  geo.translate(0,0,-.06)
  const pos=geo.attributes.position,colors=[]
- const amber=new T.Color(0xff920b),lemon=new T.Color(0xfff77c),rim=new T.Color(0xb55008)
+ const amber=new Color(0xff920b),lemon=new Color(0xfff77c),rim=new Color(0xb55008)
  for(let j=0;j<pos.count;j++){
   const y=pos.getY(j),z=Math.abs(pos.getZ(j))
   const color=amber.clone().lerp(lemon,smoothstep(y,-.76,.58))
   color.lerp(rim,1-smoothstep(z,.06,.147))
   colors.push(...color)
  }
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const star=new T.Mesh(geo,new T.MeshStandardMaterial({
+ geo.setAttribute('color',new Float32BufferAttribute(colors,3))
+ const star=new Mesh(geo,new MeshStandardMaterial({
   vertexColors:true,roughness:.29,metalness:.18,emissive:0x703100
  }))
- const shine=new T.MeshBasicMaterial({color:new T.Color(2,1.9,1.1)})
+ const shine=new MeshBasicMaterial({color:new Color(2,1.9,1.1)})
  for(const [x,y,size] of [[-.245,.18,.122],[-.117,.32,.056]]){
   orb(star,shine,x,y,.16,size*.24,size,.012,true)
   orb(star,shine,x,y,.16,size*.78,size*.21,.012,true)

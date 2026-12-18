@@ -1,4 +1,7 @@
-import * as T from 'three'
+import {
+ Color,DoubleSide,LatheGeometry,MathUtils,MeshBasicMaterial,MeshStandardMaterial,PlaneGeometry,
+ PointLight,SphereGeometry,TorusGeometry,Vector2,Vector3
+} from 'three'
 import {group,box,cyl,mesh,limb} from '../world.js'
 import {bakeCycle} from './neighbors.js'
 import {turntable,worktable} from './display.js'
@@ -6,11 +9,11 @@ import {batch} from './batch.js'
 
 const {sin,cos,PI}=Math
 const wood=0xae5832,honey=0xf4ae56,flour=0xffebc2,iron=0x434460
-const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.51})
+const finish=new MeshStandardMaterial({vertexColors:true,roughness:.51})
 const bake=g=>batch(g,()=>finish)
-const up=new T.Vector3(0,1,0)
-const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b)
-const sphere=new T.SphereGeometry(1,26,16)
+const up=new Vector3(0,1,0)
+const ease=(t,a,b)=>MathUtils.smoothstep(t,a,b)
+const sphere=new SphereGeometry(1,26,16)
 function oval(p,color,x,y,z,w,h,d){
  const o=mesh(p,sphere,color,x,y,z)
  o.scale.set(w,h,d)
@@ -35,12 +38,12 @@ function scorePoint(point,j,u,height){
 function scoring(parent,color){
  const cuts=[]
  for(let j=0;j<3;j++){
-  const cut=mesh(parent,new T.PlaneGeometry(1,1,1,18),color)
+  const cut=mesh(parent,new PlaneGeometry(1,1,1,18),color)
   cut.name='Score '+(j+1)
   cut.frustumCulled=false
   cuts.push(cut)
  }
- const p=new T.Vector3()
+ const p=new Vector3()
  return (height,time)=>{
   cuts.forEach((cut,j)=>{
    const u=ease(time,20+j*.92,20.55+j*.92)
@@ -78,8 +81,8 @@ export function bakery(root,left,right,studio=false){
  if(studio)worktable(bench,1.095,-.946,2.56,1.074)
  const bowl=group(bench)
  const profile=[[0,0],[.155,0],[.281,.111],[.322,.237],[.318,.25],[.285,.25],[.252,.142],[.12,.035],[0,.035]]
- mesh(bowl,new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),32),0x288b94)
- mesh(bowl,new T.TorusGeometry(.306,.023,8,40),honey,0,.248,0).rotation.x=PI/2
+ mesh(bowl,new LatheGeometry(profile.map(([x,y])=>new Vector2(x,y)),32),0x288b94)
+ mesh(bowl,new TorusGeometry(.306,.023,8,40),honey,0,.248,0).rotation.x=PI/2
  bake(bowl)
  const starter=oval(bowl,flour,0,.175,0,.265,.058,.265)
  const spoon=group(bench)
@@ -99,13 +102,13 @@ export function bakery(root,left,right,studio=false){
   box(tin,honey,s*.406,.134,0,.109,.035,.207)
  }
  bake(tin)
- const dough=oval(bench,new T.MeshStandardMaterial({color:flour}),0,0,0,1,1,1)
- const pale=new T.Color(flour),crust=new T.Color(0xcc6120)
+ const dough=oval(bench,new MeshStandardMaterial({color:flour}),0,0,0,1,1,1)
+ const pale=new Color(flour),crust=new Color(0xcc6120)
  const knife=breadKnife(bench)
  const cutGroup=group(bench)
- const incision=new T.MeshStandardMaterial({color:0xc67834,side:T.DoubleSide})
+ const incision=new MeshStandardMaterial({color:0xc67834,side:DoubleSide})
  const mark=scoring(cutGroup,incision)
- const rawScore=new T.Color(0xa25c2e),bakedScore=new T.Color(0xffc361)
+ const rawScore=new Color(0xa25c2e),bakedScore=new Color(0xffc361)
  const loaf=group(bench)
  loaf.name='Cooling loaf'
  oval(loaf,crust,0,0,0,.318,.214,.181)
@@ -122,19 +125,19 @@ export function bakery(root,left,right,studio=false){
   bread.position.y=.214
   return {bread,base,turn:rack.turn}
  })
- const held=new T.Vector3()
- const steam=Array.from({length:5},()=>oval(bench,new T.MeshBasicMaterial({
+ const held=new Vector3()
+ const steam=Array.from({length:5},()=>oval(bench,new MeshBasicMaterial({
   color:0xfff6cd,transparent:true,depthWrite:false}),0,0,0,1,1,1))
  const oven=group(bench)
  oven.visible=!studio
- const grip=new T.Vector3()
+ const grip=new Vector3()
  // The oven shelf is offset toward the doorway, in view past Pip's shoulder.
  const hatch=group(oven,-1.033,1.09,.966)
  box(hatch,iron,0,.305,0,1.11,.61,.05)
  box(hatch,0x7d3727,0,.307,-.033,.907,.45,.025)
  box(hatch,honey,0,.515,-.094,.59,.054,.076)
  bake(hatch)
- const fire=new T.PointLight(0xff8326,0,1.9)
+ const fire=new PointLight(0xff8326,0,1.9)
  fire.position.set(-1.03,1.33,1.19)
  oven.add(fire)
  return (time,rotation,chat,baker)=>{
@@ -219,7 +222,7 @@ export function bakery(root,left,right,studio=false){
    mark(dough.scale.y,t)
   }
   const hold=ease(t,19,19.72)-ease(t,22.55,23)
-  const stroke=T.MathUtils.clamp((t-20)/.92,0,2.6)
+  const stroke=MathUtils.clamp((t-20)/.92,0,2.6)
   const j=Math.floor(stroke),timeInStroke=t-20-j*.92
   const travelTip=ease(timeInStroke,0,.55)
   const between=ease(timeInStroke,.55,.92)

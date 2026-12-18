@@ -1,34 +1,28 @@
-import {performancePanel} from './web/performance.ts'
-import {scene} from './world.js'
-import {createMenus} from './web/menus.tsx'
-import {soundscape} from './sound.js'
-import * as T from 'three'
-import {Game,potionPrice} from './game.js'
-import {previewRegion,previewVillage} from './web/previews.js'
-import {createHud} from './web/hud.js'
-import {outfits} from './web/wardrobe.js'
-import {conversation,replies} from './web/neighbors.js'
-import {sites} from './web/sites.js'
-import {createStage} from './web/stage.js'
-import {createEditor} from './web/creator.js'
-import {loadCharacter,pigment} from './web/character.js'
-import {studio} from './web/studio.js'
-import {opening,moonstoneAnswer} from './web/prologue.js'
-import {bellSequence} from './web/bell.js'
-import {createMap} from './web/map.js'
+import {performancePanel} from './performance.ts'
+import {scene} from '../world.js'
+import {createMenus} from './menus.tsx'
+import {soundscape} from '../sound.js'
+import {MathUtils,PCFShadowMap,WebGLRenderer} from 'three'
+import {Game,potionPrice} from '../game.js'
+import {previewRegion,previewVillage} from './previews.js'
+import {createHud} from './components/HUD.tsx'
+import {createStoryScreen,mountInterlude} from './components/StoryScreen.tsx'
+import {outfits} from './wardrobe.js'
+import {conversation,replies} from './neighbors.js'
+import {sites} from './sites.js'
+import {createStage} from './stage.js'
+import {createEditor} from './creator.js'
+import {loadCharacter,pigment} from './character.js'
+import {studio} from './studio.js'
+import {opening,moonstoneAnswer} from './prologue.js'
+import {bellSequence} from './bell.js'
+import {createMap} from './map.js'
 
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas')
-function icon(i){
- if(i==='note')return '<span class="spark" aria-hidden="true">♪</span>'
- if(i==='star')return '<span class="spark" aria-hidden="true">★</span>'
- if(i===1)return '<span class="spark">✦</span>'
- if(i===8)return '<span class="gem"></span>'
- return '<span class="relic" style="--x:'+(i%4)*100/3+'%;--y:'+Math.floor(i/4)*100+'%"></span>'
-}
-const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance'})
+const renderer=new WebGLRenderer({canvas,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
-renderer.shadowMap.type=T.PCFShadowMap
+renderer.shadowMap.type=PCFShadowMap
 const inStudio=new URLSearchParams(location.search).has('studio')
 const character=loadCharacter()
 const stage=createStage(renderer,inStudio,character)
@@ -37,18 +31,13 @@ if(inStudio)studio(stage,canvas,character)
 else play()
 
 function play(){
-const sounds=soundscape(character),menus=createMenus($('content'))
+const sounds=soundscape(character)
 let listening=false,selection=-1,volume=60
 try{volume=Number(localStorage.getItem('moonstone.volume')??60)}catch{}
 const ready=sounds.ready
 
 let speaker=null,fitting=null,response=null,interlude=null
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-function toast(msg,i){
- const note=document.createElement('div')
- note.className='toast';note.innerHTML=icon(i)+msg
- $('toasts').append(note);setTimeout(()=>note.remove(),3600)
-}
 function event(type,msg,i){
  if(type==='monster')return sounds.monster(game,msg,i)
  if(type==='note'){
@@ -80,11 +69,33 @@ function event(type,msg,i){
 const params=new URLSearchParams(location.search)
 const game=new Game(event,stage.flowers,!params.has('dragon'))
 previewRegion(game,params)
+let paused=false,focus=false,rightMouse=false
+const {draw:hud,reset:resetHud,toast}=createHud($('hud'),game,{
+ panel,restart,camera:()=>{focus=!focus},
+ drink:()=>game.drink(),jump:()=>game.leap(),interact:()=>game.interact(),bomb:()=>game.bomb(),
+ pressSword(){
+  if(paused)return false
+  game.keys.add('swordTouch')
+  game.pressSword()
+  return true
+ },
+ releaseSword:()=>game.keys.delete('swordTouch'),
+ useSword:()=>{if(!paused)game.use()}
+})
+const menus=createMenus($('content'))
+mountInterlude($('interlude'),finishScene)
+
 // Preview links go straight to their own scene. Storage may be disabled offline.
 const storyKey='moonstone.introSeen'
 let seen=false
 try{seen=localStorage.getItem(storyKey)==='1'}catch{}
-let intro=params.has('intro')||params.has('creator')||(!params.size&&!seen)?opening(stage,sounds):null
+let intro=null
+if(params.has('intro')||params.has('creator')||(!params.size&&!seen)){
+ const story=createStoryScreen($('story'),{
+  begin(){ready();intro.start()},skip:finishIntro,next:()=>intro.next(),customize
+ })
+ intro=opening(stage,sounds,story)
+}
 function finishIntro(){
  intro.close()
  intro=null
@@ -94,15 +105,8 @@ function finishIntro(){
  hud()
  last=performance.now()
 }
-$('audioStart').onclick=()=>{
- ready()
- intro.start()
-}
-$('skip').onclick=finishIntro
-$('advance').onclick=()=>intro?.next()
 const atlas=createMap(game,stage,()=>panel())
 const pointers=new Map()
-let paused=false,focus=false,rightMouse=false
 const editor=createEditor(stage,canvas,character,(save,stored)=>{
  if(save){
   game.outfit=game.totoOutfit=0
@@ -125,7 +129,6 @@ function customize(){
  $('story').hidden=$('hud').hidden=true
  editor.show()
 }
-$('customize').onclick=customize
 function stopInput(){
  pointers.clear()
  game.keys.clear()
@@ -148,7 +151,6 @@ function finishScene(){
  toast(type==='bell'?msg+' · The first note from Father’s journal':msg,'note')
  last=performance.now()
 }
-$('skipScene').onclick=finishScene
 function restart(){
  stopInput()
  focus=false
@@ -156,13 +158,11 @@ function restart(){
  game.reset()
  sounds.reset()
  panel()
- $('toasts').replaceChildren()
  stage.frame(game,0,false)
  $('hud').classList.toggle('hidden',false)
  hud()
  last=performance.now()
 }
-const {draw:hud,reset:resetHud}=createHud(game)
 function showFitting(){
  menus.tailor({...fitting,main:pigment(character,'color'),collar:pigment(character,'collar'),
   change(patch){
@@ -298,26 +298,6 @@ function panel(type,purchased=false){
   sound:()=>{sounds.toggle();panel('pause')},
   music:()=>panel('music'),controls:()=>panel('controls')})
 }
-$('drink').onclick=()=>game.drink()
-$('jump').onclick=()=>game.leap()
-$('reset').onclick=restart
-$('camera').onclick=()=>{focus=!focus}
-$('map').onclick=()=>panel('map')
-$('hint').onclick=()=>game.interact()
-const sword=$('sword')
-sword.onpointerdown=e=>{
- if(paused||e.button!==0)return
- sword.setPointerCapture(e.pointerId)
- game.keys.add('swordTouch')
- game.pressSword()
-}
-sword.onpointerup=sword.onpointercancel=sword.onlostpointercapture=()=>game.keys.delete('swordTouch')
-sword.onclick=e=>{if(!paused&&!e.detail)game.use()}
-$('bomb').onclick=()=>game.bomb()
-$('close').onclick=()=>panel()
-$('journal').onclick=()=>panel('journal')
-$('pause').onclick=()=>panel('pause')
-$('help').onclick=()=>panel('controls')
 window.onkeydown=e=>{
  const k=e.key.toLowerCase()
  if(editor.open||e.metaKey||e.ctrlKey||e.altKey)return
@@ -390,7 +370,7 @@ canvas.onpointermove=e=>{
  game.touchF=(a.y-e.clientY)/60;game.touchR=(e.clientX-a.x)/60
  }else{
  game.yaw+=(e.clientX-a.x)*.005
- game.pitch=T.MathUtils.clamp(game.pitch+(e.clientY-a.y)*.004,-1.02,.98)
+ game.pitch=MathUtils.clamp(game.pitch+(e.clientY-a.y)*.004,-1.02,.98)
  a.x=e.clientX;a.y=e.clientY
  }
 }
@@ -408,7 +388,7 @@ const measure=params.has('perf')?performancePanel(renderer,scene,stage.scenery):
 let last=performance.now()
 function frame(now){
  measure?.(now)
- const dt=T.MathUtils.clamp((now-last)*.001,0,.085)
+ const dt=MathUtils.clamp((now-last)*.001,0,.085)
  last=now
  if(editor.open){
   editor.draw(reduced.matches?0:dt)
@@ -477,9 +457,6 @@ if(visit){
 else if(params.has('music')&&!intro)panel('music')
 if(intro){
  intro.draw(0)
- // Keep the crescent and lettering in place as the loading message becomes a button.
- $('story').prepend($('titleScreen'))
- $('status').replaceWith($('audioStart'),$('customize'),$('localWarning'))
  if(params.has('creator'))customize()
 }
 $('loading').remove()

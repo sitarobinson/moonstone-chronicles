@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {Color,MeshPhysicalMaterial,MeshStandardMaterial,SphereGeometry} from 'three'
 import {group,mesh,orb,cyl,pi,sin,cos} from '../world.js'
 import {pigment} from './character.js'
 import {batch} from './batch.js'
@@ -10,11 +10,11 @@ export const outfits=[
  {name:'Seafoam',color:0x08797b,trim:0x6debd4},
  {name:'Starlight',color:0x234597,trim:0x81baff}
 ]
-const satin=new T.MeshStandardMaterial({vertexColors:true,roughness:.42})
+const satin=new MeshStandardMaterial({vertexColors:true,roughness:.42})
 // Only the traveler's leatherwork and cuff trim use this finish. Neutral
 // vertex shades keep the seams and folds when a different dye is chosen.
-export const gearFinish=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.44,clearcoat:.18})
-const round=new T.SphereGeometry(1,18,12)
+export const gearFinish=new MeshPhysicalMaterial({vertexColors:true,roughness:.44,clearcoat:.18})
+const round=new SphereGeometry(1,18,12)
 function silk(g,c,x,y,z,w,h,d){
  const m=mesh(g,round,c,x,y,z)
  m.scale.set(w,h,d)
@@ -83,12 +83,12 @@ function fabric(joint,field){
   }
   if(indices.length)swatches.push({color,indices,original:color.array.slice()})
  }
- const dye=new T.Color(),trim=new T.Color()
+ const dye=new Color(),trim=new Color()
  return (id,design)=>{
   const custom=design[field]!==0
   const tint=id?outfits[id].color:pigment(design,field)
   if(id)trim.setHex(outfits[id].trim)
-  else trim.setHex(tint).lerp(new T.Color(0xfff2df),.42)
+  else trim.setHex(tint).lerp(new Color(0xfff2df),.42)
   for(const {color,indices,original} of swatches){
    for(const i of indices){
     const offset=i*3
@@ -128,7 +128,7 @@ export function wardrobe(body,arms,pup,collar,design){
   }
   bow(sash,0,1.12,-.327,trim,.78)
   // Open underside leaves the walking and sniffing poses clear.
-  const mantle=new T.SphereGeometry(1,32,16,0,2*pi,0,1.64)
+  const mantle=new SphereGeometry(1,32,16,0,2*pi,0,1.64)
   mesh(cape,mantle,color,0,.386,.138).scale.set(.308,.336,.389)
   for(const s of [-1,1]){
    const pin=group(cape,s*.296,.451,.139)

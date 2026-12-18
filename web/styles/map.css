@@ -1,0 +1,131 @@
+/* Local map */
+#atlas{
+ position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;
+ background:radial-gradient(ellipse 66% 82%,transparent 43%,#21162a59 79%,#100d21da);
+ box-shadow:inset 0 0 65px #160e2475;
+}
+#atlas:active{cursor:grabbing}
+#atlas:after{
+ content:"";position:absolute;inset:10px;pointer-events:none;border:1px solid #ffde9070;
+ outline:1px solid #ffde902e;outline-offset:4px;border-radius:12px;
+}
+/* Extend the unexplored border beyond the edges of wide viewports. */
+#atlas .veil{inset:auto;pointer-events:none;max-width:none;max-height:none;box-shadow:0 0 0 200vmax #17172e}
+#atlasTitle,#atlasLegend,#atlasTools,#windrose,#atlasClose{position:absolute;z-index:4}
+#atlasTitle{top:28px;left:33px;pointer-events:none;text-shadow:0 1px 6px #1a1129,0 0 22px #170f27}
+#atlasTitle h2{font:400 clamp(26px,3vw,43px) Georgia;margin:4px 0}
+#atlasTitle small{font:600 11px system-ui;letter-spacing:.23em;color:var(--gold)}
+#atlasTitle span{font:14px system-ui}
+#atlasClose{top:26px;right:27px;background:#22162ce8}
+#windrose{right:39px;top:114px;pointer-events:none;filter:drop-shadow(0 1px 4px #251330)}
+#atlasTools,#atlasLegend,:where(#atlas) .pin{
+ color:#ffefcc;background:#241632ee;border:1px solid var(--rim);box-shadow:0 2px 6px #180e2499;
+ border-radius:24px;font:500 13px system-ui;display:flex;align-items:center;
+ justify-content:center;
+}
+#atlasTools{bottom:25px;right:27px;overflow:hidden}
+#atlasTools button{width:45px;height:41px;font:23px Georgia;color:var(--gold)}
+#atlasTools button:nth-child(2){font:15px system-ui;border-inline:1px solid #ffde9044}
+#atlasTools button:disabled{opacity:.4;cursor:default}
+#atlasTools button:hover{background:#ffde9017}
+#atlasLegend{bottom:25px;left:28px;height:42px;gap:6px;padding:0 16px}
+#atlasLegend svg{width:20px}
+#atlasLegend svg+svg,#atlasLegend .map-gem,#atlasLegend svg:last-of-type{margin-left:12px}
+
+/* Markers */
+:where(#atlas) .pin{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;gap:6px;color:#fff2cf}
+:where(#atlas) .pin:hover{background:#522a52}
+:where(#atlas) .pin svg{width:16px;height:16px;color:var(--gold)}
+:where(#atlas) .home{padding:5px 11px;font:15px Georgia;border-radius:6px}
+:where(#atlas) .home em,:where(#atlas).compact .home span{display:none}
+:where(#atlas).compact .home em{display:block;font:13px Georgia}
+:where(#atlas) .tower{color:var(--gold)}
+:where(#atlas) .map-gem{
+ display:inline-block;width:13px;height:13px;transform:rotate(45deg);margin:0 3px;
+ background:linear-gradient(135deg,#fff6af,#ffd039 52%,#e7810c 53%);border:1px solid #fff2b3;
+ box-shadow:0 0 8px #ffc64588;border-radius:2px;
+}
+:where(#atlas) .stone{width:31px;height:31px}
+:where(#atlas) .pin.active{z-index:1;border:2px solid #fff3b6;box-shadow:0 0 0 3px #fbb93599,0 0 21px #ffae18}
+:where(#atlas) .pin.active:after{
+ content:"";position:absolute;inset:-7px;border:1px solid #ffea9b;border-radius:inherit;
+ animation:beacon 1.8s ease-out infinite;pointer-events:none;
+}
+@keyframes beacon{
+ to{transform:scale(1.43);opacity:0}
+}
+:where(#atlas) .player{z-index:2;width:37px;height:37px;border-color:#aefaff;box-shadow:0 0 0 4px #99ffff4d,0 4px 9px #160a2488}
+:where(#atlas) .player svg{width:29px;height:29px}
+:where(#atlas).compact .home{padding:4px 7px;gap:3px}
+:where(#atlas).compact .stone{width:25px;height:25px}
+:where(#atlas).compact .player{width:29px;height:29px}
+@media(max-width:680px),(max-height:540px){
+ #atlasTitle{top:19px;left:21px}
+ #atlasTitle span{font-size:11px}
+ #atlasTitle small{font-size:9px}
+ #atlasClose{right:17px;top:19px}
+ #windrose{right:20px;top:59px;transform:scale(.7);transform-origin:top right}
+ #atlasLegend{left:17px;bottom:18px;height:34px;font-size:10px;gap:3px;padding:0 7px}
+ #atlasLegend .map-gem,#atlasLegend svg:last-of-type{margin-left:4px}
+ #atlasTools{bottom:17px;right:17px}
+ #atlasTools button{width:32px;height:35px}
+ #atlasLegend svg{width:15px}
+ :where(#atlas) .map-gem{width:10px;height:10px}
+}
+@media(max-width:359px){
+ #atlasLegend{bottom:64px}
+}
+
+/* World map and fast travel */
+#atlas.world{cursor:default;background:radial-gradient(ellipse,#245466,#182b46 65%,#15122b)}
+#atlas.world :is(#atlasPins,#atlasTools,#atlasLegend,#windrose){display:none}
+#atlasSwitch{position:absolute;z-index:5;top:75px;right:27px;background:#25192f}
+:where(#atlas).world #atlasSwitch{top:auto;bottom:22px;right:50%;transform:translateX(50%);white-space:nowrap}
+#chart{
+ position:absolute;inset:12% 5% 12%;margin:auto;max-width:145vh;
+ background:radial-gradient(#8cd5d326 1px,transparent 1px) center/22px 22px;
+}
+:where(#atlas) .seaLanes{width:100%;height:100%;fill:none}
+:where(#atlas) .seaLanes path{stroke-width:3;stroke-dasharray:3 8;stroke-linecap:round;vector-effect:non-scaling-stroke}
+:where(#atlas) .chartPlace{position:absolute;transform:translate(-50%,-50%);text-align:center}
+:where(#atlas) .landmass{width:42%;height:47%}
+:where(#atlas) .landmass svg{width:100%;height:100%;filter:drop-shadow(0 7px 5px #0c132f99)}
+:where(#atlas) button.landmass:is(:hover,:focus-visible) .chartLabel{border-color:#ffde90;box-shadow:0 0 16px #ffc96399}
+:where(#atlas) .landmass[aria-busy=true] .chartLabel{border-color:#87eacc}
+:where(#atlas) .landmass[aria-busy=true] .chartLabel small{display:block;font-size:0}
+:where(#atlas) .landmass[aria-busy=true] .chartLabel small::after{content:"Traveling…";font-size:12px;color:#adffed}
+:where(#atlas) .chartLabel{
+ display:block;padding:4px 12px;border:1px solid var(--rim);background:#1e1731f5;
+ box-shadow:0 3px 6px #13122688;border-radius:9px;white-space:nowrap;
+ font-size:clamp(15px,2.3vmin,25px);
+}
+:where(#atlas) .landmass .chartLabel{position:absolute;top:72%;left:50%;transform:translate(-50%,-25%)}
+:where(#atlas) .chartLabel small,:where(#atlas) .chartLabel b{display:block;font:12px system-ui;color:var(--gold)}
+:where(#atlas) .chartLabel b{color:#98fff0;font-size:11px}
+:where(#atlas) .here .chartLabel{border:2px solid #88ffe6;box-shadow:0 0 14px #8affdf70}
+:where(#atlas) .unknown{filter:grayscale(1) brightness(.72)}
+:where(#atlas) .unknown .chartLabel{background:#222032}
+:where(#atlas) .seaRoad .chartLabel{font:italic clamp(13px,1.8vmin,19px) Georgia}
+@media(max-width:680px),(max-height:540px){
+ #atlasSwitch{top:55px;right:17px}
+ #windrose{display:none}
+ #chart{inset:16% 2% 13%}
+ :where(#atlas) .chartLabel{padding:3px 6px;font-size:14px}
+ :where(#atlas) .chartLabel small,:where(#atlas) .chartLabel b{font-size:10px}
+ :where(#atlas).world #atlasSwitch{bottom:16px}
+ :where(#atlas).world #atlasTitle span{display:none}
+}
+@media(max-width:560px){
+ :where(#atlas) .seaRoad .chartLabel{white-space:normal;width:66px;padding:4px;font-size:11px}
+ :where(#atlas) .seaRoad.here .chartLabel b{font-size:9px}
+ :where(#atlas) .seaRoad.here{z-index:2}
+ :where(#atlas) .landmass .chartLabel{top:66%}
+ :where(#atlas).world #atlasTitle h2{font-size:21px}
+ :where(#atlas).world #atlasClose kbd{display:none}
+}
+@media(max-height:460px){
+ :where(#atlas).world #atlasTitle small,:where(#atlas) .chartLabel small{display:none}
+ :where(#atlas).world #atlasTitle h2{font-size:18px}
+ :where(#atlas) .landmass .chartLabel{top:69%}
+ :where(#atlas).world #atlasSwitch{bottom:14px}
+}

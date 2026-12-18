@@ -1,4 +1,8 @@
-import * as T from 'three'
+import {
+ AdditiveBlending,DoubleSide,Euler,Group,InstancedBufferAttribute,InstancedBufferGeometry,
+ MathUtils,Mesh,MeshBasicMaterial,MeshPhysicalMaterial,MeshStandardMaterial,NormalBlending,
+ PlaneGeometry,PointLight,Quaternion,RingGeometry,ShaderMaterial,Vector3
+} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {dragon,wings,tail} from '../actors.js'
 import {dragonFace} from './dragonFace.js'
@@ -7,14 +11,14 @@ import {height} from './sites.js'
 import {touchdown,liftoff,positionAt,courseTime,coursePoint,loopAngle,circuit,jawOpen,warningLead,breathLength} from './patrol.js'
 
 const {PI,sin,cos}=Math
-const Vec=T.Vector3
-const vertexColors=true,side=T.DoubleSide
+const Vec=Vector3
+const vertexColors=true,side=DoubleSide
 
 function rig(scene){
   const {ears,paws}=sculptDragon()
-  const hide=new T.MeshPhysicalMaterial({vertexColors,side,roughness:.43,clearcoat:.27,clearcoatRoughness:.32})
-  const membrane=new T.MeshStandardMaterial({vertexColors,side,roughness:.61})
-  const eyes=new T.MeshBasicMaterial({vertexColors,side,toneMapped:false})
+  const hide=new MeshPhysicalMaterial({vertexColors,side,roughness:.43,clearcoat:.27,clearcoatRoughness:.32})
+  const membrane=new MeshStandardMaterial({vertexColors,side,roughness:.61})
+  const eyes=new MeshBasicMaterial({vertexColors,side,toneMapped:false})
   // Keep each pivot intact, baking the scales, horns and claws into its
   // local space. Omit UVs so the spline lofts and ellipsoids can share buffers.
   for(const joint of [dragon,...ears,...paws,...wings,...tail]){
@@ -32,7 +36,7 @@ function rig(scene){
     }
     for(const [mat,pieces] of parts){
       const geo=mergeGeometries(pieces)
-      const m=new T.Mesh(geo,mat)
+      const m=new Mesh(geo,mat)
       m.castShadow=mat!==eyes
       m.receiveShadow=true
       joint.add(m)
@@ -129,24 +133,24 @@ function fire(scene){
   const uniforms={
     mouth:{value:new Vec()},impact:{value:new Vec()},strength:{value:0},time:{value:0}
   }
-  const flames=new T.Group()
-  const glow=new T.PointLight(0xff7a20,0,7,1.8)
+  const flames=new Group()
+  const glow=new PointLight(0xff7a20,0,7,1.8)
   scene.add(flames,glow)
   const fract=x=>x-Math.floor(x)
   for(const [layer,count] of [['JET',198],['BURST',66],['HALO',38],['SPARK',134]]){
-    const shape=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry())
+    const shape=new InstancedBufferGeometry().copy(new PlaneGeometry())
     shape.instanceCount=count
     const seeds=new Float32Array(count*4)
     for(let i=0;i<count;i++){
       seeds.set([i/count,fract(i*.618034),fract(i*.451231),fract(i*.267857)],i*4)
     }
-    shape.setAttribute('seed',new T.InstancedBufferAttribute(seeds,4))
-    const mat=new T.ShaderMaterial({
+    shape.setAttribute('seed',new InstancedBufferAttribute(seeds,4))
+    const mat=new ShaderMaterial({
       uniforms,defines:{[layer]:1},vertexShader:jetVertex,fragmentShader:jetFragment,
       transparent:true,depthWrite:false,
-      blending:layer==='JET'||layer==='BURST'?T.NormalBlending:T.AdditiveBlending
+      blending:layer==='JET'||layer==='BURST'?NormalBlending:AdditiveBlending
     })
-    const mesh=new T.Mesh(shape,mat)
+    const mesh=new Mesh(shape,mat)
     mesh.frustumCulled=false
     mesh.renderOrder=2+flames.children.length
     flames.add(mesh)
@@ -170,9 +174,9 @@ function fire(scene){
 function danger(scene){
   // Drape the attack radius over the grade of the road so it remains legible
   // uphill as well as downhill. Recalculate only when a target changes.
-  const shape=new T.RingGeometry(.001,2.26,80,9).rotateX(-PI/2)
+  const shape=new RingGeometry(.001,2.26,80,9).rotateX(-PI/2)
   const positions=shape.attributes.position
-  const material=new T.ShaderMaterial({
+  const material=new ShaderMaterial({
     side,transparent:true,depthWrite:false,
     uniforms:{time:{value:0}},
     vertexShader:`
@@ -198,7 +202,7 @@ function danger(scene){
         #include <colorspace_fragment>
       }`
   })
-  const mesh=new T.Mesh(shape,material)
+  const mesh=new Mesh(shape,material)
   mesh.visible=false
   mesh.frustumCulled=false
   scene.add(mesh)
@@ -222,8 +226,8 @@ export function createFlight(scene){
   const sole=new Vec()
   const breathe=fire(scene),warn=danger(scene)
   const target=new Vec(),before=new Vec(),after=new Vec()
-  const pose=new T.Euler(),rotation=new T.Quaternion()
-  const {smoothstep,lerp,clamp}=T.MathUtils
+  const pose=new Euler(),rotation=new Quaternion()
+  const {smoothstep,lerp,clamp}=MathUtils
   return (game,dt)=>{
     const {t}=game
     const aim=game.target??game.pos

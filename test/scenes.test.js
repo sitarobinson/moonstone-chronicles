@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {Group,Mesh,BoxGeometry,MeshBasicMaterial,InstancedMesh,PerspectiveCamera,FogExp2,Scene} from 'three'
-import {sceneCache,sceneKey,releaseScene} from './web/streaming.ts'
-import {geometryBytes} from './web/performance.ts'
-import {createIslands} from './web/islands.js'
-import {Game,room} from './game.js'
-import {createStage} from './web/stage.js'
+import {sceneCache,sceneKey,releaseScene} from '../web/streaming.ts'
+import {geometryBytes} from '../web/performance.ts'
+import {createIslands} from '../web/islands.js'
+import {Game,room} from '../game.js'
+import {createStage} from '../web/stage.js'
 
 const town={kind:'region',area:1},road={kind:'trail',area:1},crypt={kind:'temple',area:1,room:0}
 assert.notEqual(sceneKey({kind:'region',area:4}),sceneKey({...crypt,area:0}))

@@ -1,93 +1,60 @@
-import * as T from 'three'
+import {MathUtils} from 'three'
 
-const $=id=>document.getElementById(id)
-function text(element,value){
- if(element.textContent!==value)element.textContent=value
+function warningText(game){
+ const r=game.reaches
+ if(r.active){
+  if(!r.strike)return ''
+  if(r.strike.kind==='ring')return 'Move inside or outside the ring'
+  return r.strike.kind==='cross'?'Dodge diagonally!':'Leave the red circle!'
+ }
+ if(!game.warning||game.room>=0)return ''
+ return game.protectionReady>game.t?'Dragon fire! Leave the ring':'Dragon fire! Dodge or use your sword (F)'
 }
 
-// The compass follows the camera directly. Only replace text nodes on change.
-export function createHud(game){
- const hearts=$('hearts')
- hearts.innerHTML=Array.from({length:5},()=>`
-  <svg viewBox="0 0 32 30" aria-hidden="true">
-   <use href="#heart" fill="#3e223c" stroke="#47172b" stroke-width="4" stroke-linejoin="round"/>
-   <g class="fill">
-    <use href="#heart" fill="url(#ruby)"/>
-    <path d="M6.5 10Q7 6 11 6.5" stroke="#fff0d2" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-   </g>
-   <use href="#heart" fill="none" stroke="#ffe3a0" stroke-width="1.65" stroke-linejoin="round"/>
-  </svg>`).join('')
- const fills=hearts.querySelectorAll('.fill')
- let shownHealth,lastHeading
- const ticks=[]
- for(let i=-12;i<=12;i++){
-  const tick=document.createElement('b'),label=document.createElement('span')
-  $('scale').append(tick,label);ticks.push({i,tick,label})
+// Only discrete values belong in React. Camera and animation time change every frame.
+export function hudState(game){
+ const {hp,coins,potions,sleeping,t,room,reaches}=game
+ return {
+  hp,coins,potions,sleeping,indoors:room>=0,title:reaches.title,
+  canDrink:hp<100&&game.potionReady<=t,
+  bombSeconds:Math.max(0,Math.ceil(game.bombReady-t)),
+  prompt:game.prompt,greeting:!!game.neighbor,
+  warning:warningText(game),regional:reaches.active
  }
- let arrivalName='',arrivalTime=0
- function showArrival(r,t){
-  const sign=$('arrival')
-  if(arrivalName!==r.title){
-   arrivalName=r.title
-   arrivalTime=t
-   sign.querySelector('span').textContent=arrivalName
+}
+
+export function watchHud(game,render){
+ let shown
+ return ()=>{
+  const next=hudState(game)
+  for(const key in next)if(!shown||next[key]!==shown[key]){
+   shown=next
+   render(next)
+   break
   }
-  const age=t-arrivalTime
-  sign.hidden=age>=3.2||game.room>=0
-  if(!sign.hidden)sign.style.opacity=T.MathUtils.smoothstep(age,0,.35)*(1-T.MathUtils.smoothstep(age,2.3,3.2))
  }
- function hud(){
-  const {yaw,pos,objective,hp,energy,t}=game
-  if(hp!==shownHealth){
-   const value=hp/20
-   hearts.setAttribute('aria-valuenow',value)
-   hearts.setAttribute('aria-valuetext',value+' of 5 hearts')
-   fills.forEach((fill,j)=>{
-    const empty=1-T.MathUtils.clamp(value-j,0,1)
-    fill.style.clipPath='inset(0 '+empty*100+'% 0 0)'
-   })
-   shownHealth=hp
+}
+
+// The animation loop owns these styles. React keeps the elements mounted.
+export function animateHud(game,root,compass){
+ const energy=root.querySelector('#energy'),damage=root.querySelector('#damage')
+ const arrival=root.querySelector('#arrival')
+ let name='',arrived=0
+ return {
+  reset(){name=''},
+  draw(){
+   const {t,reaches,objective}=game
+   energy.style.width=game.energy+'%'
+   damage.style.opacity=Math.max(0,1-(t-(game.hit??-2))*2)
+   if(name!==reaches.title){
+    name=reaches.title
+    arrived=t
+   }
+   const age=t-arrived
+   arrival.hidden=age>=3.2||game.room>=0
+   if(!arrival.hidden)arrival.style.opacity=MathUtils.smoothstep(age,0,.35)*(1-MathUtils.smoothstep(age,2.3,3.2))
+   const visible=objective&&(objective===reaches.trailhead||reaches.discovered(objective))
+   compass(game.yaw,game.pos,visible?objective:null)
   }
-  $('energy').style.width=energy+'%'
-  $('damage').style.opacity=Math.max(0,1-(t-(game.hit??-2))*2)
-  const r=game.reaches
-  showArrival(r,t)
-  $('compass').hidden=game.sleeping
-  $('warning').classList.toggle('temple',r.active)
-  $('warning').hidden=r.active?!r.strike:!game.warning||game.room>=0
-  $('actions').hidden=game.sleeping||game.room>=0
-  $('jump').hidden=game.room>=0
-  const bomb=$('bomb')
-  bomb.disabled=game.bombReady>t
-  text(bomb.querySelector('span'),bomb.disabled?Math.ceil(game.bombReady-t)+'s':'Star Bomb')
-  if(!$('warning').hidden){
-   const hint=r.active?(r.strike?.kind==='ring'?'Move inside or outside the ring':r.strike?.kind==='cross'?'Dodge diagonally!':'Leave the red circle!'):
-    game.protectionReady>t?'Dragon fire! Leave the ring':'Dragon fire! Dodge or use your sword (F)'
-   text($('warning'),hint)
-  }
-  const heading=yaw*180/Math.PI
-  if(heading!==lastHeading)ticks.forEach(({i,tick,label})=>{
-   const n=Math.round(heading/5)+i
-   tick.style.left=label.style.left=50+(n*5-heading)/1.12+'%'
-   tick.style.height=n%9?'6px':'13px'
-   text(label,n%9?'':['N','NE','E','SE','S','SW','W','NW'][(n/9%8+8)%8])
-  })
-  lastHeading=heading
-  $('needle').hidden=!objective||objective!==r.trailhead&&!r.discovered(objective)
-  if(objective){
-   const x=objective.x-pos.x,z=objective.z-pos.z
-   const a=Math.atan2(x,-z)-yaw
-   const offset=Math.atan2(Math.sin(a),Math.cos(a))*180/Math.PI
-   $('needle').style.left=T.MathUtils.clamp(50+offset/1.12,6,94)+'%'
-   text($('needle').querySelector('span'),(offset<-52?'‹ ':'')+Math.ceil(Math.hypot(x,z))+'m'+(offset>52?' ›':''))
-  }
-  text($('coins'),'◉ '+game.coins+' coins')
-  $('drink').hidden=game.sleeping||!game.potions
-  text($('drink'),'H · Red potion ×'+game.potions)
-  $('drink').disabled=hp>=100||game.potionReady>t
-  $('hint').classList.toggle('greet',!!game.neighbor)
-  $('hint').hidden=!game.prompt
-  text($('hint'),'E   ·   '+game.prompt)
  }
- return {draw:hud,reset(){arrivalName=''}}
 }

@@ -1,82 +1,79 @@
 import assert from 'node:assert/strict'
-import {PassThrough} from 'node:stream'
 import vm from 'node:vm'
 import {readFile} from 'node:fs/promises'
-import {dialogue} from './web/dialogue.js'
-import {conversation,neighbors,replies} from './web/neighbors.js'
-import {preview} from './dev.js'
-import {shots,answerLine} from './web/prologue.js'
+import {createHash} from 'node:crypto'
+import {preview} from 'vite'
+import {dialogue} from '../web/dialogue.js'
+import {conversation,neighbors,replies} from '../web/neighbors.js'
+import {shots,answerLine} from '../web/prologue.js'
 
 const html=await readFile('index.html','utf8')
 const hosted=await readFile('dist/index.html','utf8')
-const script=hosted.split('<script>')[1].split('</script>')[0].replace('window.livePreview','true')
-const version=script.match(/const revision='([a-f0-9]+)'/)[1]
-assert.ok(!html.includes('{{version}}')&&!html.includes('<!--bundle-->'))
-const {handle,publish}=preview(version)
-function response(){
- const stream=new PassThrough()
- stream.setHeader=(k,v)=>stream[k]=v
- stream.writeHead=(code,headers)=>{stream.status=code;Object.assign(stream,headers);return stream}
- return stream
-}
-const page=response()
-handle({url:'/?test'},page)
-let read=''
-for await(const chunk of page)read+=chunk.toString()
-assert.equal(read,hosted.replace('window.livePreview','true'))
+const manifest=page=>JSON.parse(page.match(/<script id="voices" type="application\/json">(.*?)<\/script>/s)[1])
+const clips=manifest(html),remote=manifest(hosted)
+assert.doesNotMatch(hosted,/@vite\/client|@react-refresh|offlineReload/)
+assert.doesNotMatch(html,/<link rel="stylesheet"|<script [^>]*src=|@vite\/client|@react-refresh/)
 assert.ok(hosted.length<html.length/2,'Hosted page should leave large voice data out')
-assert.ok(!hosted.includes('process.env.NODE_ENV'))
-const remote=JSON.parse(hosted.split('id="voices" type="application/json">')[1].split('</script>')[0])
-const forbidden=response()
-handle({url:'/../package.json'},forbidden)
-assert.equal(forbidden.status,404)
 
-for(const url of ['/voices/../package.json','/voices/lines.json','/voices/Traveler-01.mp3.js']){
- const denied=response()
- handle({url},denied)
- assert.equal(denied.status,404)
+// Exercise the same static server used for LAN previews, on a loopback port.
+const server=await preview({preview:{host:'127.0.0.1',port:0}})
+try{
+ const base='http://127.0.0.1:'+server.httpServer.address().port+'/'
+ async function asset(path,type){
+  const response=await fetch(new URL(path,base))
+  assert.equal(response.status,200,path)
+  assert.equal(response.headers.get('content-type').split(';')[0],type)
+  return Buffer.from(await response.arrayBuffer())
+ }
+ assert.equal((await asset('?studio=toto','text/html')).toString(),hosted)
+ for(const path of ['package.json','web/main.js','main.js','test/delivery.test.js','voices/lines.json','voices/Traveler-01.mp3.js']){
+  assert.equal((await fetch(base+path)).status,404,path)
+ }
+
+ const script=hosted.match(/<script [^>]*src="([^"]+\.js)"/)[1]
+ const code=(await asset(script,'text/javascript')).toString()
+ assert.ok(!code.includes('process.env.NODE_ENV'))
+ assert.ok(html.includes('<script type="module">'+code.replaceAll('</script','<\\/script')+'</script>'))
+
+ const href=hosted.match(/<link [^>]*href="([^"]+\.css)"/)[1]
+ let css=(await asset(href,'text/css')).toString()
+ for(const selector of [':root','#hud','#panel','#atlas','#story','#creator','#studio'])assert.ok(css.includes(selector),selector)
+ for(const name of ['Heroine','Relics']){
+  const path=css.match(new RegExp('url\\(([^)]*'+name+'-[^)]*\\.png)\\)'))[1]
+  const png=await asset(new URL(path,new URL(href,base)),'image/png')
+  assert.ok(png.equals(await readFile('web/'+name+'.png')),name)
+  css=css.replaceAll(path,'data:image/png;base64,'+png.toString('base64'))
+ }
+ assert.ok(html.includes('<style>'+css+'</style>'),'Hosted and offline styles differ')
+
+ const lines=JSON.parse(await readFile('web/voices/lines.json','utf8'))
+ for(const [actor,texts] of Object.entries(lines)){
+  for(const [i,text] of texts.entries()){
+   const path='./voices/'+actor+'-'+String(i+1).padStart(2,'0')+'.mp3'
+   const url=remote[actor][text]
+   const audio=await asset(url,'audio/mpeg')
+   assert.equal(url,path+'?v='+createHash('sha256').update(audio).digest('hex').slice(0,12))
+   assert.ok(audio.equals(Buffer.from(clips[actor][text],'base64')),url)
+  }
+ }
+}finally{
+ server.httpServer.closeIdleConnections()
+ await server.close()
 }
-let reloads=0,listener
-const browser={addEventListener(){},location:{protocol:'http:',reload(){reloads++}},
- EventSource:class{constructor(path){listener=this;this.path=path}}}
-browser.window=browser
-vm.runInNewContext(script,browser)
-const changes=response()
-changes.on('data',msg=>listener.onmessage({data:msg.toString().trim().slice(6)}))
-handle({url:listener.path},changes)
-assert.equal(changes['Content-Type'],'text/event-stream')
-publish(version)
-assert.equal(reloads,0)
-publish('new-build')
-assert.equal(reloads,1)
-changes.destroy()
-let tick
-const local={location:{protocol:'file:',reload(){reloads++}},addEventListener(){},
+console.log('Passed Vite preview routes and offline script, stylesheet, image and voice parity')
+
+let tick,reloads=0
+const local={location:{protocol:'file:',reload(){reloads++}},
  setInterval(fn){tick=fn},document:{createElement(){return {}},head:{append(tag){assert.match(tag.src,/revision.js/)}}}}
 local.window=local
-vm.runInNewContext(script,local)
+vm.runInNewContext(html.match(/<script id="offlineReload">(.*?)<\/script>/s)[1],local)
 tick()
 vm.runInNewContext(await readFile('revision.js','utf8'),local)
-assert.equal(reloads,1)
+assert.equal(reloads,0)
 local.sunvaleRevision('new-build')
-assert.equal(reloads,2)
-console.log('Passed HTML delivery, restricted routes, event-stream refresh and local file refresh')
+assert.equal(reloads,1)
+console.log('Passed local file refresh')
 
-// Check the actual offline payload, including alternate greetings.
-const clips=JSON.parse(html.split('id="voices" type="application/json">')[1].split('</script>')[0])
-for(const [actor,lines] of Object.entries(clips)){
- for(const [text,encoded] of Object.entries(lines)){
-  const url=remote[actor][text]
-  assert.match(url,/^\.\/voices\/[A-Za-z]+-\d+\.mp3\?v=[0-9a-f]+$/)
-  const res=response()
-  handle({url:url.slice(1)},res)
-  const chunks=[]
-  for await(const chunk of res)chunks.push(chunk)
-  assert.equal(res['Content-Type'],'audio/mpeg')
-  assert.ok(Buffer.concat(chunks).equals(Buffer.from(encoded,'base64')),url)
- }
-}
-console.log('Passed hosted voice delivery and offline parity')
 for(const text of [...neighbors.map(p=>p.question),...Object.values(replies)])assert.ok(clips.Traveler[text],text)
 for(const p of neighbors){
  for(const props of [{},{done:true},{count:3},{returnedFromRoom:true},{roomKey:true},{reaches:{won:true}}]){

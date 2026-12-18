@@ -1,4 +1,9 @@
-import * as T from 'three'
+import {
+ BoxGeometry,BufferAttribute,CanvasTexture,Color,CylinderGeometry,DataTexture,DoubleSide,Group,
+ LinearFilter,LinearMipmapLinearFilter,MathUtils,Mesh,MeshBasicMaterial,MeshStandardMaterial,
+ OctahedronGeometry,PlaneGeometry,PointLight,RGBAFormat,RepeatWrapping,SRGBColorSpace,
+ TorusGeometry,Vector2,Vector3
+} from 'three'
 import {cauldron} from './cauldron.js'
 import {batch} from './batch.js'
 import {surfacePixels} from './grain.js'
@@ -12,27 +17,27 @@ import {cottage,loft} from './homes.js'
 import {chest,poseSunstone,pickupDuration} from './treasures.js'
 
 const {sin,cos,PI}=Math
-const common={vertexColors:true,side:T.DoubleSide}
-const pigment=new T.MeshStandardMaterial({...common,roughness:.73})
-const metal=new T.MeshStandardMaterial({...common,metalness:.63,roughness:.32})
-const glow=new T.MeshBasicMaterial({...common,color:new T.Color(1.85,1.47,1.18)})
+const common={vertexColors:true,side:DoubleSide}
+const pigment=new MeshStandardMaterial({...common,roughness:.73})
+const metal=new MeshStandardMaterial({...common,metalness:.63,roughness:.32})
+const glow=new MeshBasicMaterial({...common,color:new Color(1.85,1.47,1.18)})
 const gold=new Set([0xffc554,0xd38a36,0xffd880,0xf2ac42,0xffe9a0,0xf8b752,0x2b343d,0xd58643])
 const standard=o=>o.material.isMeshBasicMaterial?glow:gold.has(o.material.color.getHex())?metal:pigment
 
 function cottageFinish(){
  const n=768,{albedo,normal}=surfacePixels(n)
  const map=(data,srgb=false)=>{
-  const tex=new T.DataTexture(data,n,n,T.RGBAFormat)
-  if(srgb)tex.colorSpace=T.SRGBColorSpace
-  tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter
+  const tex=new DataTexture(data,n,n,RGBAFormat)
+  if(srgb)tex.colorSpace=SRGBColorSpace
+  tex.magFilter=LinearFilter;tex.minFilter=LinearMipmapLinearFilter
   tex.anisotropy=4
   tex.generateMipmaps=tex.needsUpdate=true
   return tex
  }
  const rough=new Uint8Array(albedo.length)
  for(let i=0;i<albedo.length;i+=4)rough[i+1]=albedo[i+3]
- const finish=new T.MeshStandardMaterial({...common,map:map(albedo,true),normalMap:map(normal),
-  roughnessMap:map(rough),normalScale:new T.Vector2(.8,.8)})
+ const finish=new MeshStandardMaterial({...common,map:map(albedo,true),normalMap:map(normal),
+  roughnessMap:map(rough),normalScale:new Vector2(.8,.8)})
  return o=>standard(o)===pigment?finish:standard(o)
 }
 
@@ -46,7 +51,7 @@ for(let i=0;i<sites.length;i++){
 function distance(x,z){
  let d=Infinity
  for(const [a,b,c,e] of lanes){
-  const t=T.MathUtils.clamp(((x-a)*(c-a)+(z-b)*(e-b))/((a-c)**2+(b-e)**2),0,1)
+  const t=MathUtils.clamp(((x-a)*(c-a)+(z-b)*(e-b))/((a-c)**2+(b-e)**2),0,1)
   d=Math.min(d,Math.hypot(x-a-(c-a)*t,z-b-(e-b)*t)-(a===c?2:1.48))
  }
  return d
@@ -67,11 +72,11 @@ export function studioFlowers(){
 }
 
 function outdoors(scene,time,flowers,puppy){
- const terra=new T.Group(),forest=new T.Group(),grass=new T.Group()
+ const terra=new Group(),forest=new Group(),grass=new Group()
  landscape(terra,forest,grass,distance,clear,flowers)
  // Preserve the large indexed leaf and mountain batches in place. Only
  // consolidate the hundreds of small trunks that share the same material.
- const bark=new T.Group()
+ const bark=new Group()
  for(const o of [...forest.children]){
   if(o.geometry.attributes.color)o.material=pigment
   else bark.add(o)
@@ -95,22 +100,22 @@ export function stoneSurface(terra){
    grain[i]=grain[i+1]=grain[i+2]=255-16*u-49*u**16
    grain[i+3]=255
   }
-  const tex=new T.DataTexture(grain,256,256)
-  tex.wrapS=tex.wrapT=T.RepeatWrapping
-  tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
+  const tex=new DataTexture(grain,256,256)
+  tex.wrapS=tex.wrapT=RepeatWrapping
+  tex.minFilter=LinearMipmapLinearFilter;tex.magFilter=LinearFilter
   tex.generateMipmaps=tex.needsUpdate=true
-  sandstone=new T.MeshStandardMaterial({...common,map:tex,bumpMap:tex,bumpScale:.075,roughness:.79})
+  sandstone=new MeshStandardMaterial({...common,map:tex,bumpMap:tex,bumpScale:.075,roughness:.79})
  }
  for(const obj of terra.children){
   const xyz=obj.geometry.attributes.position
-  const uv=new T.BufferAttribute(new Float32Array(xyz.count*2),2)
+  const uv=new BufferAttribute(new Float32Array(xyz.count*2),2)
   for(let j=0;j<xyz.count;j++)uv.setXY(j,xyz.getX(j)*.2,xyz.getZ(j)*.2)
   obj.geometry.setAttribute('uv',uv)
   obj.material=sandstone
  }
 }
 export function windMaterial(time,puppy,patrolCenters){
- const wind=new T.MeshStandardMaterial({...common,roughness:.93})
+ const wind=new MeshStandardMaterial({...common,roughness:.93})
  if(patrolCenters)wind.defines.PATROL_COUNT=patrolCenters.value.length
  wind.onBeforeCompile=shader=>{
   shader.uniforms.clock=time
@@ -186,12 +191,12 @@ function cottageSign(root,i){
  ctx.lineWidth=2
  ctx.strokeText(title,0,baseline)
  ctx.fillText(title,0,baseline)
- const texture=new T.CanvasTexture(canvas)
- texture.colorSpace=T.SRGBColorSpace
+ const texture=new CanvasTexture(canvas)
+ texture.colorSpace=SRGBColorSpace
  texture.anisotropy=8
- const plank=new T.Mesh(new T.BoxGeometry(4.34,.91,.21),new T.MeshStandardMaterial({color:0x552b25}))
+ const plank=new Mesh(new BoxGeometry(4.34,.91,.21),new MeshStandardMaterial({color:0x552b25}))
  plank.position.set(0,4.17,3.46)
- const lettering=new T.Mesh(new T.PlaneGeometry(4.27,.865),new T.MeshBasicMaterial({map:texture}))
+ const lettering=new Mesh(new PlaneGeometry(4.27,.865),new MeshBasicMaterial({map:texture}))
  lettering.position.z=.108
  plank.name=title+' sign'
  plank.add(lettering)
@@ -200,10 +205,10 @@ function cottageSign(root,i){
 
 export function createVillage(scene,flowers){
  const time={value:0}
- const puppy={value:new T.Vector3()}
+ const puppy={value:new Vector3()}
  const terrain=outdoors(scene,time,flowers,puppy)
  const bits={}
- const tower=new T.Group()
+ const tower=new Group()
  const clocks=landmarks(tower,lampSites,(key,obj)=>{bits[key]=batch(obj,standard);scene.add(obj)})
  bits.bell.add(bits.clapper)
  const [building,...posts]=tower.children
@@ -226,32 +231,32 @@ export function createVillage(scene,flowers){
   return {root,door,upper:null}
  })
  const simmer=cauldron(homes[1].root)
- const lamp=new T.PointLight(0xffdca5,0,6.6)
+ const lamp=new PointLight(0xffdca5,0,6.6)
  scene.add(lamp)
- const facet=new T.OctahedronGeometry(1)
- const glimmer=new T.MeshBasicMaterial({color:new T.Color(2.8,1.65,.42)})
+ const facet=new OctahedronGeometry(1)
+ const glimmer=new MeshBasicMaterial({color:new Color(2.8,1.65,.42)})
  for(let i=0;i<chests.length;i++){
   chest((key,obj)=>bits[key]=obj,i)
   const c=bits['chest'+i],lid=bits['lid'+i],star=bits['sun'+i]
   c.remove(lid,star);batch(c,standard);batch(lid,standard);batch(star,()=>glow)
   c.add(lid,star);c.position.copy(chests[i])
-  const sparks=bits['sparks'+i]=new T.Group()
+  const sparks=bits['sparks'+i]=new Group()
   c.add(sparks)
-  for(let j=0;j<10;j++)sparks.add(new T.Mesh(facet,glimmer))
+  for(let j=0;j<10;j++)sparks.add(new Mesh(facet,glimmer))
   c.position.y+=.945
   c.rotation.y=sites[chestHomes[i]][2]+PI/2
   c.scale.setScalar(.61)
   scene.add(c)
  }
  const coins=Array.from({length:5},()=>{
-  const coin=new T.Group()
-  const rim=new T.Mesh(new T.CylinderGeometry(.217,.217,.072,32),new T.MeshStandardMaterial({color:0xffb925,metalness:.4,roughness:.32}))
+  const coin=new Group()
+  const rim=new Mesh(new CylinderGeometry(.217,.217,.072,32),new MeshStandardMaterial({color:0xffb925,metalness:.4,roughness:.32}))
   rim.rotation.x=PI/2
   coin.add(rim)
   for(const side of [-1,1]){
-   const band=new T.Mesh(new T.TorusGeometry(.184,.017,8,32),new T.MeshBasicMaterial({color:0xffe189}))
+   const band=new Mesh(new TorusGeometry(.184,.017,8,32),new MeshBasicMaterial({color:0xffe189}))
    band.position.z=side*.039
-   const star=new T.Mesh(new T.OctahedronGeometry(.131),band.material)
+   const star=new Mesh(new OctahedronGeometry(.131),band.material)
    star.scale.set(.7,1,.34)
    star.position.z=side*.04
    coin.add(star,band)
@@ -306,7 +311,7 @@ export function createVillage(scene,flowers){
    if(sun.visible)poseSunstone(sun,age)
    sparks.visible=age>.35&&age<pickupDuration
    if(sparks.visible)sparks.children.forEach((spark,j)=>{
-    const u=T.MathUtils.clamp((age-.35-.035*j)/.57,0,1)
+    const u=MathUtils.clamp((age-.35-.035*j)/.57,0,1)
     const a=j*2.4+u,r=.24+.39*u
     const size=.028*sin(PI*u)
     spark.position.set(r*sin(a),1.03+u*(1.04+.15*(j%3)),r*cos(a))

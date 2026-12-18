@@ -1,6 +1,6 @@
 // Sunvale landscape. Build in meter space so the walking surface, footfalls,
 // planting, and changing grades at the six houses share a single datum.
-import * as T from 'three'
+import {BufferGeometry,CatmullRomCurve3,Color,Float32BufferAttribute,Vector3} from 'three'
 import {mesh,limb} from '../world.js'
 import {height,grove} from './sites.js'
 import {trailheads} from './reaches.js'
@@ -10,9 +10,9 @@ const bridge=trailheads[0],pavingEnd=bridge.z+.24
 const {sin,cos,PI,min,max,abs}=Math, tau=2*PI
 const sat=v=>max(0,min(1,v))
 const smooth=t=>sat(t)**2*(3-2*sat(t))
-const hue=(a,b,t)=>new T.Color(a).lerp(new T.Color(b),sat(t))
-const tint=(a,t)=>new T.Color(a).multiplyScalar(t)
-const vector=(x,y,z)=>new T.Vector3(x,y,z)
+const hue=(a,b,t)=>new Color(a).lerp(new Color(b),sat(t))
+const tint=(a,t)=>new Color(a).multiplyScalar(t)
+const vector=(x,y,z)=>new Vector3(x,y,z)
 function hash(i,j){
  let n=Math.imul(i,374761393)+Math.imul(j,668265263)
  n=Math.imul(n^(n>>>13),1274126177)
@@ -28,7 +28,7 @@ export class Batch {
  p=[]; c=[]; f=[]; sway=[]; n=[]
  v(x,y,z,c,s=0,normal){
   this.p.push(x,y,z)
-  if(!c.isColor)c=new T.Color(c)
+  if(!c.isColor)c=new Color(c)
   this.c.push(c.r,c.g,c.b)
   this.sway.push(s)
   if(normal)this.n.push(...normal)
@@ -36,11 +36,11 @@ export class Batch {
  }
  quad(a,b,c,d){this.f.push(a,b,d,b,c,d)}
  finish(group){
-  const g=new T.BufferGeometry()
+  const g=new BufferGeometry()
   for(const [key,a,k] of [['position',this.p,3],['color',this.c,3],['bend',this.sway,1]])
-   g.setAttribute(key,new T.Float32BufferAttribute(a,k))
+   g.setAttribute(key,new Float32BufferAttribute(a,k))
   g.setIndex(this.f)
-  if(this.n.length===this.p.length)g.setAttribute('normal',new T.Float32BufferAttribute(this.n,3))
+  if(this.n.length===this.p.length)g.setAttribute('normal',new Float32BufferAttribute(this.n,3))
   else g.computeVertexNormals()
   return mesh(group,g,0xffffff)
  }
@@ -54,7 +54,7 @@ function earth(parent,distance){
   const x=axis(i),z=axis(j),v=noise(x*.3,z*.3),fleck=noise(x*2,z*2)
   const path=distance(x,z)+.32*(fleck-.5)+.36*(v-.5)
   const field=hue(0x3b8051,0xa6bf49,v*.8+.22*fleck)
-  field.lerp(new T.Color(0x437372),smooth((Math.hypot(x,z)-23)/18))
+  field.lerp(new Color(0x437372),smooth((Math.hypot(x,z)-23)/18))
   const c=hue(0xb0794d,0xe0b172,v*.5+fleck*.36)
   c.lerp(field,smooth((path+.32)*1.45))
   for(const [a,b] of grove){
@@ -97,7 +97,7 @@ function paving(parent,distance,clear){
    poly=next
   }
   const color=hue(0xa6816b,0xffdfaa,random()*.77+.11)
-  color.lerp(new T.Color(0xb6b3ac),random()**3*.86)
+  color.lerp(new Color(0xb6b3ac),random()**3*.86)
   const top=.004+.015*random(),size=.97-.16*random()**2-.16*smooth(d+.77)
   const k=rock.v(x,height(x,z)+top+.007,z,tint(color,1.045)),n=poly.length
   for(let ring=0;ring<2;ring++)for(let t=0;t<n;t++){
@@ -115,7 +115,7 @@ export function plant(parent,distance,clear,flowers){
  function blade(x,y,z,h,w,a,lean,c,sway){
   if(!parent)return
   const dx=cos(a),dz=sin(a)
-  const root=tint(c,.34),mid=tint(c,.86),tip=c.clone().lerp(new T.Color(0xffe879),.22)
+  const root=tint(c,.34),mid=tint(c,.86),tip=c.clone().lerp(new Color(0xffe879),.22)
   const k=field.v(x-w*dz,y,z+w*dx,root,0,[-.32*dz,.91,.32*dx])
   field.v(x+w*dz,y,z-w*dx,root,0,[.32*dz,.91,-.32*dx])
   for(let s of [-1,1])
@@ -184,7 +184,7 @@ export function plant(parent,distance,clear,flowers){
 
 // A tapered curved branch with fluted bark and a little moss near the roots.
 export function bough(batch,points,radius,end,count=9,bark=[0x462637,0x996039]){
- const path=new T.CatmullRomCurve3(points.map(p=>vector(...p))),steps=points.length*2
+ const path=new CatmullRomCurve3(points.map(p=>vector(...p))),steps=points.length*2
  const frames=path.computeFrenetFrames(steps,false)
  for(let i=0;i<=steps;i++){
   const t=i/steps,A=path.getPointAt(t)
@@ -264,7 +264,7 @@ function highlands(parent,clear){
     const D=40+layer*29+t*36+5*cos(45*a+.37*layer)+5*sin(21*a+t*5)
     const y=-15+(peak+15)*t+1.3*(r()-.5)+2.6*sin(32*f+t*6)
     const c=hue(layer?0x50678c:0x285565,layer?0xabb7d1:0x7b9faf,.25+.5*t+.17*cos(a*42+t))
-    c.lerp(new T.Color(0xf3f6fe),smooth((y-28-layer*5+4*sin(213*a)+2*r())/3.8))
+    c.lerp(new Color(0xf3f6fe),smooth((y-28-layer*5+4*sin(213*a)+2*r())/3.8))
     // The northern horizon must clear the marsh even when Sunvale is
     // rendered behind the player on the first crossing.
     const x=D*cos(a),z=D*sin(a)

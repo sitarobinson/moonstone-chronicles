@@ -1,4 +1,7 @@
-import * as T from 'three'
+import {
+ CatmullRomCurve3,Color,LatheGeometry,MathUtils,MeshStandardMaterial,Object3D,Quaternion,
+ SphereGeometry,TorusGeometry,TubeGeometry,Vector2,Vector3
+} from 'three'
 import {group,mesh,cyl,limb,box} from '../world.js'
 import {neighbors,beds} from './neighbors.js'
 import {ground} from '../game.js'
@@ -14,8 +17,8 @@ import {worktable} from './display.js'
 
 const {sin,cos,PI}=Math
 const cream=0xffedcc,gold=0xffbc36,boot=0x582d38
-const sphere=new T.SphereGeometry(1,22,16)
-const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.47})
+const sphere=new SphereGeometry(1,22,16)
+const finish=new MeshStandardMaterial({vertexColors:true,roughness:.47})
 const colors=[
  [0xac382a,0xffaf44,0x88331d,0xffdbb8],
  [0x243e7c,0x46bef3,0x555262,0xc27851],
@@ -42,9 +45,9 @@ function flower(parent,x,y,z){
  puff(bud,gold,0,0,-.04,.069)
 }
 function croppedHair(locks,hair,older){
- const color=new T.Color(hair)
+ const color=new Color(hair)
  const lock=hairLocks(locks,color,{detail:23})
- const temple=older?hairLocks(locks,new T.Color(0xb4b0bd),{detail:23}):lock
+ const temple=older?hairLocks(locks,new Color(0xb4b0bd),{detail:23}):lock
  // Keep the top tucked under the brim, with the ends free at the nape.
  puff(locks,hair,0,.091,.085,.418,.387,.387)
  sidePart(lock,{hat:true,glasses:older,shaggy:!older})
@@ -69,7 +72,7 @@ function hairstyle(head,locks,i,hair,accent,coat){
   puff(locks,hair,0,.335,.018,.449,.24,.406)
   for(let j=-3;j<=3;j++){
    const x=j*.105
-   const lock=puff(locks,j%2?hair:new T.Color(hair).multiplyScalar(1.35),x,.32-.012*j*j,-.358+.013*j*j,
+   const lock=puff(locks,j%2?hair:new Color(hair).multiplyScalar(1.35),x,.32-.012*j*j,-.358+.013*j*j,
     .111,.146+.032*cos(j+i),.11)
    lock.rotation.z=.45*sin(i+j*.6)+.24
   }
@@ -107,7 +110,7 @@ function hairstyle(head,locks,i,hair,accent,coat){
   flower(head,-.275,.439,-.463)
  }else if(i===1){
   for(const s of [-1,1]){
-   mesh(head,new T.TorusGeometry(.157,.011,10,60),gold,s*.174,-.068,-.446).scale.y=.9
+   mesh(head,new TorusGeometry(.157,.011,10,60),gold,s*.174,-.068,-.446).scale.y=.9
    limb(head,gold,[s*.33,-.062,-.446],[s*.414,.005,0],.011)
   }
   for(let j=-2;j<=2;j++){
@@ -146,7 +149,7 @@ function hairstyle(head,locks,i,hair,accent,coat){
 // Two rigid segments meet at the elbow. Both hands follow the working prop.
 function arm(root,s,[coat,accent,,skin],torso,outfit,restWidth){
  const shirt=outfit?.shirt??coat,rolled=outfit?.rolled
- const shoulder=new T.Vector3(.353*s,1.31,0),elbow=new T.Vector3(),delta=new T.Vector3()
+ const shoulder=new Vector3(.353*s,1.31,0),elbow=new Vector3(),delta=new Vector3()
  const upper=cyl(root,shirt,0,0,0,.11,.126,1,14)
  const lower=group(root)
  const sleeve=cyl(lower,rolled?skin:shirt,0,0,0,.086,.109,1,20)
@@ -157,14 +160,14 @@ function arm(root,s,[coat,accent,,skin],torso,outfit,restWidth){
  const hand=modelHand(root,s,skin)
  hand.name=s<0?'Left hand':'Right hand'
  hand.scale.setScalar(1.09)
- const back=new T.Vector3(0,0,1),gripAngle=new T.Quaternion(),inverse=new T.Quaternion()
- const rest=new T.Vector3(s*restWidth,.793,outfit?.satchel&&s<0?-.217:-.112)
- const hanging=new T.Quaternion().setFromUnitVectors(back,new T.Vector3(-s*.16,1,.075).normalize())
+ const back=new Vector3(0,0,1),gripAngle=new Quaternion(),inverse=new Quaternion()
+ const rest=new Vector3(s*restWidth,.793,outfit?.satchel&&s<0?-.217:-.112)
+ const hanging=new Quaternion().setFromUnitVectors(back,new Vector3(-s*.16,1,.075).normalize())
  function segment(m,a,b){
   m.position.lerpVectors(a,b,.5)
   delta.subVectors(b,a)
   m.scale.y=delta.length()
-  m.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP,delta.normalize())
+  m.quaternion.setFromUnitVectors(Object3D.DEFAULT_UP,delta.normalize())
  }
  return (x,y,z,{anchor,hold=1,relax=x===undefined?1:0,lift=0}={})=>{
   const free=relax*(anchor?1-hold:1)
@@ -233,16 +236,16 @@ export function mapGrip(paper,side,depth){
 }
 function cartography(root,left,right){
  const paper=parchment(root),edge=mapGrip(paper,-1,.042)
- const pen=group(root),grip=new T.Vector3()
+ const pen=group(root),grip=new Vector3()
  pen.name='Mapmaker quill'
  limb(pen,boot,[0,0,0],[.26,.55,.005],.012,.024)
  for(let j=0;j<7;j++)puff(pen,0x5a9df5,.16+.026*j,.35+j*.055,0,.08-.007*j,.091,.026).rotation.z=-.66
  batch(pen,()=>finish)
  return t=>{
-  const phase=t%5,rest=T.MathUtils.smoothstep(phase,3,3.5)*(1-T.MathUtils.smoothstep(phase,4.4,5))
+  const phase=t%5,rest=MathUtils.smoothstep(phase,3,3.5)*(1-MathUtils.smoothstep(phase,4.4,5))
   const x=-.072+.228*sin(t*1.257)+.026*sin(15*t),z=.08*cos(t*4)
   // Tilt the plume away from the lenses and lift it beside the page.
-  pen.position.set(T.MathUtils.lerp(x,.42,rest),1.022+z*Math.tan(.46)+.17*rest,paper.position.z+z-.055*rest)
+  pen.position.set(MathUtils.lerp(x,.42,rest),1.022+z*Math.tan(.46)+.17*rest,paper.position.z+z-.055*rest)
   pen.rotation.set(-.65-.14*rest,0,.104*sin(13*t)-.27*rest)
   grip.set(.078,.165,0).applyQuaternion(pen.quaternion).add(pen.position)
   left(0,0,0,{anchor:edge})
@@ -284,8 +287,8 @@ function reception(root,left,right,studio=false){
 }
 
 function tailored(parent,color,profile,depth=1){
- const curve=profile.map(p=>new T.Vector2(...p))
- mesh(parent,new T.LatheGeometry(curve,24),color).scale.z=depth
+ const curve=profile.map(p=>new Vector2(...p))
+ mesh(parent,new LatheGeometry(curve,24),color).scale.z=depth
 }
 // Each trouser leg follows its own hip pivot, with a fold above the boot.
 function trouserLeg(leg,{fabric,leather}){
@@ -318,10 +321,10 @@ function workShirt(torso,[coat,accent,,skin],{shirt=coat,collar,fabric,leather,s
   puff(torso,accent,0,1.339,-.289,.057,.095,.032)
   puff(torso,gold,0,1.392,-.319,.04)
   // Wrap the strap over the shoulder and around the back to the hip.
-  const strap=new T.CatmullRomCurve3([[.24,1.418,.107],[.245,1.436,-.086],
+  const strap=new CatmullRomCurve3([[.24,1.418,.107],[.245,1.436,-.086],
    [.178,1.349,-.251],[0,1.224,-.305],[-.176,1.101,-.26],[-.316,1,-.113],
-   [-.351,.938,.06],[-.302,.976,.163],[-.111,1.114,.28],[.135,1.32,.272]].map(p=>new T.Vector3(...p)),true)
-  mesh(torso,new T.TubeGeometry(strap,48,.033,8,true),leather)
+   [-.351,.938,.06],[-.302,.976,.163],[-.111,1.114,.28],[.135,1.32,.272]].map(p=>new Vector3(...p)),true)
+  mesh(torso,new TubeGeometry(strap,48,.033,8,true),leather)
   const bag=group(torso,-.354,.819,.078)
   bag.rotation.y=1.78
   box(bag,leather,0,0,0,.295,.252,.118)
@@ -329,10 +332,10 @@ function workShirt(torso,[coat,accent,,skin],{shirt=coat,collar,fabric,leather,s
   box(bag,gold,0,0,-.092,.067,.074,.022)
  }else{
   for(const s of [-1,1]){
-   const brace=new T.CatmullRomCurve3([[.17,.973,-.221],[.183,1.098,-.24],
+   const brace=new CatmullRomCurve3([[.17,.973,-.221],[.183,1.098,-.24],
     [.209,1.317,-.237],[.221,1.441,0],[.209,1.317,.237],[.183,1.098,.24],[.17,.973,.221]]
-    .map(([x,y,z])=>new T.Vector3(x*s,y,z)))
-   mesh(torso,new T.TubeGeometry(brace,32,.041,10),coat)
+    .map(([x,y,z])=>new Vector3(x*s,y,z)))
+   mesh(torso,new TubeGeometry(brace,32,.041,10),coat)
    puff(torso,leather,s*.174,1.023,-.26,.047,.075,.026)
    puff(torso,accent,s*.174,1.051,-.285,.025,.025,.013)
   }
@@ -404,7 +407,7 @@ function villager(scene,person,i,harvest,fixtures=scene,character){
   tools.visible=false
  }
  const work=[bakery,cartography,brewing.bind(null,fixtures,character),sewing,reception,harvest][i](tools,...hands,studio)
- const eyeColor=new T.Color([0xff971a,0x448aff,0x34dc52,0xba62ed,0x24c2bd,0x885631][i])
+ const eyeColor=new Color([0xff971a,0x448aff,0x34dc52,0xba62ed,0x24c2bd,0x885631][i])
  const face=createFace(head,1,skin,eyeColor,{
   older:person.name==='Lio',
   male:person.name==='Lio'||person.name==='Bram'
@@ -433,7 +436,7 @@ function villager(scene,person,i,harvest,fixtures=scene,character){
    bearing+=sale.present*Math.atan2(sin(angle),cos(angle))
   }
   const turn=Math.atan2(sin(yaw-bearing),cos(yaw-bearing))
-  const attention=1-T.MathUtils.smoothstep(d,2,4.6)
+  const attention=1-MathUtils.smoothstep(d,2,4.6)
   if(chat)bearing=studio?0:Math.atan2(cam.position.x-x,cam.position.z-z)
   root.rotation.y=PI+bearing
   tools.visible=i===0&&!studio||!chat&&!gift
@@ -482,7 +485,7 @@ function villager(scene,person,i,harvest,fixtures=scene,character){
   }
   const glance=(sale?0:attention)*(1-(pose?.bend??0))
   head.rotation.set(nod*(1-.54*glance)+.03*sin(t*2.3),
-   chat?0:T.MathUtils.clamp(turn,-.78,.78)*glance+.072*sin(t*1.37),
+   chat?0:MathUtils.clamp(turn,-.78,.78)*glance+.072*sin(t*1.37),
    speaking?.085:.043*sin(t*1.8),'YXZ')
   if(gift){
    head.rotation.y=.41+.08*sin(t*2)

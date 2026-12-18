@@ -1,10 +1,14 @@
-import * as T from 'three'
+import {
+ AdditiveBlending,CatmullRomCurve3,CircleGeometry,Color,Float32BufferAttribute,MathUtils,
+ MeshBasicMaterial,MeshStandardMaterial,OctahedronGeometry,PlaneGeometry,RingGeometry,
+ SphereGeometry,TorusGeometry,TubeGeometry,Vector3
+} from 'three'
 import {group,mesh} from '../world.js'
 import {inhale,spout,mouth,releaseTime,dropDelay,dropRadius} from './reaches.js'
 
-const globe=new T.SphereGeometry(1,28,18)
+const globe=new SphereGeometry(1,28,18)
 const mint=0x98d8e1,cream=0xffeee4,ink=0x313254
-const shine=new T.MeshBasicMaterial({color:0xfffbea})
+const shine=new MeshBasicMaterial({color:0xfffbea})
 function oval(p,c,x,y,z,w,h,d){
  const m=mesh(p,globe,c,x,y,z)
  m.scale.set(w,h,d)
@@ -12,13 +16,13 @@ function oval(p,c,x,y,z,w,h,d){
 }
 // Tapered curves keep the crest and tail rounded even at close range.
 export function sweep(p,color,points,radii){
- const path=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)))
+ const path=new CatmullRomCurve3(points.map(v=>new Vector3(...v)))
  const n=(points.length-1)*6,sections=16
- const geo=new T.TubeGeometry(path,n,1,sections)
+ const geo=new TubeGeometry(path,n,1,sections)
  const a=geo.attributes.position
  for(let j=0;j<=n;j++){
   const o=path.getPointAt(j/n),k=Math.min(radii.length-2,Math.floor(j/6))
-  const r=T.MathUtils.lerp(radii[k],radii[k+1],j/6-k)
+  const r=MathUtils.lerp(radii[k],radii[k+1],j/6-k)
   for(let l=0;l<=sections;l++){
    const i=j*(sections+1)+l
    a.setXYZ(i,o.x+(a.getX(i)-o.x)*r,o.y+(a.getY(i)-o.y)*r,o.z+(a.getZ(i)-o.z)*r)
@@ -27,15 +31,15 @@ export function sweep(p,color,points,radii){
  geo.computeVertexNormals()
  return mesh(p,geo,color)
 }
-const water=new T.MeshStandardMaterial({color:0x29cfff,emissive:0x086faf,roughness:.18})
-const foam=new T.MeshBasicMaterial({color:0xc6ffff})
-const bead=new T.SphereGeometry(1,10,7)
+const water=new MeshStandardMaterial({color:0x29cfff,emissive:0x086faf,roughness:.18})
+const foam=new MeshBasicMaterial({color:0xc6ffff})
+const bead=new SphereGeometry(1,10,7)
 // A broad lower curve tapers into a raised outer corner. The dark edge
 // is heavier along the upper lid, even while the head is tilted.
 function emberEye(eye,s,bake,fire){
  for(const outline of [true,false]){
   const geo=globe.clone(),v=geo.attributes.position,colors=[]
-  const red=new T.Color(fire?0x740e39:0xc33118),gold=new T.Color(fire?0xff4562:0xffb649)
+  const red=new Color(fire?0x740e39:0xc33118),gold=new Color(fire?0xff4562:0xffb649)
   for(let i=0;i<v.count;i++){
    const x=v.getX(i),y=v.getY(i)
    const u=x*(.94-.28*y)+s*.08*y
@@ -44,7 +48,7 @@ function emberEye(eye,s,bake,fire){
    if(!outline)colors.push(...red.clone().lerp(gold,(1-y)*.5))
   }
   geo.computeVertexNormals()
-  if(!outline)geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  if(!outline)geo.setAttribute('color',new Float32BufferAttribute(colors,3))
   mesh(eye,geo,outline?0x452036:shine)
  }
  oval(eye,shine,s*.048,.063,.078,.035,.051,.011).rotation.z=-s*.14
@@ -55,12 +59,12 @@ const peach=0xffe1cf,rose=0xf899a9,ice=0x819ecb
 // Paint along the curve so the colours wrap around each horn and tail.
 export function plume(p,points,radii,base,tip,start){
  const m=sweep(p,base,points,radii),geo=m.geometry
- const colors=[],a=new T.Color(base),b=new T.Color(tip)
+ const colors=[],a=new Color(base),b=new Color(tip)
  for(let j=0;j<geo.attributes.position.count;j++){
   const t=geo.attributes.uv.getX(j)
-  colors.push(...a.clone().lerp(b,T.MathUtils.smoothstep(t,start,1)))
+  colors.push(...a.clone().lerp(b,MathUtils.smoothstep(t,start,1)))
  }
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.setAttribute('color',new Float32BufferAttribute(colors,3))
 }
 // A single outline from the feet through the cheeks to the crown.
 // Each control point gives the half-width, height and depth of a ring.
@@ -69,30 +73,30 @@ function roundedBody(fire,flying=false){
   [[.63,1.63,.55],[.34,1.79,.31],[0,1.84,0]]
  // Round the haunches, tuck in behind the paws, then flare out at
  // cheek height. Keep the muzzle depth fixed for the mouth and eyes.
- const profile=new T.CatmullRomCurve3([
+ const profile=new CatmullRomCurve3([
   [0,.081,0],[.34,.116,.34],[.525,.254,.49],[.588,.435,.56],
   [.56,.655,.54],[.6,.77,.564],[.765,.94,.646],
   [.83,1.15,.696],[.779,1.42,.657],...crown
- ].map(p=>new T.Vector3(...p)))
- const sides=64,rows=48,geo=new T.SphereGeometry(1,sides,rows)
+ ].map(p=>new Vector3(...p)))
+ const sides=64,rows=48,geo=new SphereGeometry(1,sides,rows)
  const vertices=geo.attributes.position,colors=[]
- const base=new T.Color(flying?0xa6a0d7:fire?peach:mint),low=new T.Color(flying?0x666da4:fire?0xffb8b9:0x78bbd0)
- const bib=new T.Color(fire?0xe6e6f6:cream)
+ const base=new Color(flying?0xa6a0d7:fire?peach:mint),low=new Color(flying?0x666da4:fire?0xffb8b9:0x78bbd0)
+ const bib=new Color(fire?0xe6e6f6:cream)
  for(let j=0;j<=rows;j++){
   const {x:w,y,z:d}=profile.getPointAt(1-j/rows)
-  const back=.063*(1-T.MathUtils.smoothstep(y,.38,.95))
-  const coat=low.clone().lerp(base,T.MathUtils.smoothstep(y,.16,1.1))
+  const back=.063*(1-MathUtils.smoothstep(y,.38,.95))
+  const coat=low.clone().lerp(base,MathUtils.smoothstep(y,.16,1.1))
   for(let k=0;k<=sides;k++){
    const a=k*Math.PI*2/sides,x=-w*Math.cos(a),z=d*Math.sin(a)-back
    const patch=Math.hypot(x/(fire?.33:.391),(y-.445)/.36)
-   const amount=z>0?1-T.MathUtils.smoothstep(patch,.92,1.06):0
+   const amount=z>0?1-MathUtils.smoothstep(patch,.92,1.06):0
    const rib=fire?.5+.5*Math.cos((y-.28)*34):0
    const color=coat.clone().lerp(bib,amount).multiplyScalar(1-.13*amount*rib**4)
    vertices.setXYZ(j*(sides+1)+k,x,y,z+amount*(.024-.021*rib**3))
    colors.push(...color)
   }
  }
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.setAttribute('color',new Float32BufferAttribute(colors,3))
  geo.computeVertexNormals()
  return geo
 }
@@ -117,8 +121,8 @@ function snowTails(tail,bake){
   bake(pivot)
  }
 }
-const coal=new T.MeshBasicMaterial({color:0xff5a16}),hot=new T.MeshBasicMaterial({color:0xffed84})
-const halo=new T.MeshBasicMaterial({color:0xff4208,transparent:true,opacity:.45,depthWrite:false,blending:T.AdditiveBlending})
+const coal=new MeshBasicMaterial({color:0xff5a16}),hot=new MeshBasicMaterial({color:0xffed84})
+const halo=new MeshBasicMaterial({color:0xff4208,transparent:true,opacity:.45,depthWrite:false,blending:AdditiveBlending})
 function fireball(root){
  const ball=group(root)
  const core=mesh(ball,globe,hot),glow=mesh(ball,globe,halo)
@@ -151,7 +155,7 @@ export function smile(skin,y,z,width){
 
 // The lids and brows are ink on the face. Keep the face's depth for the
 // contact shading pass so it can't trace a second arc around each eye.
-const lidInk=new T.MeshBasicMaterial({color:0x29233e,depthWrite:false})
+const lidInk=new MeshBasicMaterial({color:0x29233e,depthWrite:false})
 export function storyEyes(eyes){
  const lids=eyes.map((eye,j)=>{
   const lid=group(eye.parent,...eye.position)
@@ -226,7 +230,7 @@ export function splasher(parent,bake,fire){
  root.userData.pose=(f,g)=>{
   expression(f.mood)
   const t=g.t,jet=f.jet,phase=t*3+f.index*2
-  const age=jet?t-jet.at:-10,wind=T.MathUtils.clamp(1+age/inhale,0,1)
+  const age=jet?t-jet.at:-10,wind=MathUtils.clamp(1+age/inhale,0,1)
   const blowing=age>=0&&age<(fire?.22:spout)
   const puff=age<0?wind:blowing?.42:0
   root.rotation.y=f.yaw
@@ -283,8 +287,8 @@ export function splasher(parent,bake,fire){
 }
 
 const violetCoat=roundedBody(false,true)
-const moonstone=new T.MeshBasicMaterial({color:0xb3ffe2})
-const flash=new T.MeshBasicMaterial({color:0xffb151})
+const moonstone=new MeshBasicMaterial({color:0xb3ffe2})
+const flash=new MeshBasicMaterial({color:0xffb151})
 // Small folded fans open behind the shoulders. Curved ribs separate each lobe.
 function fan(parent,bake,s){
  const pivot=group(parent,s*.49,.77,-.32),wing=group(pivot)
@@ -301,11 +305,11 @@ function fan(parent,bake,s){
 // A rounded, tapered arm follows the paw along a bent elbow. Both end
 // rings sit inside the adjoining meshes, even during the overhead windup.
 function wingArm(body,side){
- const shoulder=new T.Vector3(side*.395,.794,.296)
- const elbow=new T.Vector3(),center=new T.Vector3(),axis=new T.Vector3()
- const across=new T.Vector3(),up=new T.Vector3()
+ const shoulder=new Vector3(side*.395,.794,.296)
+ const elbow=new Vector3(),center=new Vector3(),axis=new Vector3()
+ const across=new Vector3(),up=new Vector3()
  const rows=10,sides=12
- const geometry=new T.PlaneGeometry(1,1,sides,rows)
+ const geometry=new PlaneGeometry(1,1,sides,rows)
  const p=geometry.attributes.position,n=geometry.attributes.normal
  const arm=mesh(body,geometry,0x928bc6)
  arm.name=side<0?'Left flight arm':'Right flight arm'
@@ -367,20 +371,20 @@ export function mistwing(parent,bake){
  }
  smile(skin,1.024,.694,.144)
  oval(skin,0x8983be,0,1.758,.164,.285,.16,.256)
- mesh(skin,new T.OctahedronGeometry(.101),moonstone,0,1.426,.661).scale.y=1.37
+ mesh(skin,new OctahedronGeometry(.101),moonstone,0,1.426,.661).scale.y=1.37
  bake(skin)
  const drop=group(root),seed=group(drop)
  oval(seed,0x31264e,0,0,0,.245,.245,.245)
- mesh(seed,new T.TorusGeometry(.24,.022,8,24),0xe48644).rotation.x=Math.PI/2
- mesh(seed,new T.OctahedronGeometry(.081),flash,0,.27,0)
+ mesh(seed,new TorusGeometry(.24,.022,8,24),0xe48644).rotation.x=Math.PI/2
+ mesh(seed,new OctahedronGeometry(.081),flash,0,.27,0)
  bake(seed)
  const held=seed.clone()
  body.add(held)
  held.name='Held night bomb'
  seed.name='Falling night bomb'
- const rim=mesh(drop,new T.RingGeometry(dropRadius-.08,dropRadius,64),new T.MeshBasicMaterial({color:0xff7448}))
- const pool=mesh(drop,new T.CircleGeometry(dropRadius,64),new T.MeshBasicMaterial({color:0xff433c,transparent:true,depthWrite:false}))
- const burst=oval(drop,new T.MeshBasicMaterial({color:0xffd77a,transparent:true,depthWrite:false}),0,.08,0,1,1,1)
+ const rim=mesh(drop,new RingGeometry(dropRadius-.08,dropRadius,64),new MeshBasicMaterial({color:0xff7448}))
+ const pool=mesh(drop,new CircleGeometry(dropRadius,64),new MeshBasicMaterial({color:0xff433c,transparent:true,depthWrite:false}))
+ const burst=oval(drop,new MeshBasicMaterial({color:0xffd77a,transparent:true,depthWrite:false}),0,.08,0,1,1,1)
  for(const m of [rim,pool])m.rotation.x=-Math.PI/2
  drop.traverse(m=>m.castShadow=m.receiveShadow=false)
  const expression=storyEyes(eyes)
@@ -388,7 +392,7 @@ export function mistwing(parent,bake){
   expression(f.mood)
   const t=g.t,phase=5*t+f.index*2.1,beat=Math.sin(phase*2.5)
   const age=f.drop?t-f.drop.at:-1
-  const ease=(a,b)=>T.MathUtils.smoothstep(age,a,b)
+  const ease=(a,b)=>MathUtils.smoothstep(age,a,b)
   const grasp=ease(0,.19)-ease(releaseTime,releaseTime+.36)
   const lift=ease(.12,.58),thrust=ease(.64,releaseTime)
   const recoil=ease(releaseTime,releaseTime+.17)-ease(releaseTime+.17,releaseTime+.52)
@@ -417,13 +421,13 @@ export function mistwing(parent,bake){
   seed.visible=age>=releaseTime&&age<dropDelay
   // Start at the paws, then travel independently to the marked ground.
   const flight=.31+.066*distance
-  const v=T.MathUtils.clamp((age-releaseTime)/flight,0,1)
+  const v=MathUtils.clamp((age-releaseTime)/flight,0,1)
   const back=(.88-distance)*(1-v)
   const height=.246+.869*(1-v)+4.9*flight*flight*v*(1-v)
   seed.position.set(back*Math.sin(yaw),height,back*Math.cos(yaw))
   pool.material.opacity=.19+.12*Math.sin(18*age)
   burst.visible=age>=dropDelay
-  const u=T.MathUtils.clamp((age-dropDelay)/.38,0,1)
+  const u=MathUtils.clamp((age-dropDelay)/.38,0,1)
   burst.scale.setScalar(dropRadius*(1-(1-u)**3))
   burst.scale.y*=.5
   burst.material.opacity=.86*(1-u)

@@ -4,11 +4,12 @@
   "description": "Explore four regions with Toto and recover the stolen Moonstone in this Three.js adventure.",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && node --experimental-strip-types test.js && node --experimental-strip-types test-live.js && node --experimental-strip-types test-scenes.js",
+    "test": "npm run typecheck && node --experimental-strip-types --test --test-concurrency=1 \"test/*.test.js\"",
     "build": "node build.js",
-    "dev": "node dev.js",
-    "lan": "node dev.js --lan",
-    "start": "node dev.js --open"
+    "dev": "vite",
+    "lan": "npm run build && vite preview --host 0.0.0.0 --port 5173",
+    "start": "vite --open",
+    "preview": "vite preview"
   },
   "keywords": [],
   "author": "",
@@ -23,7 +24,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
-    "rolldown": "^1.2.16",
-    "typescript": "^5.9.3"
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4"
   }
 }

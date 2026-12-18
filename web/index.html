@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Moonstone Chronicles</title>
+<link rel="stylesheet" href="./styles/base.css">
+<link rel="stylesheet" href="./styles/hud.css">
+<link rel="stylesheet" href="./styles/menus.css">
+<link rel="stylesheet" href="./styles/map.css">
+<link rel="stylesheet" href="./styles/story.css">
+<link rel="stylesheet" href="./styles/designer.css">
+<link rel="stylesheet" href="./styles/studio.css">
+</head>
+<body>
+<canvas aria-label="Moonstone Chronicles"></canvas>
+<div id="hud"></div>
+<section id="interlude" hidden aria-label="Story scene"></section>
+<dialog id="creator" aria-labelledby="creatorHeading"></dialog>
+<section id="story" hidden aria-label="Opening story"><div id="storyUI"></div></section>
+<div id="loading"><div id="titleScreen">
+ <!-- The same crescent and three stars as web/moonstone.js, visible before WebGL starts. -->
+ <svg aria-hidden="true" viewBox="-120 -120 240 240">
+  <defs>
+   <linearGradient id="moonIce" x2=".3" y2="1">
+    <stop stop-color="#fff"/><stop offset=".36" stop-color="#afffff"/>
+    <stop offset=".74" stop-color="#65bdfd"/><stop offset="1" stop-color="#bffbff"/>
+   </linearGradient>
+   <linearGradient id="moonRim" x2=".6" y2="1">
+    <stop stop-color="#fff9cf"/><stop offset=".46" stop-color="#e9a449"/>
+    <stop offset=".72" stop-color="#fff6be"/><stop offset="1" stop-color="#db9242"/>
+   </linearGradient>
+   <path id="moonCut" d="M40-84 C-114-105-114 105 40 84 C-46 55-46-55 40-84Z"/>
+   <path id="moonStar" d="M0-22 Q2-2 19 0 Q2 2 0 22 Q-2 2-19 0 Q-2-2 0-22"/>
+  </defs>
+  <g fill="none" stroke="#ffdc92" opacity=".5">
+   <circle r="104" stroke-width=".7"/><circle r="99" stroke-dasharray="1 7"/>
+  </g>
+  <g fill="#ffe7a3">
+   <use href="#moonStar" transform="translate(0 -104) scale(.45)"/>
+   <use href="#moonStar" transform="translate(0 104) scale(.45)"/>
+   <circle cx="-104" r="3"/><circle cx="104" r="3"/>
+  </g>
+  <g transform="rotate(-16)">
+   <use href="#moonCut" fill="url(#moonIce)" stroke="url(#moonRim)" stroke-width="8" stroke-linejoin="round"/>
+   <use href="#moonCut" fill="none" stroke="#fffbe0" stroke-width="1.5"/>
+   <path d="M-69-19 Q-60-69 5-78 Q-41-63-69-19" fill="white" opacity=".8"/>
+  </g>
+  <g class="glint" fill="#fff2b4">
+   <use href="#moonStar" x="33" y="-14"/>
+   <use href="#moonStar" transform="translate(12 24) scale(.37)"/>
+   <use href="#moonStar" transform="translate(58 -39) scale(.41)"/>
+  </g>
+ </svg>
+ <h1>Moonstone <span>Chronicles</span></h1>
+ <div id="titleAction"><div id="status" role="status">Unfolding the map…</div></div>
+</div></div>
+<script>
+window.addEventListener('error',e=>{
+ const status=document.getElementById('status')
+ if(status)status.textContent='The game could not start. '+e.message
+})
+</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -8,9 +8,9 @@ Travel with Toto across four regions to recover the stolen Moonstone. When Lio r
 
 ## Getting started
 
-**Play offline** by opening `index.html` in a browser with WebGL 2. The page includes the engine, art, music and recorded dialogue. Keep `revision.js` beside it for automatic refresh during development.
+**Play offline** by opening `index.html` in a browser with WebGL 2. The page includes the engine, art, music and recorded dialogue. Keep `revision.js` beside it to reload an open local file after a new build.
 
-**For live reload**, use Node.js 22.12 or later and npm. Run these commands from the `moonstone-chronicles` folder.
+**For development with Vite**, use Node.js 22.12 or later and npm. Run these commands from the `moonstone-chronicles` folder.
 
 ```sh
 npm ci
@@ -162,13 +162,15 @@ Open the [studio](http://127.0.0.1:5173/?studio) to preview the game models on a
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Run the local watcher without opening a tab. |
-| `npm run lan` | Serve on all IPv4 interfaces. Use the printed network address on a trusted home network. Each device plays independently. |
+| `npm start` | Start Vite and open the game in your browser. |
+| `npm run dev` | Start Vite without opening a tab. |
+| `npm run lan` | Build the game and serve `dist/` on your trusted home network. Use the printed network address. Run again after edits. |
 | `npm run build` | Write the hosted game to `dist/` and regenerate `index.html` and `revision.js` together. |
+| `npm run preview` | Serve the most recent `dist/` build locally. |
 | `npm run typecheck` | Check typed scene, content and interface modules without writing files. |
-| `npm test` | Run game, scene, sound, dialogue, delivery and refresh checks. Build first so the delivery tests read the current page. |
+| `npm test` | Type-check and run every suite in `test/`. Build first so the delivery checks read the current page. |
 
-The watcher reloads tabs after a successful build. A failed build leaves the previous version playable. Restart the watcher after editing `build.js` or `dev.js`.
+Vite updates CSS and compatible React components in place. Changes to the game loop or page can reload the tab and reset your adventure. Run `npm run build` to refresh the hosted and offline copies before testing or sharing them.
 
 ### Publishing and profiling
 
@@ -176,14 +178,18 @@ For web hosting, publish the contents of `dist/` together. The hosted page reque
 
 Open [Orchid Wilds with performance counters](http://127.0.0.1:5173/?region=3&perf) or add `&perf` to a preview link. The overlay measures frame times, draw calls, triangles, textures and geometry buffers. Geometry totals exclude textures, browser memory and GPU copies. Compare the same camera position and window size before and after a change.
 
+Add test suites as `test/*.test.js`. Run an individual suite from the project root with a command such as `node --experimental-strip-types --test test/hud.test.js`.
+
 ### Source guide
 
-- `main.js` connects input, audio and the frame loop. `web/hud.js` updates the live compass and status. `web/previews.js` sets up preview links.
+- `web/index.html` is the Vite entry point. It holds the canvas, loading artwork and React mount points. Link new stylesheets here after `web/styles/base.css`. The root `index.html` is generated.
+- `web/main.js` connects input, audio and the frame loop. `web/previews.js` sets up preview links.
+- `web/components/` contains the React HUD, notifications, story controls and captions. `web/hud.js` sends changes such as health and bomb countdowns to React. Keep continuous animations such as stamina, compass motion and fades in the game loop.
 - `web/menus.tsx` and `web/designer.tsx` render React screens when players interact. Reuse `Choice` in `web/ui.tsx` for new swatches. Keep frame-by-frame animation in Three.js.
 - `web/regions.ts` supplies names, clues and encounters to the map, journal and game. `web/streaming.ts` prepares nearby scenes and releases distant geometry. Use `web/scenery.ts` for repeated static props with near and far models. Keep moving parts separate.
 - `game.js` owns movement, interactions and collision. `web/reaches.js` tracks region access, enemies and temple progress.
 - `web/stage.js` controls the camera. `web/islands.js`, `web/dungeon.js` and `web/doorway.js` draw the regions, temple rooms and views through open arches.
 - `web/studio.js` replays character animations. The [studio](http://127.0.0.1:5173/?studio) lets you inspect a pose from any angle. Use it for visual checks alongside the automated tests.
-- `build.js` embeds `web/Heroine.png`, `web/Relics.png` and the voice recordings. Dialogue was generated locally with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Keep each caption in `web/voices/lines.json` paired with its speaker’s numbered MP3, starting at 01.
+- `vite.config.js` configures React and maps captions to hosted voice clips. `build.js` runs Vite and embeds the resulting scripts, styles, images and recordings in the offline page. Dialogue was generated locally with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Keep each caption in `web/voices/lines.json` paired with its speaker’s numbered MP3, starting at 01.
 
 See [the contributor guide](AGENTS.md) for project conventions and verification steps.

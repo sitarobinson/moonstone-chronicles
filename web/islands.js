@@ -1,4 +1,8 @@
-import * as T from 'three'
+import {
+ AdditiveBlending,BackSide,BufferGeometry,CircleGeometry,Color,DataTexture,DoubleSide,
+ Float32BufferAttribute,Fog,LineSegments,MathUtils,MeshBasicMaterial,MeshStandardMaterial,Points,
+ PointsMaterial,RingGeometry,ShaderMaterial,SphereGeometry,TorusGeometry,Vector2,Vector3
+} from 'three'
 import {sceneCache,releaseScene} from './streaming.ts'
 import {group,box,orb,cyl,mesh,limb,sharedPrimitives} from '../world.js'
 import {crossings,bankRadius,deckWidth,seedBeds,growingBridge} from './crossings.js'
@@ -18,13 +22,13 @@ import {origin,joinDistance,gate,trailOffsets,trailheads,boundary,blooms,altar,s
 const {PI,cos,sin}=Math
 const gold=0xffc45a,night=0x242043,stone=0x485884,ivory=0xffefc3
 const aqua=0x47ffed,pink=0xff68bb,ember=0xff622f
-const paint=new T.MeshStandardMaterial({vertexColors:true})
-const glow=new T.MeshBasicMaterial({vertexColors:true})
+const paint=new MeshStandardMaterial({vertexColors:true})
+const glow=new MeshBasicMaterial({vertexColors:true})
 const bake=g=>batch(g,m=>m.material.isMeshBasicMaterial?glow:paint)
-const lamp=c=>new T.MeshBasicMaterial({color:c})
+const lamp=c=>new MeshBasicMaterial({color:c})
 const moon=lamp(aqua),fire=lamp(ember),star=lamp(0xffed8b)
 function ring(p,c,x,y,z,r,w){
- return mesh(p,new T.TorusGeometry(r,w,8,48),c,x,y,z)
+ return mesh(p,new TorusGeometry(r,w,8,48),c,x,y,z)
 }
 function villageWall(scene){
  const wall=group(scene)
@@ -436,9 +440,9 @@ function orchidRain(time){
   const x=56*((i*.754877666)%1-.5),z=56*((i*.569840296)%1-.5),y=12*((i*.438579)%1)
   points.push(x,y,z,x,y,z)
  }
- const geometry=new T.BufferGeometry()
- geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
- const material=new T.ShaderMaterial({
+ const geometry=new BufferGeometry()
+ geometry.setAttribute('position',new Float32BufferAttribute(points,3))
+ const material=new ShaderMaterial({
   uniforms:{time},transparent:true,depthWrite:false,
   vertexShader:`
    uniform float time;
@@ -458,7 +462,7 @@ function orchidRain(time){
    varying float alpha;
    void main(){gl_FragColor=vec4(.76,.92,1.,alpha);}`
  })
- return new T.LineSegments(geometry,material)
+ return new LineSegments(geometry,material)
 }
 
 export function createIslands(scene,village=group(scene),renderer){
@@ -468,10 +472,10 @@ export function createIslands(scene,village=group(scene),renderer){
  dawn.bars=trailGate(village,0)
  const root=group(scene)
  root.visible=false
- const vegetation=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
+ const vegetation=new MeshStandardMaterial({vertexColors:true,side:DoubleSide})
  // Clear only foreground foliage crossing the party, never an entire
  // rainforest tree. Use view space so neighbouring sheets work as well.
- const jungle=vegetation.clone(),focus={value:new T.Vector3()}
+ const jungle=vegetation.clone(),focus={value:new Vector3()}
  jungle.transparent=true
  jungle.forceSinglePass=true
  jungle.onBeforeCompile=shader=>{
@@ -491,7 +495,7 @@ export function createIslands(scene,village=group(scene),renderer){
      }
     }`)
  }
- const time={value:0},puppy={value:new T.Vector3()}
+ const time={value:0},puppy={value:new Vector3()}
  const patrolCenters={value:[]}
  const flowers=blooms.map(v=>orb(root,moon,v.x-origin,1.1,v.z,.42,.66,.42,true))
  const treasures=keeps.map((v,i)=>{
@@ -507,7 +511,7 @@ export function createIslands(scene,village=group(scene),renderer){
   const sparks=[-1,0,1].map(()=>orb(root,star,x-shrine,1,z,.18,.34,.18,true))
   return {disc,sparks}
  })
- const dim=new T.MeshStandardMaterial({color:0x5b467a})
+ const dim=new MeshStandardMaterial({color:0x5b467a})
  const relic=moonstone(root)
  const monsters=createMonsters(root)
  const motes=[]
@@ -517,15 +521,15 @@ export function createIslands(scene,village=group(scene),renderer){
   const r=Math.hypot(j%32-15.5,Math.floor(j/32)-15.5)/16
   spot.set([255,255,255,255*Math.max(0,1-r)**3],j*4)
  }
- const halo=new T.DataTexture(spot,32,32)
+ const halo=new DataTexture(spot,32,32)
  halo.needsUpdate=true
- const dust=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(motes,3)),new T.PointsMaterial({color:0xffeb8c,size:.32,map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+ const dust=new Points(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(motes,3)),new PointsMaterial({color:0xffeb8c,size:.32,map:halo,transparent:true,depthWrite:false,blending:AdditiveBlending}))
  const rain=orchidRain(time)
  root.add(dust,rain)
- const sky=mesh(root,new T.SphereGeometry(96,32,16),new T.MeshBasicMaterial({side:T.BackSide,fog:false}))
+ const sky=mesh(root,new SphereGeometry(96,32,16),new MeshBasicMaterial({side:BackSide,fog:false}))
  sky.castShadow=sky.receiveShadow=false
  const normalFog=scene.fog,normal=normalFog.color.clone(),density=normalFog.density
- const mist=new T.Fog(0,8,17)
+ const mist=new Fog(0,8,17)
  function* build(place,land){
   const {area,kind}=place
   if(kind==='temple')return temple(land,area,place.room)
@@ -572,7 +576,7 @@ export function createIslands(scene,village=group(scene),renderer){
   time.value=t
   puppy.value.copy(g.pet);puppy.value.x-=origin
   // Ferns react to each live patrol in the same local space as the terrain.
-  if(!patrolCenters.value.length)patrolCenters.value=r.splashers.map(()=>new T.Vector2())
+  if(!patrolCenters.value.length)patrolCenters.value=r.splashers.map(()=>new Vector2())
   r.splashers.forEach((f,j)=>{
    if(i===2&&!r.road&&!r.temple&&f.hp>0)patrolCenters.value[j].set(f.pos.x-origin,f.pos.z)
    else patrolCenters.value[j].set(1000,1000)
@@ -597,7 +601,7 @@ export function createIslands(scene,village=group(scene),renderer){
    mist.far=depth+15
    if(sunvale){
     mist.color.copy(normal)
-    mist.far+=95*T.MathUtils.smoothstep(g.pos.distanceTo(r.trailhead),2,15)
+    mist.far+=95*MathUtils.smoothstep(g.pos.distanceTo(r.trailhead),2,15)
    }
    scene.fog=mist
   }
@@ -654,8 +658,8 @@ export function createIslands(scene,village=group(scene),renderer){
    if(!land.visible||!land.userData.trees||land.userData.jungle)continue
    for(const {model,x,y,z,h,radius} of land.userData.trees){
     const a=origin+land.position.x+x-g.pos.x,b=z+land.position.z-g.pos.z
-    const u=T.MathUtils.clamp((a*dx+b*dz)/(dx*dx+dz*dz||1),0,1)
-    const eye=T.MathUtils.lerp(g.pos.y+1.5,camera.position.y,u)
+    const u=MathUtils.clamp((a*dx+b*dz)/(dx*dx+dz*dz||1),0,1)
+    const eye=MathUtils.lerp(g.pos.y+1.5,camera.position.y,u)
     model.visible=camera.isOrthographicCamera||eye<y-.7||eye>y+h+.7||
      Math.hypot(a-dx*u,b-dz*u)>radius+.65
    }
@@ -691,8 +695,8 @@ export function createIslands(scene,village=group(scene),renderer){
   else sheets.finish(upcoming(g),r.active?3:0)
   if(!r.active){scene.fog.color.copy(normal);return}
   sky.material.color.setHex(r.temple?0x100e20:r.road?r.road.sky:palettes[i][3])
-  if(r.road)sky.material.color.lerp(i?new T.Color(palettes[i][3]):normal,T.MathUtils.smoothstep(g.pos.z,12,landing.z))
-  if(r.road)sky.material.color.lerp(new T.Color(palettes[i+1][3]),T.MathUtils.smoothstep(-g.pos.z,11,20.8))
+  if(r.road)sky.material.color.lerp(i?new Color(palettes[i][3]):normal,MathUtils.smoothstep(g.pos.z,12,landing.z))
+  if(r.road)sky.material.color.lerp(new Color(palettes[i+1][3]),MathUtils.smoothstep(-g.pos.z,11,20.8))
   scene.fog.color.copy(sky.material.color)
   const climate=r.road?i+1:i
   rain.visible=i===2&&!r.road&&!r.temple&&!camera.isOrthographicCamera
@@ -743,11 +747,11 @@ export function createMonsters(root){
   if(!templeCast.has(id))templeCast.set(id,templeBeast(root,area,boss,j))
   return templeCast.get(id)
  }
- const warning=new T.MeshBasicMaterial({color:0xff281b,opacity:.32,transparent:true,depthWrite:false})
- const danger=mesh(root,new T.RingGeometry(.9,1,64),lamp(0xff3828))
- const pool=mesh(root,new T.CircleGeometry(1,64),warning)
- const wave=mesh(root,new T.RingGeometry(2.6/7,1,80),warning)
- const safe=mesh(root,new T.RingGeometry(2.5,2.6,80),moon)
+ const warning=new MeshBasicMaterial({color:0xff281b,opacity:.32,transparent:true,depthWrite:false})
+ const danger=mesh(root,new RingGeometry(.9,1,64),lamp(0xff3828))
+ const pool=mesh(root,new CircleGeometry(1,64),warning)
+ const wave=mesh(root,new RingGeometry(2.6/7,1,80),warning)
+ const safe=mesh(root,new RingGeometry(2.5,2.6,80),moon)
  const cross=[box(root,warning,0,.06,0,20,.02,2.5),box(root,warning,0,.06,0,2.5,.02,20)]
  for(const m of [danger,pool,wave,safe,...cross]){
   m.castShadow=m.receiveShadow=false

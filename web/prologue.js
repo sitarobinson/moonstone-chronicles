@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {MathUtils,MeshBasicMaterial,SphereGeometry,Vector3} from 'three'
 import {Game,ground} from '../game.js'
 import {scene,group,mesh,orb,cyl} from '../world.js'
 import {regions,temples,altar,local} from './reaches.js'
@@ -6,7 +6,7 @@ import {journal} from './journal.js'
 import {parchment,mapGrip} from './villagers.js'
 
 const {sin,cos,PI}=Math
-const {smoothstep:ease}=T.MathUtils
+const {smoothstep:ease}=MathUtils
 // End time, region, caption, speaker and optional action.
 export const shots=[
  [4.5,0,'Toto and I came to Sunvale for one night. We’d been on the road for years.','Traveler'],
@@ -33,10 +33,10 @@ const delays={approach:1.3,theft:.65,promise:.55,thanks:.29}
 
 function shadow(parent){
  const hood=group(parent),black=0x19132e,trim=0x634389
- const glow=new T.MeshBasicMaterial({color:0xff739c})
+ const glow=new MeshBasicMaterial({color:0xff739c})
  cyl(hood,black,0,.93,0,.34,1,1.85,24)
  cyl(hood,trim,0,.08,0,.98,1.02,.13,24)
- const cloth=new T.SphereGeometry(1,28,20)
+ const cloth=new SphereGeometry(1,28,20)
  mesh(hood,cloth,trim,0,2.1,0).scale.set(.81,.9,.76)
  mesh(hood,cloth,0x09091c,0,2.05,.39).scale.set(.7,.73,.52)
  cyl(hood,trim,0,1.53,0,.45,.89,.59,24)
@@ -66,21 +66,21 @@ function shadow(parent){
  }
 }
 
-export function opening(stage,sounds){
+export function opening(stage,sounds,screen){
  const g=new Game(undefined,[],true),r=g.reaches
- const view={eye:new T.Vector3(),target:new T.Vector3()}
+ const view={eye:new Vector3(),target:new Vector3()}
  const props=group(scene),paper=parchment(props)
  paper.scale.setScalar(1.08)
  const offerGrips=[-1,1].map(s=>mapGrip(paper,s,.114))
  const takeGrips=[-1,1].map(s=>mapGrip(paper,s,-.114))
  const {book,grips,pose}=journal(props)
  const vault=group(props,...altar),thief=shadow(vault)
- const hand=new T.Vector3()
- const gold=new T.MeshBasicMaterial({color:0xffdf74})
+ const hand=new Vector3()
+ const gold=new MeshBasicMaterial({color:0xffdf74})
  const motes=Array.from({length:22},()=>orb(vault,gold,0,0,0,.036,.09,.036,true))
- const wings=[-1,1].map(()=>mesh(props,new T.SphereGeometry(1,12,8),gold))
+ const wings=[-1,1].map(()=>mesh(props,new SphereGeometry(1,12,8),gold))
  const lio=g.neighbors[1]
- const caption=document.getElementById('storyText'),label=document.getElementById('storyLabel')
+ let label=''
  const overlay=document.getElementById('story')
  overlay.hidden=false
  document.getElementById('hud').hidden=true
@@ -92,9 +92,7 @@ export function opening(stage,sounds){
   const a=t-start,u=(t-start)/(end-start),talk=area===0&&n>0,angry=beat==='angry'
   const inside=beat==='theft'
   if(n!==index){
-   document.getElementById('storyTitle').hidden=true
-   caption.textContent=text
-   label.textContent=actor==='Lio'?'Lio · Mapmaker':actor==='Father'?'Father’s journal':
+   label=actor==='Lio'?'Lio · Mapmaker':actor==='Father'?'Father’s journal':
     beat==='promise'?'Traveler':angry?'The four regions':inside?regions[area]+' · '+temples[area]:regions[area]
    // Prepare the next set during this shot without starting its performance.
    const next=shots[n+1]
@@ -104,7 +102,7 @@ export function opening(stage,sounds){
   }
   // Time the change in her voice to the theft, and let her look up before replying.
   const speaking=a>=(delays[beat]??0)
-  label.hidden=caption.hidden=!started||!speaking
+  screen.show(label,text,started&&speaking,n===0)
   if(started&&speaking&&lastLine!==text){
    lastLine=text
    sounds.speak(actor,text)
@@ -227,9 +225,7 @@ export function opening(stage,sounds){
   get started(){return started},
   start(){
    started=true
-   document.getElementById('titleScreen').remove()
-   document.getElementById('storyTitle').hidden=false
-   document.getElementById('advance').hidden=false
+   screen.start()
   },
   advance(dt){
    if(!started)return true
@@ -250,6 +246,7 @@ export function opening(stage,sounds){
    sounds.stopSpeech()
    props.removeFromParent()
    stage.releaseStory()
+   screen.close()
    overlay.hidden=true
    document.getElementById('hud').hidden=false
   }
@@ -267,7 +264,7 @@ export function moonstoneAnswer(stage,sounds,at,overlay,still){
  r.boss.hp=0
  vision.pos.copy(altar)
  const caption=overlay.querySelector('#echoLine')
- const view={eye:new T.Vector3(),target:altar.clone(),width:2.15}
+ const view={eye:new Vector3(),target:altar.clone(),width:2.15}
  view.target.y=1.92
  let time=0
  sounds.event('note',2)

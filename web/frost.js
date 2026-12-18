@@ -1,4 +1,7 @@
-import * as T from 'three'
+import {
+ DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,MathUtils,Mesh,
+ MeshBasicMaterial,PlaneGeometry,RingGeometry,ShaderMaterial,Shape,ShapeGeometry,Vector3
+} from 'three'
 import {bombRadius} from '../game.js'
 import {pulseTravel,pulseWindup} from './patrol.js'
 const flightTime=pulseTravel-pulseWindup
@@ -175,20 +178,20 @@ const dustFragment=`
 
 // A burst of gold stars follows the edge of the Star Bomb's range.
 function starBurst(scene){
- const burst=new T.Group()
+ const burst=new Group()
  scene.add(burst)
- const gold=new T.MeshBasicMaterial({color:0xffea86,transparent:true,depthWrite:false,side:T.DoubleSide})
- const ring=new T.Mesh(new T.RingGeometry(.95,1,64),gold)
+ const gold=new MeshBasicMaterial({color:0xffea86,transparent:true,depthWrite:false,side:DoubleSide})
+ const ring=new Mesh(new RingGeometry(.95,1,64),gold)
  ring.rotation.x=-Math.PI/2
  burst.add(ring)
- const shape=new T.Shape()
+ const shape=new Shape()
  for(let j=0;j<10;j++){
   const a=j*Math.PI/5,r=j%2?.41:1
   shape[j?'lineTo':'moveTo'](r*Math.sin(a),r*Math.cos(a))
  }
- const geometry=new T.ShapeGeometry(shape)
+ const geometry=new ShapeGeometry(shape)
  const stars=Array.from({length:24},()=>{
-  const star=new T.Mesh(geometry,gold)
+  const star=new Mesh(geometry,gold)
   burst.add(star)
   return star
  })
@@ -199,7 +202,7 @@ function starBurst(scene){
   const radius=bombRadius*(1-(1-Math.min(1,age*1.7))**3)
   burst.position.copy(g.burst.pos)
   burst.position.y+=.12
-  gold.opacity=1-T.MathUtils.smoothstep(age,.33,.98)
+  gold.opacity=1-MathUtils.smoothstep(age,.33,.98)
   ring.scale.setScalar(radius)
   stars.forEach((star,j)=>{
    const a=j*Math.PI/12,d=radius*(j%2?.97:.69)
@@ -212,21 +215,21 @@ function starBurst(scene){
 
 export function createFrost(scene){
  const sparkle=starBurst(scene)
- const effect=new T.Group()
+ const effect=new Group()
  effect.name='Frost Pulse'
  effect.visible=false
  scene.add(effect)
- const start=new T.Vector3(),finish=new T.Vector3(),right=new T.Vector3()
+ const start=new Vector3(),finish=new Vector3(),right=new Vector3()
  const uniforms={age:{value:0},range:{value:1},start:{value:start},finish:{value:finish},right:{value:right}}
  function layer(count,segments,vertexShader,fragmentShader){
-  const geometry=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(2,2,segments,1))
+  const geometry=new InstancedBufferGeometry().copy(new PlaneGeometry(2,2,segments,1))
   const seeds=new Float32Array(count*4)
   for(let i=0;i<count;i++)seeds.set([i,i*.618034%1,i*.414214%1,i*.732051%1],i*4)
-  geometry.setAttribute('seed',new T.InstancedBufferAttribute(seeds,4))
+  geometry.setAttribute('seed',new InstancedBufferAttribute(seeds,4))
   geometry.instanceCount=count
-  const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,
-   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})
-  const mesh=new T.Mesh(geometry,material)
+  const material=new ShaderMaterial({vertexShader,fragmentShader,uniforms,
+   transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true})
+  const mesh=new Mesh(geometry,material)
   mesh.frustumCulled=false
   mesh.renderOrder=6+effect.children.length
   effect.add(mesh)
@@ -248,6 +251,6 @@ export function createFrost(scene){
   right.set(start.z-finish.z,0,finish.x-start.x)
   if(right.lengthSq()<1e-9)right.set(1,0,0)
   else right.normalize()
-  uniforms.range.value=T.MathUtils.clamp(start.distanceTo(finish)/25,.84,1.84)
+  uniforms.range.value=MathUtils.clamp(start.distanceTo(finish)/25,.84,1.84)
  }
 }

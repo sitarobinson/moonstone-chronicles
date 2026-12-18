@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {Color,ExtrudeGeometry,Group,MeshBasicMaterial,Shape,ShapeGeometry} from 'three'
 import {box,cyl,group,limb,mesh,orb} from '../world.js'
 import {altar,door,innerGate} from './reaches.js'
 
@@ -12,12 +12,12 @@ const finishes=[
  [0x245759,0x458276,0x92c692,0x145761,0x40cc9d,0xffce69],
  [0x395688,0x7294b7,0xc3e5f5,0x334397,0x63baff,0xc8fdff]
 ].map(([rock,floor,stone,cloth,color,lamp])=>({rock,floor,stone,cloth,
- glass:new T.MeshBasicMaterial({color}),lit:new T.MeshBasicMaterial({color:lamp})}))
+ glass:new MeshBasicMaterial({color}),lit:new MeshBasicMaterial({color:lamp})}))
 
 function carve(shape,depth,bevel=.026){
- return new T.ExtrudeGeometry(shape,{depth,bevelThickness:bevel,bevelSize:bevel,bevelSegments:1,curveSegments:12})
+ return new ExtrudeGeometry(shape,{depth,bevelThickness:bevel,bevelSize:bevel,bevelSegments:1,curveSegments:12})
 }
-const flag=new T.Shape()
+const flag=new Shape()
 for(let k=0;k<8;k++){
  const a=(.5+Math.floor(k/2))*PI/2+(k%2?1:-1)*.084
  const x=1.039*cos(a),y=1.039*sin(a)
@@ -28,7 +28,7 @@ const tile=carve(flag,.084)
 function floor(p,i,room){
  const {floor,rock,stone}=finishes[i]
  box(p,rock,0,-.18,0,20,.27,20)
- const shades=Array.from({length:8},(_,k)=>new T.Color(floor).multiplyScalar(.83+k*.044))
+ const shades=Array.from({length:8},(_,k)=>new Color(floor).multiplyScalar(.83+k*.044))
  for(let x=-6;x<6;x++)for(let z=-6;z<6;z++){
   const n=(x*43+z*31+x*z*7+2352)%8
   const slab=mesh(p,tile,shades[n],(x+.5)*5/3,-.11,(z+.5)*5/3)
@@ -52,9 +52,9 @@ function floor(p,i,room){
   ray.rotation.y=2*PI*j/count
   const r=(room===2?1.36:.98)*(i===0&&j%2?.67:1)
   for(const s of sides){
-   const panel=new T.Shape()
+   const panel=new Shape()
    panel.moveTo(0,.24);panel.lineTo(s*.48,.99);panel.lineTo(0,2.68*r);panel.closePath()
-   const inlay=mesh(ray,new T.ShapeGeometry(panel),s<0?rock:stone,0,.012,0)
+   const inlay=mesh(ray,new ShapeGeometry(panel),s<0?rock:stone,0,.012,0)
    inlay.rotation.x=-PI/2
   }
   orb(ray,brass,0,.012,-2.68*r-.24,.114,.017,.22,true)
@@ -93,7 +93,7 @@ export function stairs(p,i,z){
 }
 
 function arch(p,c,x,y,z,r,w,depth){
- const shape=new T.Shape()
+ const shape=new Shape()
  shape.absarc(0,0,r+w,0,PI,false)
  shape.absarc(0,0,r,PI,0,true)
  shape.closePath()
@@ -152,7 +152,7 @@ function windowBay(p,f,x,banner){
  box(p,f.rock,x,2.613,z,2.393,4.14,.11)
  box(p,f.stone,x,.835,z+.12,2.97,.188,.435)
  if(banner){
-  const shape=new T.Shape()
+  const shape=new Shape()
   shape.moveTo(-.86,0);shape.lineTo(.86,0);shape.lineTo(.86,-3.36)
   shape.lineTo(0,-4.08);shape.lineTo(-.86,-3.36);shape.closePath()
   mesh(p,carve(shape,.038),f.cloth,x,5.424,z+.21)
@@ -192,7 +192,7 @@ function passage(p,i,north){
   lamp(p,f,2.042*s,2.47,z+.526)
  }
  // Spandrel above the vault, inset under the carved sandstone and brass.
- const top=new T.Shape()
+ const top=new Shape()
  top.absarc(0,0,1.73,PI,0,true)
  top.lineTo(1.73,2.97);top.lineTo(-1.73,2.97);top.closePath()
  mesh(p,carve(top,.41),f.rock,0,h,z-.452)
@@ -242,7 +242,7 @@ export function chamber(p,i,room){
   cyl(base,f.lit,0,.974,0,.72,.72,.021,32)
  }
  for(let j=0;j<4;j++){
-  const wall=new T.Group(),opening=j===2||j===0&&room<2
+  const wall=new Group(),opening=j===2||j===0&&room<2
   wall.rotation.y=j*PI/2
   walls.push(wall)
   // Each wall can drop away independently as the camera passes behind it.

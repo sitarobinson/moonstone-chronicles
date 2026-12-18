@@ -1,18 +1,21 @@
-import * as T from 'three'
+import {
+ Color,DataTexture,DoubleSide,Float32BufferAttribute,LatheGeometry,LinearFilter,MeshBasicMaterial,
+ MeshStandardMaterial,PlaneGeometry,SphereGeometry,Sprite,SpriteMaterial,TorusGeometry,Vector2
+} from 'three'
 import {group,mesh,cyl,limb,orb} from '../world.js'
 import {batch} from './batch.js'
 
 const {PI,sin,cos}=Math
 const tau=2*PI
 const iron=0x343145,brass=0xe09b48,copper=0x974427
-const torus=(r,w)=>new T.TorusGeometry(r,w,12,64)
+const torus=(r,w)=>new TorusGeometry(r,w,12,64)
 
 export function cauldron(shop){
  const pot=group(shop,2.44,0,.16),shell=group(pot)
  const profile=[[0,.4],[.32,.41],[.47,.45],[.59,.52],[.69,.63],[.753,.78],
   [.766,.89],[.744,1.01],[.68,1.14],[.658,1.2],[.69,1.25],[.68,1.29],
   [.627,1.29],[.613,1.22],[.636,1.07],[0,1.06]]
- mesh(shell,new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),72),iron)
+ mesh(shell,new LatheGeometry(profile.map(p=>new Vector2(...p)),72),iron)
  for(const [r,y,w,c] of [[.666,1.28,.054,brass],[.677,1.227,.021,copper],
   [.75,1,.021,brass],[.758,.954,.012,copper],[.598,.527,.024,copper]]){
   mesh(shell,torus(r,w),c,0,y,0).rotation.x=PI/2
@@ -57,15 +60,15 @@ export function cauldron(shop){
   return mesh(pot,sphere,j%2?amber:orange,.45*sin(a),.317,.45*cos(a))
  })
  // Give the surface a curved meniscus and travelling rings of reflected light.
- const water=new T.PlaneGeometry(1,1,64,18),p=water.attributes.position,colors=[]
+ const water=new PlaneGeometry(1,1,64,18),p=water.attributes.position,colors=[]
  for(let j=0;j<p.count;j++){
   const r=Math.floor(j/65)/18,a=j%65*tau/64
   p.setXYZ(j,.62*r*sin(a),0,.62*r*cos(a))
-  colors.push(...new T.Color(0x49ffe0).lerp(new T.Color(0x007271),r*r))
+  colors.push(...new Color(0x49ffe0).lerp(new Color(0x007271),r*r))
  }
- water.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const surface=mesh(pot,water,new T.MeshStandardMaterial({vertexColors:true,roughness:.21,
-  emissive:0x046758,side:T.DoubleSide}),0,1.196,0)
+ water.setAttribute('color',new Float32BufferAttribute(colors,3))
+ const surface=mesh(pot,water,new MeshStandardMaterial({vertexColors:true,roughness:.21,
+  emissive:0x046758,side:DoubleSide}),0,1.196,0)
  surface.name='Wildmint simmer'
  const bubbles=Array.from({length:14},(_,j)=>{
   const a=j*2.4,r=.12+.37*((j*7)%13)/13
@@ -77,7 +80,7 @@ export function cauldron(shop){
   return {dome,ring}
  })
  const wisps=Array.from({length:9},()=>{
-  const puff=new T.Sprite(new T.SpriteMaterial({map:mist,color:0xc3fff4,transparent:true,depthWrite:false}))
+  const puff=new Sprite(new SpriteMaterial({map:mist,color:0xc3fff4,transparent:true,depthWrite:false}))
   pot.add(puff)
   return puff
  })
@@ -118,18 +121,18 @@ export function cauldron(shop){
  }
 }
 
-const metal=new T.MeshStandardMaterial({vertexColors:true,metalness:.36,roughness:.38})
-const embers=new T.MeshBasicMaterial({vertexColors:true})
-const amber=new T.MeshBasicMaterial({color:0xffb132})
-const orange=new T.MeshBasicMaterial({color:0xff6017})
-const sphere=new T.SphereGeometry(1,16,12)
-const film=new T.MeshStandardMaterial({color:0x71ffda,roughness:.12,transparent:true,opacity:.64,depthWrite:false})
-const glint=new T.MeshBasicMaterial({color:0xe6fff9})
+const metal=new MeshStandardMaterial({vertexColors:true,metalness:.36,roughness:.38})
+const embers=new MeshBasicMaterial({vertexColors:true})
+const amber=new MeshBasicMaterial({color:0xffb132})
+const orange=new MeshBasicMaterial({color:0xff6017})
+const sphere=new SphereGeometry(1,16,12)
+const film=new MeshStandardMaterial({color:0x71ffda,roughness:.12,transparent:true,opacity:.64,depthWrite:false})
+const glint=new MeshBasicMaterial({color:0xe6fff9})
 const pixels=new Uint8Array(32*32*4)
 for(let i=0;i<1024;i++){
  const r=((i%32-15.5)**2+(Math.floor(i/32)-15.5)**2)/256
  pixels.set([255,255,255,255*Math.max(0,1-r)**3],i*4)
 }
-const mist=new T.DataTexture(pixels,32,32)
-mist.magFilter=T.LinearFilter
+const mist=new DataTexture(pixels,32,32)
+mist.magFilter=LinearFilter
 mist.needsUpdate=true

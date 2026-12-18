@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {MathUtils} from 'three'
 import {gate,entrance,temples} from './reaches.js'
 import {orchardCycle,gardenCycle,shelfTime,shelfSize} from './neighbors.js'
 import {sites,world,stairCorners} from './sites.js'
@@ -93,7 +93,7 @@ export function previewVillage(game,params,stage,hud){
  const shop=Number(params.get('shop'))-1
  if(params.has('brew')&&!game.reaches.active){
   const fern=game.neighbors[2]
-  fern.time=T.MathUtils.clamp(Number(params.get('brew'))||0,0,gardenCycle)
+  fern.time=MathUtils.clamp(Number(params.get('brew'))||0,0,gardenCycle)
   const shelf=params.has('shelf'),pot=params.has('cauldron')
   if(shelf)fern.slot=fern.stock=shelfSize-1
   if(fern.time>=shelfTime)fern.stock=shelf&&fern.time>=58?3:fern.stock+1
@@ -113,7 +113,7 @@ export function previewVillage(game,params,stage,hud){
   if(params.has('buy')&&game.neighbor===fern)game.interact()
  }else if(params.has('harvest')&&!game.reaches.active){
   const grocer=game.neighbors[5]
-  grocer.time=T.MathUtils.clamp(Number(params.get('harvest'))||0,0,orchardCycle)
+  grocer.time=MathUtils.clamp(Number(params.get('harvest'))||0,0,orchardCycle)
   game.tick(0)
   const indoors=grocer.room===5
   const x=indoors?12.45:grocer.x-2.36,z=indoors?13.16:grocer.z+(grocer.z>15?.72:-.72)

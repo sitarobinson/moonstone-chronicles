@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {CanvasTexture,MeshStandardMaterial,PlaneGeometry,SRGBColorSpace,TorusGeometry} from 'three'
 import {group,mesh,box,orb,cyl} from '../world.js'
 
 // Two facing pages in the explorer's hand. Keep the ink on the paper as
@@ -71,10 +71,10 @@ function page(right){
    c.fill()
   }
  }
- const map=new T.CanvasTexture(canvas)
- map.colorSpace=T.SRGBColorSpace
+ const map=new CanvasTexture(canvas)
+ map.colorSpace=SRGBColorSpace
  map.anisotropy=4
- return new T.MeshStandardMaterial({map})
+ return new MeshStandardMaterial({map})
 }
 
 export function journal(parent){
@@ -91,7 +91,7 @@ export function journal(parent){
   const half=group(hinge,s*.26,0,0)
   box(half,leather,0,0,0,.524,.726,.044)
   box(half,0xe3b372,0,0,.05,.49,.674,.065)
-  mesh(half,new T.PlaneGeometry(.49,.674),page(s>0),0,0,.084)
+  mesh(half,new PlaneGeometry(.49,.674),page(s>0),0,0,.084)
   for(const sign of [-1,1]){
    box(half,gold,sign*.227,0,-.023,.009,.661,.008)
    box(half,gold,0,sign*.326,-.023,.46,.009,.008)
@@ -99,7 +99,7 @@ export function journal(parent){
     box(half,gold,edge*.216,sign*.317,-.028,.059,.059,.015).rotation.z=Math.PI/4
    }
   }
-  for(const r of [.128,.163])mesh(half,new T.TorusGeometry(r,.009,8,48),gold,0,0,-.03)
+  for(const r of [.128,.163])mesh(half,new TorusGeometry(r,.009,8,48),gold,0,0,-.03)
   for(let j=0;j<8;j++){
    const ray=group(half)
    ray.rotation.z=j*Math.PI/4

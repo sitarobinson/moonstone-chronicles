@@ -1,4 +1,7 @@
-import * as T from 'three'
+import {
+ AdditiveBlending,Color,DoubleSide,Float32BufferAttribute,FrontSide,Group,
+ InstancedBufferAttribute,InstancedBufferGeometry,Mesh,NormalBlending,ShaderMaterial
+} from 'three'
 import {height} from './sites.js'
 
 // A folded petal, a butterfly and a soft sun mote. The instance seeds never
@@ -7,13 +10,13 @@ function model(build) {
   const pos=[],colors=[],indices=[]
   function vertex(x,y,z,tint){
     pos.push(x,y,z)
-    colors.push(...new T.Color(tint))
+    colors.push(...new Color(tint))
     return pos.length/3-1
   }
   build(vertex,(...ids)=>indices.push(...ids))
-  const g=new T.InstancedBufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  const g=new InstancedBufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(pos,3))
+  g.setAttribute('color',new Float32BufferAttribute(colors,3))
   g.setIndex(indices)
   return g
 }
@@ -140,18 +143,18 @@ const fragmentShader=`
 `
 
 export function createMeadow(scene){
-  const breeze=new T.Group(), time={value:0}
+  const breeze=new Group(), time={value:0}
   function scatter(kind,build,seeds){
     const geometry=model(build)
     geometry.instanceCount=seeds.length/4
-    geometry.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(seeds),4))
+    geometry.setAttribute('seed',new InstancedBufferAttribute(new Float32Array(seeds),4))
     const glow=kind==='POLLEN'
-    const material=new T.ShaderMaterial({
+    const material=new ShaderMaterial({
       defines:{[kind]:1},uniforms:{time},vertexShader,fragmentShader,
-      side:glow?T.FrontSide:T.DoubleSide,transparent:glow,depthWrite:!glow,
-      blending:glow?T.AdditiveBlending:T.NormalBlending
+      side:glow?FrontSide:DoubleSide,transparent:glow,depthWrite:!glow,
+      blending:glow?AdditiveBlending:NormalBlending
     })
-    const batch=new T.Mesh(geometry,material)
+    const batch=new Mesh(geometry,material)
     batch.frustumCulled=false
     breeze.add(batch)
   }
