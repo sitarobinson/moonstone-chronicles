@@ -2,3 +2,5 @@ node_modules/
 /Unreal/
 .DS_Store
 *.tmp
+
+/dist/

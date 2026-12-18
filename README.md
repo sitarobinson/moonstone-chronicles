@@ -101,7 +101,7 @@ The dragon patrol is off by default. [Enable the dragon](http://127.0.0.1:5173/?
 
 Stand still outdoors and Toto will follow a scent and sniff the flowers. He waits 3.45 seconds at the start to greet you and about two seconds after later stops. Walking or jumping calls him back immediately. He stays with you inside cottages and when the dragon threatens.
 
-The [world map](http://127.0.0.1:5173/?map) pauses play and shows all four regions and their crossings. Select another visited region to travel to its outdoor starting point with Toto. Grey regions unlock on your first visit. Choose **Local map** to see your heading and nearby landmarks. Tap a marker to zoom in, drag to pan and use the wheel or zoom buttons to change scale. **Fit** restores the whole local area. Press **V** or **Esc** to resume.
+The [world map](http://127.0.0.1:5173/?map) pauses play and shows all four regions and their crossings. Select another visited region to travel to its outdoor starting point with Toto. Grey regions unlock on your first visit. If a destination needs loading, the map stays open while its scenery is prepared. Press **Esc** to cancel the trip. Choose **Local map** to see your heading and nearby landmarks. Tap a marker to zoom in, drag to pan and use the wheel or zoom buttons to change scale. **Fit** restores the whole local area. Press **V** or **Esc** to resume.
 
 On a touchscreen, drag on the left to walk and on the right to look. Tap Sword to slash, hold to spin or tap Star Bomb. Tap the red potion count to heal. You cannot use items while sleeping.
 
@@ -164,14 +164,23 @@ Open the [studio](http://127.0.0.1:5173/?studio) to preview the game models on a
 | --- | --- |
 | `npm run dev` | Run the local watcher without opening a tab. |
 | `npm run lan` | Serve on all IPv4 interfaces. Use the printed network address on a trusted home network. Each device plays independently. |
-| `npm run build` | Bundle the page and regenerate `index.html` and `revision.js` together. |
+| `npm run build` | Write the hosted game to `dist/` and regenerate `index.html` and `revision.js` together. |
+| `npm run typecheck` | Check typed scene, content and interface modules without writing files. |
 | `npm test` | Run game, scene, sound, dialogue, delivery and refresh checks. Build first so the delivery tests read the current page. |
 
 The watcher reloads tabs after a successful build. A failed build leaves the previous version playable. Restart the watcher after editing `build.js` or `dev.js`.
 
+### Publishing and profiling
+
+For web hosting, publish the contents of `dist/` together. The hosted page requests numbered MP3s as characters speak. For offline play, share the self-contained `index.html` in the project root. Both builds use the same game and dialogue.
+
+Open [Orchid Wilds with performance counters](http://127.0.0.1:5173/?region=3&perf) or add `&perf` to a preview link. The overlay measures frame times, draw calls, triangles, textures and geometry buffers. Geometry totals exclude textures, browser memory and GPU copies. Compare the same camera position and window size before and after a change.
+
 ### Source guide
 
-- `game.html` defines the interface. `main.js` connects input, menus, sound and rendering. Edit these sources and rebuild the offline page.
+- `main.js` connects input, audio and the frame loop. `web/hud.js` updates the live compass and status. `web/previews.js` sets up preview links.
+- `web/menus.tsx` and `web/designer.tsx` render React screens when players interact. Reuse `Choice` in `web/ui.tsx` for new swatches. Keep frame-by-frame animation in Three.js.
+- `web/regions.ts` supplies names, clues and encounters to the map, journal and game. `web/streaming.ts` prepares nearby scenes and releases distant geometry. Use `web/scenery.ts` for repeated static props with near and far models. Keep moving parts separate.
 - `game.js` owns movement, interactions and collision. `web/reaches.js` tracks region access, enemies and temple progress.
 - `web/stage.js` controls the camera. `web/islands.js`, `web/dungeon.js` and `web/doorway.js` draw the regions, temple rooms and views through open arches.
 - `web/studio.js` replays character animations. The [studio](http://127.0.0.1:5173/?studio) lets you inspect a pose from any angle. Use it for visual checks alongside the automated tests.

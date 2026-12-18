@@ -62,7 +62,7 @@ export function createStage(renderer,studio=false,character){
   camera.fov=2*Math.atan(Math.max(view.height,view.width/camera.aspect)/camera.position.distanceTo(view.target))*180/Math.PI
   camera.updateProjectionMatrix()
   villagers(g,camera)
-  islands(g,camera)
+  islands(g,camera,view)
   if(!g.reaches.active){
    cast(g,0,false)
    village(g,camera)
@@ -403,13 +403,13 @@ export function createStage(renderer,studio=false,character){
  }
  // Borrow the animated cast for the fitting room. Its own camera, sky
  // and lights leave the current story shot or exploration view untouched.
- let room,illuminate
+ let previewRoom,illuminate
  const mirror=new T.PerspectiveCamera(30,1,.065,40)
  function previewCharacter(g,box,view){
-  if(!room){
-   room=new T.Scene()
-   room.environment=scene.environment
-   illuminate=light(room,renderer,true)
+  if(!previewRoom){
+   previewRoom=new T.Scene()
+   previewRoom.environment=scene.environment
+   illuminate=light(previewRoom,renderer,true)
   }
   const {x,y,width,height}=box
   const [center,span,across,range]={
@@ -422,17 +422,20 @@ export function createStage(renderer,studio=false,character){
   mirror.lookAt(0,center,0)
   mirror.fov=2*Math.atan(innerHeight/(2*range*scaling))*180/Math.PI
   mirror.setViewOffset(innerWidth,innerHeight,(innerWidth-width)/2-x,(innerHeight-height)/2-y,innerWidth,innerHeight)
-  room.add(players)
+  previewRoom.add(players)
   try{
    const petOnly=view==='pet'||view==='petBadge'
    toto.visible=petOnly||view==='pair'
    cast(g,0,petOnly)
    illuminate(mirror,g)
-   render(0,range,mirror,room)
+   render(0,range,mirror,previewRoom)
   }finally{
    scene.add(players)
    hero.visible=toto.visible=true
   }
  }
- return {frame,story,talk,fitting,overhead,camera,resize,flowers,previewCharacter,customize:cast.customize}
+ return {
+  frame,story,talk,fitting,overhead,camera,resize,flowers,previewCharacter,customize:cast.customize,
+  scenery:islands.resources,releaseStory:islands.clear,prepareTravel:islands.prepareTravel
+ }
 }

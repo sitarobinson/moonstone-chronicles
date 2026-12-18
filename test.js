@@ -148,6 +148,11 @@ function moveTo(g,x,z){
  assert.ok(shop.buyPotion(speaker))
  assert.equal(shop.coins,0)
  assert.equal(shop.buyPotion(speaker),false)
+ const beforeClose=fern.stock
+ shop.finishSale()
+ shop.finishSale()
+ assert.equal(fern.stock,beforeClose-1)
+ assert.equal(fern.sale,null)
  shop.drink()
  assert.equal(shop.potions,2)
  shop.hp=20
@@ -1513,6 +1518,8 @@ const itineraries=[
 ]
 function crossRoad(hero,index,back=false){
  const r=hero.reaches
+ const departureTrack=back?index+2:index+1
+ assert.equal(r.musicTrack,departureTrack)
  assert.equal(r.road,crossings[index])
  assert.equal(hero.passage,null)
  assert.equal(hero.objective,back?landing:farBank)
@@ -1535,6 +1542,7 @@ function crossRoad(hero,index,back=false){
    assert.ok(hero.solid(origin+6,-18))
   }
   assert.equal(r.road,crossings[index])
+  assert.equal(r.musicTrack,departureTrack,`${r.title} at ${x},${z}`)
  }
  assert.ok(r.rested[index])
  assert.ok(r.discovered(farBank)&&r.discovered(landing))
@@ -1542,7 +1550,21 @@ function crossRoad(hero,index,back=false){
  walk(hero,back?2.1:.65,back?'s':'w')
  assert.ok(!r.road&&!r.temple)
  assert.equal(r.area,back?index:index+1)
+ assert.equal(r.musicTrack,r.area+1)
  assert.ok(r.visited[index+1])
+}
+
+// Starting on a crossing and turning back to the same bank keeps its theme.
+for(const index of crossings.keys())for(const north of [false,true]){
+ const hero=new Game(),r=hero.reaches
+ r.travel(hero,index,{road:true,north})
+ const from=north?index+1:index
+ assert.equal(r.musicTrack,from+1)
+ hero.yaw=0
+ walk(hero,north?.65:2.1,north?'w':'s')
+ assert.ok(!r.road)
+ assert.equal(r.area,from)
+ assert.equal(r.musicTrack,from+1)
 }
 
 // The initial approach, temple exit and returning bridge stay quiet through

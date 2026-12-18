@@ -1,3 +1,5 @@
+import {regions,temples,guardians,sparks,rivals,galleries,locations} from './regions.ts'
+export {regions,temples,guardians,sparks,rivals,galleries,locations}
 import {Vector3,MathUtils} from 'three'
 import {pulseTravel} from './patrol.js'
 import {crossings,onCrossing,seedBeds} from './crossings.js'
@@ -5,9 +7,6 @@ import {height} from './sites.js'
 
 // Separate map sheets keep village interiors and the dragon patrol intact.
 export const origin=400,shrine=800
-export const regions=['Sunvale','Gloamwood','Orchid Wilds','Cloudspire']
-export const temples=['Temple of Dawn','Lantern Crypt','Rain Temple','Sky Temple']
-export const guardians=['Sunplume','Nightglass','Mossfang','Aurora Lynx']
 export const guardianScale=2.32,guardianHeight=3.33
 // Keep the rendered curtain wall, gate posts and movement bounds aligned.
 export const boundary={side:23,north:-22,south:29,depth:.4,opening:1.47}
@@ -33,10 +32,6 @@ export const islands=[
  [[-9,10,4,15],[10,-8,4,17],[-14,-6,12,4],[14,8,12,4],[0,-13,7,5],[0,14,6,4],[0,0,10,9]],
  [[-9,10,11,4],[8,10,9,4],[0,0,6,12],[-14,-3,12,4],[13,-5,13,4],[0,-13,21,4],[0,10,7,4]]
 ]
-export const sparks=['Flick','Flare']
-export const rivals=[sparks.join(' & '),'Wickmask','Dewbell','Rimeclad']
-export const galleries=['Seal Gallery','Mirror Lamps','Thirsty Garden','Sky Chimes']
-export const locations=['','Light flowers in spark order','Hunt Orchid Wisps in the two ruins','Light both ridge beacons']
 export const altar=new Vector3(shrine,0,-7),door=new Vector3(shrine,0,8)
 export const innerGate=new Vector3(shrine,0,-9)
 export const stations=[
@@ -141,6 +136,7 @@ export class Reaches{
  leave(){
   this.area=0
   this.road=null
+  this.roadFrom=null
   this.temple=false
   this.plate=null
   this.clearAttacks()
@@ -210,6 +206,8 @@ export class Reaches{
  get defended(){return this.foes.some(f=>f.hp)}
  get ready(){return this.area===1?this.lit===3:this.area===2?this.wisps.every(f=>!f.hp):this.area===3?this.fires.every(Boolean):true}
  get title(){return this.road?this.road.name:this.temple?temples[this.area]:regions[this.area]}
+ // Keep the departure theme until the player steps off the crossing.
+ get musicTrack(){return (this.roadFrom??this.area)+1}
  get growing(){return this.road===crossings[1]&&!this.sprouted.every(Boolean)}
  get task(){
   if(this.growing)return 'Step on both pink seed beds'
@@ -293,7 +291,10 @@ export class Reaches{
   this.area=area
   this.temple=temple
   this.road=road?crossings[area]:null
-  if(road)this.crossed[area]=true
+  if(road){
+   this.roadFrom=north?area+1:area
+   this.crossed[area]=true
+  }
   else this.visited[area]=true
   this.next=g.t+1.8
   const z=north?-19:20
@@ -315,6 +316,8 @@ export class Reaches{
  crossBank(g,forward){
   const enteringRoad=!this.road
   const atTrail=forward===enteringRoad
+  // On the road, area indexes the southern bank even when arriving from the north.
+  this.roadFrom=enteringRoad?this.area:null
   if(!atTrail)this.area+=forward?1:-1
   this.road=enteringRoad?crossings[this.area]:null
   if(enteringRoad)this.crossed[this.area]=true

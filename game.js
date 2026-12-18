@@ -251,6 +251,10 @@ export class Game{
   this.event('loot','Red potion purchased',2)
   return true
  }
+ finishSale(){
+  const sale=this.neighbors[2].sale
+  if(sale)this.advanceSale(sale.duration)
+ }
  advanceSale(dt){
   const fern=this.neighbors[2],sale=fern.sale
   if(!sale)return false

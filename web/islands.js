@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {group,box,orb,cyl,mesh,limb} from '../world.js'
+import {sceneCache,releaseScene} from './streaming.ts'
+import {group,box,orb,cyl,mesh,limb,sharedPrimitives} from '../world.js'
 import {crossings,bankRadius,deckWidth,seedBeds,growingBridge} from './crossings.js'
-import {basin,shores,lagoon,lilyPad,bromeliad,passRidges,undergrowth,ridge,mushroom,flower,crystal} from './wilderness.js'
+import {basin,forest,shores,lagoon,lilyPad,bromeliad,passRidges,undergrowth,ridge,mushroom,flower,crystal} from './wilderness.js'
 import {height} from './sites.js'
 import {borders} from './trailCamera.js'
 import {hiddenStar} from './treasures.js'
@@ -220,11 +221,11 @@ function randomStream(){
  return ()=>((seed=seed*16807%2147483647)/2147483647)
 }
 // Both banks meet their neighbouring terrain at walking height.
-function crossingScene(p,i,time){
+function* crossingScene(p,i,time){
  const road=crossings[i],random=randomStream()
  const g=group(p),snow=i===2,wood=snow?0x685269:0x814632
- lagoon(p,road,time)
- shores(p,road,i,bankRadius)
+ yield* lagoon(p,road,time)
+ yield* shores(p,road,i,bankRadius)
  if(i===1)for(let k=0;k<75;k++){
   const x=random()*52-26,z=random()*48-24
   if(road.banks.some(([a,b])=>Math.hypot(a-x,b-z)<6))continue
@@ -232,6 +233,7 @@ function crossingScene(p,i,time){
   flower(g,x,-1.32,z,.73,false)
  }
  undergrowth(g,i+1,random,moon,road.banks)
+ yield
  const newPads=group(p)
  for(const [x,z,east] of road.bridges){
   const bridge=group(i===1&&growingBridge(x,z)?newPads:g,x,0,z)
@@ -266,6 +268,7 @@ function crossingScene(p,i,time){
   }
  }
  for(const [x,z] of road.banks){
+  yield
   for(let j=0;j<4;j++){
    const a=PI*(.25+j*.5)+(random()-.5)*.18
    const X=x+4.63*sin(a),Z=z+4.63*cos(a)
@@ -315,11 +318,14 @@ function crossingScene(p,i,time){
  return {newPads,blossoms,drop:orb(p,star,a,1.5,b,.46,.69,.46,true)}
 }
 
-function garden(p,i,time,puppy,patrolCenters){
+function* garden(p,i,time,puppy,patrolCenters){
  const random=randomStream(),mountain=i===3
- basin(p,i,random,time,puppy,patrolCenters)
+ yield* basin(p,i,random,time,puppy,patrolCenters)
  const g=group(p)
- for(const bounds of borders[i])ridge(g,i,bounds,random,moon,bounds[4])
+ for(const bounds of borders[i]){
+  ridge(g,i,bounds,random,moon,bake,bounds[4])
+  yield
+ }
  if(i===1)for(const [j,b] of blooms.entries()){
   const x=b.x-origin
   cyl(g,night,x,.2,b.z,.75,.97,.4,10)
@@ -331,9 +337,10 @@ function garden(p,i,time,puppy,patrolCenters){
   for(let k=0;k<=j;k++)orb(g,star,x+(k-j/2)*.43,2.34,b.z,.14,.26,.14,true)
  }
  const shortcut=group(p)
- islands[i].forEach((bounds,j)=>{
-  ridge(j===islands[i].length-1?shortcut:g,i,bounds,random,moon)
- })
+ for(const [j,bounds] of islands[i].entries()){
+  ridge(j===islands[i].length-1?shortcut:g,i,bounds,random,moon,bake)
+  yield
+ }
  bake(shortcut)
  if(i===2)for(const side of [-1,1]){
   const x=side*17,z=-side*9
@@ -364,12 +371,9 @@ function garden(p,i,time,puppy,patrolCenters){
   ring(g,moon,x,y+2.7,v.z,1.15,.07)
  }
  bake(g)
- // Keep tree materials separate from the ridge and undergrowth.
- const trees=[]
- for(const parent of [g,shortcut])for(const tree of parent.userData.trees){
-  parent.add(bake(tree.model))
-  trees.push(tree)
- }
+ yield
+ yield* forest([g,shortcut],i,moon,bake)
+ const trees=[...g.userData.trees,...shortcut.userData.trees]
  return {...sanctuary(p,i,0,mountain?14:0,entrance.z),shortcut,trees,bars:trailGate(p,i)}
 }
 
@@ -487,7 +491,7 @@ export function createIslands(scene,village=group(scene),renderer){
      }
     }`)
  }
- const sheets=new Map(),time={value:0},puppy={value:new T.Vector3()}
+ const time={value:0},puppy={value:new T.Vector3()}
  const patrolCenters={value:[]}
  const flowers=blooms.map(v=>orb(root,moon,v.x-origin,1.1,v.z,.42,.66,.42,true))
  const treasures=keeps.map((v,i)=>{
@@ -522,25 +526,48 @@ export function createIslands(scene,village=group(scene),renderer){
  sky.castShadow=sky.receiveShadow=false
  const normalFog=scene.fog,normal=normalFog.color.clone(),density=normalFog.density
  const mist=new T.Fog(0,8,17)
- function sheet(area,inside,chamber,road){
-  const key=road?16+area:area+(inside?4*(1+chamber):0)
-  if(!sheets.has(key)){
-   const land=group(root)
-   if(road)land.userData=crossingScene(land,area,time)
-   else if(inside)temple(land,area,chamber)
-   else land.userData=garden(land,area,time,puppy,area===2?patrolCenters:null)
-   if(!inside)land.traverse(m=>{if(m.material===paint)m.material=vegetation})
-   if(area===2&&!inside&&!road){
-    for(const {model} of land.userData.trees){
-     for(const part of model.children)if(part.material===vegetation)part.material=jungle
-    }
+ function* build(place,land){
+  const {area,kind}=place
+  if(kind==='temple')return temple(land,area,place.room)
+  if(kind==='trail')land.userData=yield* crossingScene(land,area,time)
+  else land.userData=yield* garden(land,area,time,puppy,area===2?patrolCenters:null)
+  land.traverse(m=>{if(m.material===paint)m.material=vegetation})
+  if(area===2&&kind==='region'){
+   land.userData.jungle=true
+   for(const {model} of land.userData.trees){
+    for(const part of model.children)if(part.material===vegetation)part.material=jungle
    }
-   land.visible=false
-   sheets.set(key,land)
   }
-  return sheets.get(key)
  }
- return (g,camera)=>{
+ const sheets=sceneCache(build,land=>releaseScene(land,sharedPrimitives))
+ function sheet(area,inside,chamber,road){
+  const place=road?{kind:'trail',area}:inside?{kind:'temple',area,room:chamber}:{kind:'region',area}
+  const land=sheets.visit(place)
+  if(!land.parent)root.add(land)
+  return land
+ }
+ function upcoming(g){
+  const r=g.reaches,area=r.area
+  if(r.road){
+   // Build the far bank while crossing. Returning from the next town
+   // warms the previous bank in the opposite direction.
+   if(g.pos.z>=-1)return {kind:'region',area:area+1}
+   if(area)return {kind:'region',area}
+  }else if(r.temple){
+   if(r.onward)return {kind:'temple',area,room:r.chamber+1}
+  }else if(g.pos.z<4){
+   if(g.passage&&Math.abs(g.pos.x-(area?entrance.x:gate.x))<8)
+    return {kind:'temple',area,room:r.trial.room}
+   if(r.trailOpen)return {kind:'trail',area}
+  }else if(area)return {kind:'trail',area:area-1}
+ }
+ // Both surfaces are in view at a town's southern entrance.
+ update.prepareTravel=area=>!area||sheets.prepare([{kind:'region',area},{kind:'trail',area:area-1}])
+ update.clear=sheets.clear
+ update.resources=sheets.resources
+ return update
+ function update(g,camera,story){
+  sheets.begin()
   const r=g.reaches,t=g.t,i=r.area,route=g.passage
   time.value=t
   puppy.value.copy(g.pet);puppy.value.x-=origin
@@ -575,8 +602,7 @@ export function createIslands(scene,village=group(scene),renderer){
    scene.fog=mist
   }
   const current=r.active?sheet(i,r.temple,r.chamber,r.road):null
-  for(const land of sheets.values())land.visible=land===current
-  const walking=!camera.isOrthographicCamera&&!r.temple
+  const walking=!story&&!camera.isOrthographicCamera&&!r.temple
   const marshView=walking&&r.road&&i===0&&g.pos.z>4
   village.visible=!r.active||marshView
   village.position.set(0,0,0)
@@ -625,7 +651,7 @@ export function createIslands(scene,village=group(scene),renderer){
   }
   const dx=camera.position.x-g.pos.x,dz=camera.position.z-g.pos.z
   for(const land of sheets.values()){
-   if(!land.visible||!land.userData.trees||land===sheets.get(2))continue
+   if(!land.visible||!land.userData.trees||land.userData.jungle)continue
    for(const {model,x,y,z,h,radius} of land.userData.trees){
     const a=origin+land.position.x+x-g.pos.x,b=z+land.position.z-g.pos.z
     const u=T.MathUtils.clamp((a*dx+b*dz)/(dx*dx+dz*dz||1),0,1)
@@ -661,6 +687,8 @@ export function createIslands(scene,village=group(scene),renderer){
    current.userData.walls.forEach((wall,j)=>wall.visible=camera.isOrthographicCamera||sides[j]<9.6)
   }
   throughDoor(g,camera,current,dawn,village,sheet)
+  if(story)sheets.finish(story.next,4)
+  else sheets.finish(upcoming(g),r.active?3:0)
   if(!r.active){scene.fog.color.copy(normal);return}
   sky.material.color.setHex(r.temple?0x100e20:r.road?r.road.sky:palettes[i][3])
   if(r.road)sky.material.color.lerp(i?new T.Color(palettes[i][3]):normal,T.MathUtils.smoothstep(g.pos.z,12,landing.z))

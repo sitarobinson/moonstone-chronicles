@@ -8,11 +8,18 @@ export function group(p,x=0,y=0,z=0){
 }
 const materials=new Map()
 export function mesh(p,geo,c,x=0,y=0,z=0){
- if(!materials.has(c))materials.set(c,c.isMaterial?c:new T.MeshStandardMaterial({color:c,roughness:.72}))
- const m=new T.Mesh(geo,materials.get(c))
+ // A temporary color or a caller-owned finish must not grow the palette forever.
+ let material=c
+ if(!c.isMaterial){
+  const key=c.isColor?c.getHex():c
+  if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color:c,roughness:.72}))
+  material=materials.get(key)
+ }
+ const m=new T.Mesh(geo,material)
  m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m
 }
 const cube=new T.BoxGeometry(), ball=new T.DodecahedronGeometry(1), gem=new T.OctahedronGeometry(1)
+export const sharedPrimitives=new Set([cube,ball,gem])
 export function box(p,c,x,y,z,a,b,d){let m=mesh(p,cube,c,x,y,z);m.scale.set(a,b,d);return m}
 export function orb(p,c,x,y,z,a,b=a,d=a,sharp=false){let m=mesh(p,sharp?gem:ball,c,x,y,z);m.scale.set(a,b,d);return m}
 export function cyl(p,c,x,y,z,r,s,h,n=8){return mesh(p,new T.CylinderGeometry(r,s,h,n),c,x,y,z)}

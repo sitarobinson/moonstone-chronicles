@@ -14,7 +14,7 @@ export function doorway(renderer,createMonsters){
  const corner=new T.Vector3(),matrix=new T.Matrix4(),frustum=new T.Frustum()
  let screen,previous,last=-1,angle=0
  return (game,camera,current,dawn,village,sheet)=>{
-  if(screen)screen.visible=false
+  if(screen){screen.visible=false;screen=null}
   const r=game.reaches,i=r.area
   if(camera.isOrthographicCamera||r.road||game.room>=0)return
   const inside=r.temple,south=inside&&camera.getWorldDirection(corner).z>0
@@ -43,8 +43,8 @@ export function doorway(renderer,createMonsters){
   screen.visible=true
   // Moving actors update at 15 fps. Stationary views only need a new
   // frame when the player changes the angle or the destination changes.
-  if(previous===source&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
-  previous=source;last=game.t;angle=shift
+  if(previous===source.id&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
+  previous=source.id;last=game.t;angle=shift
   const sky=south?[0x88cbed,0x392858,0x429890,0x95caf0][i]:0x211c37
   view.background=new T.Color(sky)
   view.fog=new T.Fog(sky,south?10:18,south?42:36)

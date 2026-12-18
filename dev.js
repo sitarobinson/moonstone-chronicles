@@ -1,7 +1,7 @@
-// Serve just the bundled page and the update stream, even in LAN mode.
+// Serve just the game, numbered recordings and the update stream, even in LAN mode.
 import {createServer} from 'node:http'
 import {networkInterfaces} from 'node:os'
-import {createReadStream,readdirSync,statSync} from 'node:fs'
+import {createReadStream,readdirSync,statSync,readFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {build} from './build.js'
@@ -18,7 +18,7 @@ function inputs(){
  const files=[]
  for(const dir of ['.','web','web/voices']){
   for(const name of readdirSync(dir).sort()){
-   if((name.endsWith('.js')&&!['revision.js','dev.js','build.js','test.js','test-live.js'].includes(name))||
+   if((/\.(?:js|tsx?)$/.test(name)&&!['revision.js','dev.js','build.js','test.js','test-live.js','test-scenes.js'].includes(name))||
       (dir==='web'&&name.endsWith('.png'))||dir==='web/voices'||name==='game.html'){
     const file=dir+'/'+name
     files.push(file,statSync(file).mtimeMs)
@@ -29,13 +29,22 @@ function inputs(){
 }
 
 export function preview(version){
+ const page=()=>readFileSync('dist/index.html','utf8').replace('window.livePreview','true')
+ let html=page()
  const clients=new Set()
  function handle(req,res){
   res.setHeader('Cache-Control','no-store')
   const route=req.url.split('?')[0]
   if(route==='/'||route==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
-   createReadStream('index.html').on('error',()=>res.destroy()).pipe(res)
+   res.end(html)
+  }else if(/^\/voices\/[A-Za-z]+-\d{2,}\.mp3$/.test(route)){
+   const file=createReadStream('dist'+route)
+   file.on('error',()=>res.headersSent?res.destroy():res.writeHead(404).end())
+   file.on('open',()=>{
+    res.writeHead(200,{'Content-Type':'audio/mpeg','Cache-Control':'private, max-age=3600'})
+    file.pipe(res)
+   })
   }else if(route==='/changes'){
    res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive'})
    clients.add(res)
@@ -46,6 +55,7 @@ export function preview(version){
  }
  function publish(after){
   if(after===version)return
+  html=page()
   version=after
   for(const client of clients)client.write('data: '+version+'\n\n')
   console.log('Reloaded',version)

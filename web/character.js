@@ -1,5 +1,7 @@
 // Save option IDs only. Material values and labels come from this build.
+/** @type {Record<'hair'|'eyes'|'skin'|'color'|'collar'|'gear', [string, number?][]>} */
 export const palettes={
+ gear:[],
  hair:[['Mulberry',0x802567],['Raven',0x242136],['Chestnut',0x713729],['Copper',0xb74728],['Honey',0xe9ad55],['Rose',0xe77594],['Silver',0xb0bcda]],
  eyes:[['Ocean',0x658ec1],['Jade',0x399679],['Hazel',0x99603c],['Amber',0xe28a26],['Violet',0x9668de],['Slate',0x7c879e],['Peridot',0xc6cf39]],
  skin:[['Peach',0xffe8d3],['Ivory',0xfff1e8],['Sand',0xf2bf92],['Caramel',0xc78559],['Umber',0x925136],['Espresso',0x603629]],

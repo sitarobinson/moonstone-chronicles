@@ -122,12 +122,22 @@ export function createMap(game,stage,close){
   you.style.transform='translate(-50%, -50%) rotate('+game.yaw+'rad)'
  }
  const chart=root.querySelector('#chart')
+ let destination=null
+ function cancelTravel(){
+  destination?.removeAttribute('aria-busy')
+  destination=null
+ }
  chart.onclick=e=>{
   const button=e.target.closest('button[data-area]')
-  if(button&&game.fastTravel(Number(button.dataset.area)))close()
+  if(!button)return
+  cancelTravel()
+  destination=button
+  button.setAttribute('aria-busy','true')
+  root.querySelector('#atlasTitle span').textContent='Traveling to '+regions[Number(button.dataset.area)]+'…'
  }
  const toggle=root.querySelector('#atlasSwitch')
  function switchView(world){
+  cancelTravel()
   drag=null
   root.classList.toggle('world',world)
   chart.hidden=!world
@@ -180,12 +190,20 @@ export function createMap(game,stage,close){
  return {
   get open(){return !root.hidden},
   show(visible){
+   cancelTravel()
    document.getElementById('hud').hidden=visible
    root.hidden=!visible
    drag=null
    if(visible){switchView(true);back.focus({preventScroll:true})}
   },
   draw(){
+   if(destination){
+    const area=Number(destination.dataset.area)
+    if(!stage.prepareTravel(area))return
+    cancelTravel()
+    if(game.fastTravel(area))close()
+    return
+   }
    if(!dirty||!chart.hidden)return
    dirty=false
    const v=layout()

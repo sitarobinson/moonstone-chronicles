@@ -96,6 +96,10 @@ export function opening(stage,sounds){
    caption.textContent=text
    label.textContent=actor==='Lio'?'Lio · Mapmaker':actor==='Father'?'Father’s journal':
     beat==='promise'?'Traveler':angry?'The four regions':inside?regions[area]+' · '+temples[area]:regions[area]
+   // Prepare the next set during this shot without starting its performance.
+   const next=shots[n+1]
+   view.next=next?.[1]?(next[4]==='theft'?{kind:'temple',area:next[1],room:2}:
+    {kind:'region',area:next[1]}):undefined
    index=n
   }
   // Time the change in her voice to the theft, and let her look up before replying.
@@ -245,6 +249,7 @@ export function opening(stage,sounds){
   close(){
    sounds.stopSpeech()
    props.removeFromParent()
+   stage.releaseStory()
    overlay.hidden=true
    document.getElementById('hud').hidden=false
   }

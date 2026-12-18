@@ -8,7 +8,8 @@ import {preview} from './dev.js'
 import {shots,answerLine} from './web/prologue.js'
 
 const html=await readFile('index.html','utf8')
-const script=html.split('<script>')[1].split('</script>')[0]
+const hosted=await readFile('dist/index.html','utf8')
+const script=hosted.split('<script>')[1].split('</script>')[0].replace('window.livePreview','true')
 const version=script.match(/const revision='([a-f0-9]+)'/)[1]
 assert.ok(!html.includes('{{version}}')&&!html.includes('<!--bundle-->'))
 const {handle,publish}=preview(version)
@@ -22,11 +23,19 @@ const page=response()
 handle({url:'/?test'},page)
 let read=''
 for await(const chunk of page)read+=chunk.toString()
-assert.equal(read,html)
+assert.equal(read,hosted.replace('window.livePreview','true'))
+assert.ok(hosted.length<html.length/2,'Hosted page should leave large voice data out')
+assert.ok(!hosted.includes('process.env.NODE_ENV'))
+const remote=JSON.parse(hosted.split('id="voices" type="application/json">')[1].split('</script>')[0])
 const forbidden=response()
 handle({url:'/../package.json'},forbidden)
 assert.equal(forbidden.status,404)
 
+for(const url of ['/voices/../package.json','/voices/lines.json','/voices/Traveler-01.mp3.js']){
+ const denied=response()
+ handle({url},denied)
+ assert.equal(denied.status,404)
+}
 let reloads=0,listener
 const browser={addEventListener(){},location:{protocol:'http:',reload(){reloads++}},
  EventSource:class{constructor(path){listener=this;this.path=path}}}
@@ -55,6 +64,19 @@ console.log('Passed HTML delivery, restricted routes, event-stream refresh and l
 
 // Check the actual offline payload, including alternate greetings.
 const clips=JSON.parse(html.split('id="voices" type="application/json">')[1].split('</script>')[0])
+for(const [actor,lines] of Object.entries(clips)){
+ for(const [text,encoded] of Object.entries(lines)){
+  const url=remote[actor][text]
+  assert.match(url,/^\.\/voices\/[A-Za-z]+-\d+\.mp3\?v=[0-9a-f]+$/)
+  const res=response()
+  handle({url:url.slice(1)},res)
+  const chunks=[]
+  for await(const chunk of res)chunks.push(chunk)
+  assert.equal(res['Content-Type'],'audio/mpeg')
+  assert.ok(Buffer.concat(chunks).equals(Buffer.from(encoded,'base64')),url)
+ }
+}
+console.log('Passed hosted voice delivery and offline parity')
 for(const text of [...neighbors.map(p=>p.question),...Object.values(replies)])assert.ok(clips.Traveler[text],text)
 for(const p of neighbors){
  for(const props of [{},{done:true},{count:3},{returnedFromRoom:true},{roomKey:true},{reaches:{won:true}}]){
@@ -107,3 +129,25 @@ speech.stop()
 assert.deepEqual(started,stopped)
 assert.equal(speech.playing,false)
 console.log('Passed offline dialogue coverage, interrupted speech and mouth movement')
+
+// The previous actor's delayed fetch must never take over a new reply.
+const requests=[],originalFetch=globalThis.fetch
+try{
+ globalThis.fetch=(url,{signal})=>new Promise(resolve=>requests.push({url,signal,resolve}))
+ const online=dialogue(context,{},remote)
+ const old=online.say('Pip',neighbors[0].hello)
+ const latest=online.say('Lio',neighbors[1].hello)
+ assert.ok(requests[0].signal.aborted)
+ const ok={ok:true,arrayBuffer:async()=>new ArrayBuffer(3)}
+ requests[0].resolve(ok)
+ await old
+ assert.equal(decoded.length,3)
+ requests[1].resolve(ok)
+ await new Promise(resolve=>setImmediate(resolve))
+ decoded[3]({})
+ await latest
+ assert.equal(started.length,3)
+ online.stop()
+ assert.deepEqual(started,stopped)
+}finally{globalThis.fetch=originalFetch}
+console.log('Passed on-demand voice cancellation')

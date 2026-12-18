@@ -1,7 +1,8 @@
-// Hand-shaped foliage, stone and snow in local metres. Everything except
-// the floating lights gets baked into the terrain or its retracting ridge.
+// Hand-shaped foliage, stone and snow in local metres. Repeated plants share
+// models. Shortcut plants live under the same pivot as their retracting ridge.
 import * as T from 'three'
 import {mesh,cyl,orb,group,limb} from '../world.js'
+import {Scenery} from './scenery.ts'
 import {Batch,noise,bough,crown} from './valley.js'
 import {stoneSurface,windMaterial} from './village.js'
 import {deckWidth} from './crossings.js'
@@ -324,6 +325,7 @@ function forestFloor(p,i,r,trail,clear,time,puppy,patrolCenters){
   if(roots.p.length){
    const m=roots.finish(p)
    m.material=new T.MeshStandardMaterial({vertexColors:true})
+   m.userData.ownsMaterial=true
   }
  }else{
   for(let j=0;j<770;j++){
@@ -347,6 +349,7 @@ function forestFloor(p,i,r,trail,clear,time,puppy,patrolCenters){
   }
  }
  const cover=leaves.finish(p)
+ cover.userData.ownsMaterial=true
  cover.material=windMaterial(time,puppy,patrolCenters)
  if(patrolCenters)cover.castShadow=false
 }
@@ -361,7 +364,7 @@ function snowColor(c,x,z,fine,track,speckle){
   .lerp(iceBlue,ice*.73).multiplyScalar(.94+.06*cos(drift*8+fine)+.038*speckle)
 }
 
-export function basin(p,i,random,time,puppy,patrolCenters){
+export function* basin(p,i,random,time,puppy,patrolCenters){
  const nx=220,nz=240
  const floor=new T.PlaneGeometry(1,1,nx,nz)
  const v=floor.attributes.position,colors=[]
@@ -385,6 +388,7 @@ export function basin(p,i,random,time,puppy,patrolCenters){
  }
  const clear=(x,z)=>abs(x)<22&&z<23.8&&z> -21.8&&margin(x,z)>.03
  for(let j=0;j<v.count;j++){
+  if(j%2048===0)yield
   const z=Math.floor(j/(nx+1))*.2-24,x=(j%(nx+1))*.2-span
   const fine=noise(x*2,z*2)
   v.setXYZ(j,x,level(x,z)-.024+.026*fine,z)
@@ -408,12 +412,47 @@ export function basin(p,i,random,time,puppy,patrolCenters){
  ground.receiveShadow=true
  stone.add(ground)
  stoneSurface(stone)
+ yield
  if(i!==3)forestFloor(p,i,random,trail,clear,time,puppy,patrolCenters)
+}
+
+// Each stand reuses a small family of hand-shaped canopies. Keep separate
+// transforms for camera cutaways, while sharing the dense branches and snow.
+export function* forest(parts,i,light,bake){
+ const variants=new Map()
+ for(const parent of parts){
+  const {plants,trees}=parent.userData
+  yield* plants.finish(parent)
+  delete parent.userData.plants
+  for(const treeInfo of trees){
+   const {x,y,z,h}=treeInfo
+   const id=Number(h>5)*5+Math.abs(Math.floor(11*x+71*z))%5
+   const height=id<5?4.2:6.5
+   if(!variants.has(id)){
+    const prototype=new T.Group(),wood=new Batch(),foliage=new Batch()
+    let seed=(id+1)*2731
+    const random=()=>((seed=seed*16807%2147483647)/2147483647)
+    if(i===3)spruce(wood,foliage,0,0,0,height,random)
+    else tree(prototype,wood,foliage,0,0,0,height,i===2,light,random)
+    if(wood.p.length)wood.finish(prototype)
+    if(foliage.p.length)foliage.finish(prototype)
+    variants.set(id,bake(prototype))
+    yield
+   }
+   const model=variants.get(id).clone()
+   model.position.set(x,y,z)
+   model.scale.setScalar(h/height)
+   model.rotation.y=7*x+z
+   treeInfo.model=model
+   parent.add(model)
+  }
+ }
 }
 
 // Sculpt each continuous ridge from the collision footprint. A rounded
 // perimeter, eroded stone face and soft moss or snow lip share one surface.
-export function ridge(p,i,[cx,cz,w,d],random,light,outer=false){
+export function ridge(p,i,[cx,cz,w,d],random,light,bake,outer=false){
+ const plants=p.userData.plants??=new Scenery()
  const snow=i===3,night=i===1,high=outer?1.42:1
  const [rock,face,lichen,top]=[[],[0x211b43,0x6d6292,0x19425d,0x4aa795],
   [0x123838,0x688477,0x226539,0x9dbb39],[0x263657,0x7894bd,0xa4c8ec,0xf6fbff]][i].map(c=>new T.Color(c))
@@ -447,12 +486,7 @@ export function ridge(p,i,[cx,cz,w,d],random,light,outer=false){
  blocks.finish(p)
  const trees=p.userData.trees??=[]
  function plant(x,y,z,h){
-  const model=new T.Group(),wood=new Batch(),foliage=new Batch()
-  if(snow)spruce(wood,foliage,x,y,z,h,random)
-  else tree(model,wood,foliage,x,y,z,h,!night,light,random)
-  if(wood.p.length)wood.finish(model)
-  if(foliage.p.length)foliage.finish(model)
-  trees.push({model,x,y,z,h,radius:h*(snow?.34:.72)})
+  trees.push({x,y,z,h,radius:h*(snow?.34:.72)})
  }
  const count=Math.ceil(max(w,d)/(outer?3.45:4.7))
  for(let j=0;j<count;j++){
@@ -488,16 +522,41 @@ export function ridge(p,i,[cx,cz,w,d],random,light,outer=false){
    }
   }else{
    const tilt=.32+random()*.53
-   if(night)spray(p,x,y-.04,z,7,size*1.31,frond,violet,tilt,j)
-   else if(j%5===0)bromeliad(p,x,y-.07,z,size*2.18,j)
-   else spray(p,x,y-.07,z,5,size*1.97,banana,palm,tilt,j)
+   const variant=j%3
+   const kind=night?'fern':j%5===0?'bromeliad':'palm'
+   plants.place(kind==='bromeliad'?kind:kind+variant,far=>{
+    const node=new T.Group(),angle=.33+variant*.265
+    if(kind==='bromeliad'&&!far)bromeliad(node,0,0,0,1,0)
+    else{
+     const leaf=night?frond:far?petal:banana
+     spray(node,0,0,0,night?7:5,1,leaf,night?violet:palm,angle)
+     if(kind==='bromeliad')spray(node,0,0,0,3,.73,frond,[0xff593b,0xffb62e],1.04)
+    }
+    return bake(node)
+   },x,y-(night?.04:.07),z,size*(night?1.31:kind==='palm'?1.97:2.18),j,tilt*.12)
    if(night&&j%3===0){
     const h=(.33+1.23*random())*(.48+.52*T.MathUtils.smoothstep(t,-.3,.32))
     const color=[0xb5489f,0x7654c5,0xd05d89,0x388bbe][j%4]
-    mushroom(p,x,y-.04,z,h,color,light)
-    if(j%2===0)mushroom(p,x+.29,surface(x+.29,z).y-.02,z,h*.46,color,light)
+    const fungi=far=>{
+     const node=new T.Group()
+     if(far)mesh(node,toadstool(color,false),0xffffff)
+     else mushroomModel(node,color,light)
+     return bake(node)
+    }
+    plants.place('cap'+color,fungi,x,y-.04,z,h,x*7+z)
+    if(j%2===0)plants.place('cap'+color,fungi,x+.29,surface(x+.29,z).y-.02,z,h*.46,(x+.29)*7+z)
    }
-   if(!night&&j%3===0)flower(p,x,y+size*.78,z,size*1.09,false)
+   if(!night&&j%3===0)plants.place('flower',far=>{
+    const node=new T.Group()
+    if(far){
+     spray(node,0,0,0,5,1,petal,[0xe62975,0xff6986],.14)
+     spray(node,0,.11,0,4,.55,petal,[0xffbf61],.65)
+    }else{
+     flower(node,0,0,0,1,false)
+     node.children[0].rotation.x=0
+    }
+    return bake(node)
+   },x,y+size*.78,z,size*1.09,x,.18*cos(z))
   }
  }
 }
@@ -549,7 +608,7 @@ export function passRidges(p){
 
 // Follow the walkable disc at the waterline. The ledge below it breaks
 // into irregular shelves while the top stays clear of the bridge decks.
-export function shores(p,road,i,radius){
+export function* shores(p,road,i,radius){
  const banks=new Batch(),n=80
  const [deep,rock,rim,turf]=[
   [0x181736,0x48405d,0x2d6263,0x775990],
@@ -557,6 +616,7 @@ export function shores(p,road,i,radius){
   [0x203765,0x729bcb,0x98d9f6,0xf4faff]
  ][i].map(c=>new T.Color(c))
  for(const [x,z] of road.banks){
+  yield
   for(let j=0;j<=n;j++){
    const a=j*tau/n,u=sin(a),v=cos(a)
    const f=noise(x+u*6,z+v*6),w=noise(x+u*13,z+v*13)
@@ -599,9 +659,10 @@ export function shores(p,road,i,radius){
  stoneSurface(land)
 }
 
-export function lagoon(p,road,time){
+export function* lagoon(p,road,time){
  const water=new Batch(),base=new T.Color(road.water),foam=new T.Color(0x83e6ee)
  for(let j=0;j<=240;j++)for(let k=0;k<=160;k++){
+  if(!k&&j%20===0)yield
   const x=k*.55-44,z=j*.32-47
   const wave=noise(.62*x,3*z+.53*sin(x)),deep=noise(.15*x,.17*z)
   const c=base.clone().multiplyScalar(.42+deep*.79+.31*wave).lerp(foam,.74*wave**6)
@@ -610,6 +671,7 @@ export function lagoon(p,road,time){
  }
  const m=water.finish(p)
  m.castShadow=false
+ m.userData.ownsMaterial=true
  m.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.34})
  m.material.onBeforeCompile=shader=>{
   shader.uniforms.clock=time

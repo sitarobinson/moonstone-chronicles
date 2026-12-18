@@ -1,10 +1,11 @@
-// The build embeds each line as a separate MP3. Decode just the current
-// speaker's line and ignore late decodes after a skip or a change of scene.
+// Offline pages embed MP3s. Hosted pages fetch one line at a time.
+// Ignore late network and decoder results when the speaker changes.
 export function dialogue(ctx,master,clips){
  let active=null
  function stop(){
   const old=active
   active=null
+  old?.request?.abort()
   if(!old?.source)return
   old.volume.gain.setTargetAtTime(0,ctx.currentTime,.008)
   old.source.stop(ctx.currentTime+.04)
@@ -16,8 +17,18 @@ export function dialogue(ctx,master,clips){
   const line={actor}
   active=line
   try{
-   const data=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
-   const buffer=await ctx.decodeAudioData(data.buffer)
+   let data
+   if(encoded.startsWith('./voices/')){
+    line.request=new AbortController()
+    const timeout=setTimeout(()=>line.request.abort(),5000)
+    try{
+     const response=await fetch(encoded,{signal:line.request.signal})
+     if(!response.ok)throw new Error('Recording unavailable')
+     data=await response.arrayBuffer()
+    }finally{clearTimeout(timeout)}
+    if(active!==line)return
+   }else data=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)).buffer
+   const buffer=await ctx.decodeAudioData(data)
    if(line!==active)return
    const source=ctx.createBufferSource(),volume=ctx.createGain()
    source.buffer=buffer
@@ -28,7 +39,8 @@ export function dialogue(ctx,master,clips){
    Object.assign(line,{source,volume,start})
    source.start(start)
   }catch(error){
-   if(active===line)active=null
+   if(active!==line)return
+   active=null
    console.warn('Using captions for '+actor,error)
   }
  }
