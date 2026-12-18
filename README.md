@@ -29,7 +29,11 @@ Open **Esc → Music player** to [listen to all five tracks](http://127.0.0.1:51
 
 ## Opening cinematic
 
-[Watch the opening cinematic (MP4, 1 min 12 sec)](Previews/intro-web.mp4)
+
+
+https://github.com/user-attachments/assets/455841ae-86b9-4a6e-be33-f3f223dc1e2d
+
+
 
 [Replay the introduction on the local server](http://127.0.0.1:5173/?intro) or choose **Begin story** on your first visit. Press **Space** to advance or **Esc** to skip.
 
