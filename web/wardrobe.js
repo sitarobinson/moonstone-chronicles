@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {group,mesh,orb,cyl,pi,sin,cos} from '../world.js'
+import {pigment} from './character.js'
 import {batch} from './batch.js'
 
 const pearl=0xfff1da,gold=0xffc04b
@@ -10,6 +11,9 @@ export const outfits=[
  {name:'Starlight',color:0x234597,trim:0x81baff}
 ]
 const satin=new T.MeshStandardMaterial({vertexColors:true,roughness:.42})
+// Only the traveler's leatherwork and cuff trim use this finish. Neutral
+// vertex shades keep the seams and folds when a different dye is chosen.
+export const gearFinish=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.44,clearcoat:.18})
 const round=new T.SphereGeometry(1,18,12)
 function silk(g,c,x,y,z,w,h,d){
  const m=mesh(g,round,c,x,y,z)
@@ -65,29 +69,33 @@ export function mannequin(g){
 
 // Keep gold braid, skin and white lace intact. Dye from the original linear
 // vertex colours each time so switching back restores the exact fabric.
-function fabric(joint){
+function fabric(joint,field){
  const swatches=[]
  for(const m of joint.children){
   if(!m.isMesh)continue
-  const {color,position}=m.geometry.attributes
+  const {color}=m.geometry.attributes
   if(!color)continue
   const indices=[]
   for(let i=0;i<color.count;i++){
    const r=color.getX(i),g=color.getY(i),b=color.getZ(i)
-   if(position.getY(i)<1.52&&b>g*1.32&&r<2.2*b)indices.push(i)
+   // Head and hair are separate joints. A height cutoff splits the bow loops.
+   if(b>g*1.32&&r<2.2*b)indices.push(i)
   }
   if(indices.length)swatches.push({color,indices,original:color.array.slice()})
  }
  const dye=new T.Color(),trim=new T.Color()
- return id=>{
+ return (id,design)=>{
+  const custom=design[field]!==0
+  const tint=id?outfits[id].color:pigment(design,field)
   if(id)trim.setHex(outfits[id].trim)
+  else trim.setHex(tint).lerp(new T.Color(0xfff2df),.42)
   for(const {color,indices,original} of swatches){
    for(const i of indices){
     const offset=i*3
     dye.fromArray(original,offset)
-    if(id){
+    if(id||custom){
      const light=Math.max(dye.r,dye.b)
-     dye.setHex(outfits[id].color).multiplyScalar(.22+light*2.65)
+     dye.setHex(tint).multiplyScalar(.22+light*2.65)
      dye.lerp(trim,Math.max(0,light-.25))
     }
     color.setXYZ(i,dye.r,dye.g,dye.b)
@@ -103,8 +111,8 @@ function emblem(g,id,c){
  }
  silk(g,gold,0,0,-.023,.042,.042,.027)
 }
-export function wardrobe(body,pup,collar){
- const gown=fabric(body),band=fabric(collar)
+export function wardrobe(body,arms,pup,collar,design){
+ const clothes=[body,...arms].map(joint=>fabric(joint,'color')),band=fabric(collar,'collar')
  const sets=outfits.slice(1).map(({color,trim},i)=>{
   const sash=group(body),cape=group(pup)
   sash.name='Dress trim '+(i+1)
@@ -136,17 +144,27 @@ export function wardrobe(body,pup,collar){
   batch(cape,()=>satin)
   return {sash,cape}
  })
- let dress=0,dog=0
+ let dress=-1,dog=-1
  for(const {sash,cape} of sets)sash.visible=cape.visible=false
- return ({outfit=0,totoOutfit=0,match=true})=>{
+ change.dye=next=>{
+  if(design.color!==next.color||design.gear!==next.gear)dress=-1
+  if(design.collar!==next.collar)dog=-1
+  design=next
+ }
+ return change
+ function change({outfit=0,totoOutfit=0,match=true}){
   const companion=match?outfit:totoOutfit
   if(dress===outfit&&dog===companion)return
-  if(dress!==outfit)gown(outfit)
-  if(dog!==companion)band(companion)
+  if(dress!==outfit){
+   for(const dye of clothes)dye(outfit,design)
+   const main=outfit?outfits[outfit].color:pigment(design,'color')
+   gearFinish.color.setHex(design.gear?pigment(design,'gear'):main)
+  }
+  if(dog!==companion)band(companion,design)
   dress=outfit
   dog=companion
   sets.forEach(({sash,cape},i)=>{
-   sash.visible=dress===i+1
+   sash.visible=!design.gender&&!design.cut&&dress===i+1
    cape.visible=dog===i+1
   })
  }

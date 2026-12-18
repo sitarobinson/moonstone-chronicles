@@ -16,33 +16,45 @@ function page(right){
  c.fillStyle='#623545'
  c.font='italic bold 43px Georgia,serif'
  c.textAlign='center'
- c.fillText(right?'Cloudspire':'Field Notes',192,80)
+ c.fillText(right?'Moonstone':'Field Notes',192,80)
  if(right){
-  for(const [x,y,h] of [[119,178,148],[275,192,134],[196,106,220]]){
+  // The three stars echo the crescent itself. The notes are the clue.
+  c.save()
+  c.translate(183,211)
+  c.rotate(-.3)
+  c.fillStyle='#6bbabc'
+  c.beginPath()
+  c.moveTo(50,-97)
+  c.bezierCurveTo(-119,-123,-119,123,50,97)
+  c.bezierCurveTo(-47,63,-47,-63,50,-97)
+  c.fill()
+  c.stroke()
+  c.fillStyle='#bf7843'
+  for(const [x,y,size] of [[50,-5,38],[12,39,13],[96,-43,15]]){
    c.beginPath()
-   c.moveTo(x-h*.58,326)
-   c.lineTo(x,y)
-   c.lineTo(x+h*.58,326)
-   c.fillStyle='#8bb0ae'
-   c.fill()
-   c.stroke()
-   c.fillStyle='#fff5dd'
-   c.beginPath()
-   c.moveTo(x-h*.2,y+.35*h)
-   c.lineTo(x,y)
-   c.lineTo(x+h*.2,y+.35*h)
-   c.lineTo(x,y+.26*h)
+   for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,r=i%2?size*.35:size
+    c.lineTo(x+.7*r*Math.sin(a),y+r*Math.cos(a))
+   }
+   c.closePath()
    c.fill()
   }
-  c.strokeStyle='#b44340'
-  c.lineWidth=6
-  c.setLineDash([10,9])
-  c.beginPath()
-  c.moveTo(40,460)
-  c.bezierCurveTo(330,419,40,382,209,331)
-  c.stroke()
-  c.fillStyle='#b44340'
-  c.fillText('✧',220,336)
+  c.restore()
+  c.strokeStyle='#b68662'
+  for(let j=0;j<5;j++){
+   c.beginPath()
+   c.moveTo(46,361+j*22)
+   c.lineTo(338,361+j*22)
+   c.stroke()
+  }
+  c.fillStyle='#463451'
+  for(let j=0;j<3;j++){
+   const x=98+85*j,y=438-j*22
+   c.beginPath()
+   c.ellipse(x,y,18,12,-.33,0,Math.PI*2)
+   c.fill()
+   c.fillRect(x+12,y-68,5,65)
+  }
  }else{
   c.font='italic 29px Georgia,serif'
   for(const [j,line] of ['As long as the','Moonstone shines,','even the loneliest','road has a friend.'].entries())c.fillText(line,192,141+j*43)

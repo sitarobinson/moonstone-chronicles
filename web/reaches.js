@@ -185,6 +185,16 @@ export class Reaches{
   }
  }
  get boss(){return this.bosses[this.area]}
+ // The notes and the answer follow permanent milestones, even after backtracking.
+ get songAnswered(){return this.trials[3].lights.every(Boolean)}
+ get journalEntry(){
+  if(this.won)return 'The Moonstone is safe. I drew Toto beside Father’s three notes. He was with me for every one.'
+  if(this.songAnswered)return 'The Moonstone sang back to us inside Cloudspire’s Sky Temple! I heard it beyond the chimes, in the guardian’s chamber.'
+  if(!this.bosses[2].hp)return 'The last drops of rain played the third note. Now I know the whole tune. If I can play it somewhere, will the Moonstone answer?'
+  if(!this.bosses[1].hp)return 'The pedestal was empty. But the lanterns hummed the second note in Father’s journal. Our next trail leads across Lotus Delta.'
+  if(!this.bosses[0].hp)return 'I knew that sound. The Sunvale bell rang the first note in Father’s journal. The road to Gloamwood is open.'
+  return 'Someone stole the Moonstone from Gloamwood’s Lantern Crypt. Where did they take it? Father drew three notes beside it. Lio says the stone sings them back if it’s near.'
+ }
  get trailhead(){return trailheads[this.area]}
  get trailOpen(){return !!this.trailhead&&!this.boss.hp}
  get trailHint(){return this.trailOpen?'':('Defeat '+guardians[this.area]+' to open '+crossings[this.area].name)}
@@ -252,7 +262,13 @@ export class Reaches{
    if(z<farBank.z+r&&lateral<6&&lateral>2-r)return true
    return !onCrossing(this.road,x-origin,z,r,!this.growing)
   }
-  if(this.temple)return Math.abs(x-shrine)>10-r||Math.abs(z)>10-r
+  if(this.temple){
+   if(this.chamber===2&&(this.area===1||this.area===3)){
+    const radius=this.area===1?1.11:1.02
+    if(Math.hypot(x-altar.x,z-altar.z)<radius+r)return true
+   }
+   return Math.abs(x-shrine)>10-r||Math.abs(z)>10-r
+  }
   const localX=Math.abs(x-origin)
   if(z>exit.z+.5||z>exit.z-r&&localX>2-r)return true
   if(z>21.45-r&&localX>3.5-r&&localX<10+r)return true
@@ -450,8 +466,11 @@ export class Reaches{
    let message
    if(f.boss){
     if(this.area===0)return g.ringBell()
-    const reward=this.area===3?'Claim the Moonstone':crossings[this.area].name+' is open'
-    message=guardians[this.area]+' defeated • '+reward
+    if(this.area<3){
+     const note=this.area===1?'The lanterns hum the second note':'The rain plays the third note'
+     return g.event('note',note+' · '+crossings[this.area].name+' is open',this.area)
+    }
+    message=guardians[this.area]+' defeated • Claim the Moonstone'
    }else if(this.temple)message=this.onward?'Guardian chamber unlocked':sparks[this.foes.indexOf(f)]+' defeated'
    else message=this.ready?'Rain Temple unsealed · Shortcut open':'Orchid Wisp cleared'
    g.event('loot',message,8)
@@ -706,7 +725,10 @@ export class Reaches{
     }
     if(this.area===3&&g.landed===t&&!lights[j]){
      lights[j]=true
-     g.event('loot',this.onward?'All chimes ringing':'Chime awakened',8)
+     // Each new landing plays the next pitch, in any pad order.
+     const note=lights.filter(Boolean).length-1
+     if(this.onward)g.event('answer','Follow the song through the north doorway',8)
+     else g.event('note','Chime awakened · '+(note+1)+' / 3',note)
     }
    }
    this.plate=j

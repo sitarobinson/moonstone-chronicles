@@ -111,7 +111,7 @@ export function gardenPose(time,sale,slot=3){
  const bend=ease(23.93,24.95)-gather+ease(70.92,71.91)-ease(72.04,73)
  return {put,gather,grip,bend,gardening:t<40||t>=50.7,lean:bend*(.105*grip-.055*(1-grip))}
 }
-export function brewing(scene,root,left,right,studio=false){
+export function brewing(scene,character,root,left,right,studio=false){
  const can=group(root)
  cyl(can,0x419eb3,0,0,0,.165,.194,.31,20)
  for(const h of [-.14,.141])cyl(can,gold,0,h,0,.196,.196,.029,20)
@@ -160,8 +160,9 @@ export function brewing(scene,root,left,right,studio=false){
   tonic.scale.setScalar(.82)
  }
  const showStock=studio?null:bookcase(scene)
- const hands=receivingHands(root)
- hands.forEach(hand=>{batch(hand);hand.rotation.y=pi})
+ // The first-person handoff uses the same gloves as the walking rig.
+ const pairs=new Map()
+ let hands=[]
  const carried=bottle.clone()
  carried.name='Carried potion'
  carried.children.forEach(part=>part.name='')
@@ -253,6 +254,13 @@ export function brewing(scene,root,left,right,studio=false){
     // Keep the bottle full size as it passes from Fern into both gloves.
     pos.z-=accept*.69
     pos.y+=.13*sin(pi*accept)-1.74*lower
+    const style=character?.glove??0
+    if(!pairs.has(style)){
+     const pair=receivingHands(root,style)
+     pair.forEach(hand=>{batch(hand);hand.rotation.y=pi})
+     pairs.set(style,pair)
+    }
+    hands=pairs.get(style)
     hands.forEach((hand,i)=>{
      const side=i?1:-1
      hand.visible=true

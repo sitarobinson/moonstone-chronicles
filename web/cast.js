@@ -2,6 +2,7 @@ import * as T from 'three'
 import {hero,body,arms,legs,head,scarf} from '../actors.js'
 import {toto,pup,wag,muzzle,paws} from '../friends.js'
 import {acting,puppyPose} from './acting.js'
+import {original,pigment} from './character.js'
 import {createFace} from './face.js'
 import {dressHeroes,headScale} from './heroes.js'
 import {armGesture} from './gesture.js'
@@ -72,7 +73,7 @@ function cloth(){
 }
 
 // A short tapered glint follows the outer edge of the blade during a spin.
-function bladeTrail(scene,wand){
+function bladeTrail(scene){
  const geo=new T.PlaneGeometry(1,1,24,1),colors=[],tip=new T.Vector3()
  for(let j=0;j<=1;j++)for(let k=0;k<=24;k++){
   const u=k/24,r=1-j*.15*(1-u)
@@ -82,7 +83,7 @@ function bladeTrail(scene,wand){
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,4))
  const trail=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false}))
  scene.add(trail)
- return angle=>{
+ return (angle,wand)=>{
   trail.visible=hero.visible&&angle>0&&angle<2*Math.PI
   if(!trail.visible)return
   tip.set(0,.866,0).applyQuaternion(wand.quaternion).add(wand.position).applyQuaternion(body.quaternion).add(body.position)
@@ -94,10 +95,9 @@ function bladeTrail(scene,wand){
  }
 }
 
-export function createCast(scene){
- const {ringlets,waves,drops,dog,gesture}=dressHeroes()
+function buildRig(design){
+ const {ringlets,waves,drops,dog,gesture}=dressHeroes(design)
  const gesturePose=armGesture(gesture)
- const trail=bladeTrail(scene,gesture.prop.wand)
  const joints=[...gesture.gloves,gesture.prop].flatMap(rig=>Object.values(rig))
  const parts=[...dog.parts,...joints.map(joint=>({joint,parent:joint.parent}))]
  for(const {parent,joint} of parts)parent.remove(joint)
@@ -113,14 +113,41 @@ export function createCast(scene){
   if(!joint.isMesh)batch(joint)
   parent.add(joint)
  }
+ const iris=new T.Color(pigment(design,'eyes'))
+ const expression=createFace(head,headScale,pigment(design,'skin'),iris,{male:!!design.gender,customSkin:!!design.skin})
+ const skirt=cloth()
+ const change=wardrobe(body,arms,pup,dog.collar,design)
+ function dispose(){
+  // Batched geometry belongs to this rig. The face also owns its shaders.
+  const shared=gesture.gloves.map(glove=>glove.hand)
+  for(const model of [hero,toto])model.traverse(m=>{
+   if(m.geometry&&!shared.includes(m))m.geometry.dispose()
+  })
+  expression.dispose()
+ }
+ return {ringlets,waves,drops,dog,gesturePose,iris,wand:gesture.prop.wand,expression,skirt,change,dispose}
+}
+
+export function createCast(scene,design=original){
  scene.add(hero,toto)
  const shade=footprint(scene,.82,.55),pawShade=footprint(scene,.63,.58)
- const expression=createFace(head,headScale)
- const skirt=cloth()
- const change=wardrobe(body,pup,dog.collar)
+ const trail=bladeTrail(scene)
+ let rig=buildRig(design)
+ cast.customize=next=>{
+  if(['gender','style','skin','hair','cut','glove','pet'].some(key=>next[key]!==design[key])){
+   rig.dispose()
+   rig=buildRig(next)
+  }else{
+   rig.iris.setHex(pigment(next,'eyes'))
+   rig.change.dye(next)
+  }
+  design=next
+ }
  const nose=new T.Vector3()
  let previousSpin=0,seated=0
- return (g,dt,first)=>{
+ return cast
+ function cast(g,dt,first){
+  const {ringlets,waves,drops,dog,gesturePose,wand,expression,skirt,change}=rig
   change(g)
   const {t,stride}=g,wake=t===0||!dt
   const pose=acting(g)
@@ -164,7 +191,7 @@ export function createCast(scene){
    }
   }
   gesturePose(pose,t)
-  trail(previousSpin)
+  trail(previousSpin,wand)
   head.rotation.set(pose.nod,pose.turn-.32*lag,pose.tilt,'YXZ')
   head.position.z=g.sleeping?-.12:0
   waves.scale.setScalar(headScale)
@@ -230,7 +257,8 @@ export function createCast(scene){
    p.position.y=.15-(hind?.036:0)*seated+T.MathUtils.clamp(slope,-.075,.075)+.108*pace*max(0,sin(phase))
   })
   wag.position.set(-.218*seated,.437-.17*seated,.394-.091*seated)
-  wag.rotation.z=.99*seated+(.51+.32*checkIn+.27*Number(excited)+.14*sniff)*(1-.58*seated)*sin(12*t+.77*sin(3*t))
+  wag.rotation.z=design.pet?.38+.35*seated+.28*sin(2.6*t):
+   .99*seated+(.51+.32*checkIn+.27*Number(excited)+.14*sniff)*(1-.58*seated)*sin(12*t+.77*sin(3*t))
   const tip=(.057*cos(t*2.1)+.23*checkIn+.129*woof+.022*pant)*(1-tracking)
   muzzle.position.set(0,.677-.047*tracking-.013*inhale+.107*lift,-.23-.181*tracking-.021*inhale+.114*lift)
   muzzle.rotation.set(tip-.33*tracking-.034*inhale+.289*lift+.07*sniff,-.38*checkIn+sweep,

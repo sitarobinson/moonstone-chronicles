@@ -79,7 +79,7 @@ export function lens(renderer,scene,camera){
  })
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),fx))
  let enabled=true
- return (portrait,focal,view=camera)=>{
+ return (portrait,focal,view=camera,source=scene)=>{
   if(enabled){
    const {width:w,height:h}=renderer.domElement
    const resized=w!==target.width||h!==target.height
@@ -87,7 +87,7 @@ export function lens(renderer,scene,camera){
     target.setSize(w,h)
     uniforms.pixel.value.set(1/w,1/h)
    }
-   if(scene.fog?.isFog)uniforms.haze.value.set(scene.fog.near,scene.fog.far)
+   if(source.fog?.isFog)uniforms.haze.value.set(source.fog.near,source.fog.far)
    else uniforms.haze.value.set(view.far,view.far+1)
    uniforms.portrait.value=portrait
    uniforms.focal.value=focal
@@ -96,11 +96,11 @@ export function lens(renderer,scene,camera){
    renderer.setRenderTarget(target)
    const gl=renderer.getContext()
    if(resized&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)enabled=false
-   if(enabled)renderer.render(scene,view)
+   if(enabled)renderer.render(source,view)
    renderer.setRenderTarget(null)
    if(enabled)renderer.render(screen,ortho)
    else target.dispose()
   }
-  if(!enabled)renderer.render(scene,view)
+  if(!enabled)renderer.render(source,view)
  }
 }

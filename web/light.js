@@ -88,7 +88,7 @@ export function light(scene,renderer,studio=false){
  scene.add(sky,sun,sun.target,bounce,rim)
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
  if(hdr){
-  scene.environment=reflections()
+  scene.environment??=reflections()
   scene.environmentIntensity=.81
  }
  return (cam,g,shadowCenter=null)=>{

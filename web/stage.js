@@ -18,22 +18,22 @@ import {createVillage,studioFlowers} from './village.js'
 import {light} from './light.js'
 import {lens} from './lens.js'
 
-export function createStage(renderer,studio=false){
+export function createStage(renderer,studio=false,character){
  const camera=new T.PerspectiveCamera(53,16/9,.065,230)
  const focus=new T.Vector3(),look=new T.Vector3()
  const flowers=studio?studioFlowers():[]
- const players=studio?new T.Group():scene
- if(studio)scene.add(players)
+ const players=new T.Group()
+ scene.add(players)
  const villageRoot=new T.Group()
  scene.add(villageRoot)
- const cast=createCast(players),village=studio?null:createVillage(villageRoot,flowers)
- const villagers=studio?null:createVillagers(scene)
+ const cast=createCast(players,character),village=studio?null:createVillage(villageRoot,flowers)
+ const villagers=studio?null:createVillagers(scene,character)
  const skyEffects=new T.Group()
  scene.add(skyEffects)
  const patrol=new T.Group()
  skyEffects.add(patrol)
  const flight=createFlight(patrol),meadow=studio?null:createMeadow(skyEffects)
- const frost=createFrost(players)
+ const frost=createFrost(studio?players:scene)
  const lighting=light(scene,renderer,studio),render=lens(renderer,scene,camera)
  const islands=studio?null:createIslands(scene,villageRoot,renderer)
  const roster=new T.Group(),shops=new T.Group()
@@ -401,5 +401,38 @@ export function createStage(renderer,studio=false){
    scene.fog=previousFog
   }
  }
- return {frame,story,talk,fitting,overhead,camera,resize,flowers}
+ // Borrow the animated cast for the fitting room. Its own camera, sky
+ // and lights leave the current story shot or exploration view untouched.
+ let room,illuminate
+ const mirror=new T.PerspectiveCamera(30,1,.065,40)
+ function previewCharacter(g,box,view){
+  if(!room){
+   room=new T.Scene()
+   room.environment=scene.environment
+   illuminate=light(room,renderer,true)
+  }
+  const {x,y,width,height}=box
+  const [center,span,across,range]={
+   pair:[1.46,3.59,3.53,6.8],outfit:[1.46,3.46,2.43,6.4],gear:[.73,1.76,2.02,5.4],
+   face:[2.12,1.98,2.03,4.2],pet:[.622,1.83,2.21,3.95],
+   badge:[2.13,1.84,1.84,5],petBadge:[.661,1.42,1.42,4]
+  }[view]
+  const scaling=Math.min(width/across,height/span)
+  mirror.position.set(0,center+(view==='badge'?0:range*.062),range)
+  mirror.lookAt(0,center,0)
+  mirror.fov=2*Math.atan(innerHeight/(2*range*scaling))*180/Math.PI
+  mirror.setViewOffset(innerWidth,innerHeight,(innerWidth-width)/2-x,(innerHeight-height)/2-y,innerWidth,innerHeight)
+  room.add(players)
+  try{
+   const petOnly=view==='pet'||view==='petBadge'
+   toto.visible=petOnly||view==='pair'
+   cast(g,0,petOnly)
+   illuminate(mirror,g)
+   render(0,range,mirror,room)
+  }finally{
+   scene.add(players)
+   hero.visible=toto.visible=true
+  }
+ }
+ return {frame,story,talk,fitting,overhead,camera,resize,flowers,previewCharacter,customize:cast.customize}
 }

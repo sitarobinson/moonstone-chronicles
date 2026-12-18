@@ -7,14 +7,17 @@ import {outfits} from './web/wardrobe.js'
 import {conversation,replies,orchardCycle,gardenCycle,shelfTime,shelfSize} from './web/neighbors.js'
 import {sites,world,stairCorners} from './web/sites.js'
 import {createStage} from './web/stage.js'
+import {createEditor} from './web/creator.js'
+import {loadCharacter,pigment} from './web/character.js'
 import {studio} from './web/studio.js'
-import {opening} from './web/prologue.js'
+import {opening,moonstoneAnswer} from './web/prologue.js'
 import {bellSequence} from './web/bell.js'
 import {createMap} from './web/map.js'
 
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas')
 function icon(i){
+ if(i==='note')return '<span class="spark" aria-hidden="true">♪</span>'
  if(i==='star')return '<span class="spark" aria-hidden="true">★</span>'
  if(i===1)return '<span class="spark">✦</span>'
  if(i===8)return '<span class="gem"></span>'
@@ -24,18 +27,19 @@ const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const inStudio=new URLSearchParams(location.search).has('studio')
-const stage=createStage(renderer,inStudio)
+const character=loadCharacter()
+const stage=createStage(renderer,inStudio,character)
 window.onresize=stage.resize
-if(inStudio)studio(stage,canvas)
+if(inStudio)studio(stage,canvas,character)
 else play()
 
 function play(){
-const sounds=soundscape()
+const sounds=soundscape(character)
 let listening=false,selection=-1,volume=60
 try{volume=Number(localStorage.getItem('moonstone.volume')??60)}catch{}
 const ready=sounds.ready
 
-let speaker=null,fitting=null,response=null,celebration=null
+let speaker=null,fitting=null,response=null,interlude=null
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function toast(msg,i){
  const note=document.createElement('div')
@@ -44,12 +48,17 @@ function toast(msg,i){
 }
 function event(type,msg,i){
  if(type==='monster')return sounds.monster(game,msg,i)
- if(type==='bell'&&game.reaches.area===0){
+ if(type==='note'){
+  sounds.event(type,i)
+  return toast(msg,'note')
+ }
+ if(type==='answer'||type==='bell'&&game.reaches.area===0){
   stopInput()
   $('hud').hidden=true
-  $('bellScene').hidden=false
-  $('bellScene').style.setProperty('--fade',0)
-  celebration={clip:bellSequence(stage,sounds,game.t,$('bellScene'),reduced.matches),msg,i}
+  $('interlude').hidden=false
+  $('interlude').style.setProperty('--fade',0)
+  const scene=type==='answer'?moonstoneAnswer:bellSequence
+  interlude={clip:scene(stage,sounds,game.t,$('interlude'),reduced.matches),msg,type}
   return
  }
  if(type==='talk'){
@@ -127,7 +136,10 @@ if(Number.isInteger(preview)&&preview>=(crossing?1:0)&&preview<temples.length){
   r.survey(game.pos)
   if(params.has('inside')){
    game.enterGate()
-   if(params.has('stairs')){
+   if(preview===3&&params.has('chimes')){
+    r.trial.lights[0]=r.trial.lights[1]=true
+    game.pos.copy(r.plates[2])
+   }else if(params.has('stairs')){
     r.trial.lights.fill(true)
     if(params.has('guardian')){
      r.trial.room=1
@@ -150,7 +162,7 @@ if(Number.isInteger(preview)&&preview>=(crossing?1:0)&&preview<temples.length){
 const storyKey='moonstone.introSeen'
 let seen=false
 try{seen=localStorage.getItem(storyKey)==='1'}catch{}
-let intro=params.has('intro')||(!params.size&&!seen)?opening(stage,sounds):null
+let intro=params.has('intro')||params.has('creator')||(!params.size&&!seen)?opening(stage,sounds):null
 function finishIntro(){
  intro.close()
  intro=null
@@ -169,6 +181,29 @@ $('advance').onclick=()=>intro?.next()
 const atlas=createMap(game,stage,()=>panel())
 const pointers=new Map()
 let paused=false,focus=false,rightMouse=false
+const editor=createEditor(stage,canvas,character,(save,stored)=>{
+ if(save){
+  game.outfit=game.totoOutfit=0
+  game.match=true
+ }
+ if(intro){
+  $('story').hidden=false
+  if(save)$('localWarning').hidden=stored
+  $('audioStart').focus()
+ }else{
+  $('hud').hidden=false
+  stage.frame(game,0)
+  if(!stored)toast('Your look lasts for this session. Storage is unavailable.',1)
+ }
+ last=performance.now()
+})
+function customize(){
+ if(paused)panel()
+ stopInput()
+ $('story').hidden=$('hud').hidden=true
+ editor.show()
+}
+$('customize').onclick=customize
 function stopInput(){
  pointers.clear()
  game.keys.clear()
@@ -176,21 +211,22 @@ function stopInput(){
  game.touchF=game.touchR=0
  rightMouse=false
 }
-function finishBell(){
- if(!celebration)return
- const {clip,msg,i}=celebration
- celebration=null
+function finishScene(){
+ if(!interlude)return
+ const {clip,msg,type}=interlude
+ interlude=null
  clip.close()
- $('bellScene').hidden=true
+ $('interlude').hidden=true
  $('hud').hidden=false
  stopInput()
  stage.frame(game,0,focus)
  hud()
  if(!reduced.matches)canvas.animate([{opacity:0},{opacity:1}],{duration:360})
- toast(msg,i)
+ if(type==='bell')sounds.event('note',0)
+ toast(type==='bell'?msg+' · The first note from Father’s journal':msg,'note')
  last=performance.now()
 }
-$('skipBell').onclick=finishBell
+$('skipScene').onclick=finishScene
 function restart(){
  stopInput()
  focus=false
@@ -289,10 +325,10 @@ function showFitting(){
  const {outfit,totoOutfit,match,back}=fitting
  function row(label,key){
   return '<div class="palette" role="group" aria-label="'+label+'"><strong>'+label+'</strong>'+outfits.map(({name,color},i)=>
-   '<button class="key" data-choice="'+key+'" aria-pressed="'+(fitting[key]===i)+'" style="--swatch:#'+color.toString(16).padStart(6,'0')+'">'+(i===0&&key==='totoOutfit'?'Collar':name)+'</button>'
+   '<button class="key" data-choice="'+key+'" aria-pressed="'+(fitting[key]===i)+'" style="--swatch:#'+(i?color:pigment(character,key==='outfit'?'color':'collar')).toString(16).padStart(6,'0')+'">'+(i===0&&key==='totoOutfit'?'Collar':name)+'</button>'
   ).join('')+'</div>'
  }
- $('content').innerHTML='<h2>Mira’s fitting room</h2>'+row('Dress','outfit')+(match?'':row('Toto','totoOutfit'))+
+ $('content').innerHTML='<h2>Mira’s fitting room</h2>'+row('Outfit','outfit')+(match?'':row('Toto','totoOutfit'))+
   '<div id="choices"><button class="key" id="match" aria-pressed="'+match+'">Match Toto '+(match?'✓':'')+'</button><button class="key" id="turn">'+(back?'Front':'Back')+'</button><button class="key" id="wear">E · Wear</button></div>'
  for(const palette of $('content').querySelectorAll('.palette')){
   palette.querySelectorAll('button').forEach((button,i)=>button.onclick=()=>{
@@ -437,7 +473,9 @@ function panel(type,purchased=false){
  }
  if(type==='journal'){
  const r=game.reaches
- html='<h2>The Four Temples</h2><p>Follow your father’s unfinished map to Cloudspire and recover the stolen Moonstone. Search the six cottages for three Sunstones, enter the northern temple and defeat '+guardians[0]+'. The Sunvale Bell rings when the guardian falls. The south doorway returns you to the temple steps. Defeating the guardian opens a separate trail. Follow the compass to the bridge. Explore the mist. Check your local map for paths you’ve walked. Walk north to continue or south to backtrack.</p>'
+ html='<h2>Father’s journal</h2><p>'+r.journalEntry+'</p><h3>The four temples</h3>'
+ if(!game.done)html+='<p>Search the six cottages for three Sunstones. Enter the northern temple and defeat '+guardians[0]+' to ring the Sunvale bell.</p>'
+ html+='<p>Leave cleared temples through the south doorway. Follow the compass to the next trail. Check the local map for paths you’ve walked.</p>'
  const {hp,done,count}=game
  let task=r.active?r.task:done?(r.won?'Sunvale is safe':'Take the west trail · Firefly Marsh'):count<3?'Search cottages for sunstones':'Enter Temple of Dawn'
  if(game.room>=0)task=game.room===4?(game.upstairs?'Bedroom and bath':game.roomKey?'Your room is upstairs':'Check in at reception'):game.upstairs?'Living quarters · Find the stairs':'Explore the shop · Look for stairs'
@@ -451,18 +489,19 @@ function panel(type,purchased=false){
   'Light the eastern and western beacons. Jump and land on the three chimes in any order.'
  ]
  regions.forEach((region,i)=>{
-  const unlocked=i===0||(i===1?game.done:!r.bosses[i-1].hp)
-  html+='<h3>'+ (i+1)+' · '+region+'</h3><p class="entry">'+temples[i]+'<span>'+(!unlocked?'Locked':r.bosses[i].hp?guardians[i]:'Cleared ✓')+'</span></p><p>'+clues[i]+'</p><p>'+rivals[i]+' · Hidden star '+(r.found[i]?'★':'☆')+'</p>'
+  if(!r.visited[i])return
+  html+='<h3>'+ (i+1)+' · '+region+'</h3><p class="entry">'+temples[i]+'<span>'+(r.bosses[i].hp?guardians[i]:'Cleared ✓')+'</span></p><p>'+clues[i]+'</p><p>'+rivals[i]+' · Hidden star '+(r.found[i]?'★':'☆')+'</p>'
  })
  html+='<p>Face an enemy and tap F to strike within 10 m. Hold F to spin and hit nearby enemies. Press B to use a Star Bomb against visible enemies within 5 m. Dodge red zones. The center of a ring is safe. Move diagonally to escape crossing lanes.</p>'
  html+='<h3>Village shops</h3><p>Look for three sunstone chests downstairs. Visit the Weaver to try on outfits with Toto.</p>'
 
  }else if(type==='controls'){
  html='<h2>Controls</h2><p>WASD or Arrow Keys to move<br>A/D to step sideways · ← → to turn<br>Shift to run · Space to jump · Drag to look<br>E to interact · F for Sword<br>B for Star Bomb · H for red potion<br>C or hold right click for a close-up<br>V for maps · Select another visited region to fast travel · J for quests<br>M for sound · Esc to pause · R to restart</p><p>On touchscreens, drag on the left to walk and on the right to look. Tap an action to use it.</p><p>Tap F or Sword to strike the nearest visible enemy ahead within 10 m. Hold to spin and hit nearby enemies on all sides. Touching a monster costs half a heart. The sword grants 3 seconds of protection once every 5 seconds. A Star Bomb hits all visible enemies within 5 m. Buy red potions at Wildmint Apothecary.</p>'
- }else html='<h2>Moonstone Chronicles</h2><p><button id="resume">Resume adventure</button></p><p><button id="sound">Sound '+(sounds.muted?'off':'on')+'</button></p><p><button id="albumOpen">Music player</button></p><p><button id="guide">Controls</button></p><p><button id="restart">Restart adventure</button></p>'
+ }else html='<h2>Moonstone Chronicles</h2><p><button id="resume">Resume adventure</button></p><p><button id="editTraveler">Customize character</button></p><p><button id="sound">Sound '+(sounds.muted?'off':'on')+'</button></p><p><button id="albumOpen">Music player</button></p><p><button id="guide">Controls</button></p><p><button id="restart">Restart adventure</button></p>'
  $('content').innerHTML=html
  if(type==='pause'){
  $('resume').onclick=()=>panel()
+ $('editTraveler').onclick=customize
  $('sound').onclick=()=>{sounds.toggle();panel('pause')}
  $('albumOpen').onclick=()=>panel('music')
  $('guide').onclick=()=>panel('controls')
@@ -491,15 +530,16 @@ $('pause').onclick=()=>panel('pause')
 $('help').onclick=()=>panel('controls')
 window.onkeydown=e=>{
  const k=e.key.toLowerCase()
- if(e.metaKey||e.ctrlKey||e.altKey)return
+ if(editor.open||e.metaKey||e.ctrlKey||e.altKey)return
+ if((k===' '||k==='enter')&&(e.target===$('customize')||e.target===$('editTraveler')))return
  if(listening&&e.target.matches('button,input')&&[' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))return
  if(k===' '||k.startsWith('arrow'))e.preventDefault()
  if(e.repeat)return
  ready()
- if(celebration){
+ if(interlude){
   if(k==='escape'||k===' '||k==='enter'){
    e.preventDefault()
-   finishBell()
+   finishScene()
   }else if(k==='m')sounds.toggle()
   return
  }
@@ -548,7 +588,7 @@ window.onblur=stopInput
 window.onpointerdown=ready
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
- if(paused||celebration)return
+ if(paused||interlude)return
  if(e.button===2)rightMouse=true
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,walk:e.pointerType==='touch'&&e.clientX<innerWidth*.5})
  canvas.setPointerCapture(e.pointerId)
@@ -578,6 +618,11 @@ let destination=game.reaches.area,last=performance.now()
 function frame(now){
  const dt=T.MathUtils.clamp((now-last)*.001,0,.085)
  last=now
+ if(editor.open){
+  editor.draw(reduced.matches?0:dt)
+  requestAnimationFrame(frame)
+  return
+ }
  // Keep one continuous performance within a region. Crossings introduce
  // the next destination halfway across, with a small buffer for backtracking.
  const r=game.reaches
@@ -589,15 +634,15 @@ function frame(now){
  if(paused)mix=sounds.speaking?.22:.43
  if(listening)mix=1.5
  if(intro)mix=sounds.speaking?.29:.54
- if(celebration)mix=.24
+ if(interlude)mix=.24
  if(!intro||intro.started)sounds.score(track,document.hidden?0:volume*.01*mix)
  if(intro){
   if(!document.hidden&&!intro.advance(dt))finishIntro()
   requestAnimationFrame(frame)
   return
  }
- if(celebration){
-  if(!document.hidden&&!celebration.clip.advance(dt))finishBell()
+ if(interlude){
+  if(!document.hidden&&!interlude.clip.advance(dt))finishScene()
   requestAnimationFrame(frame)
   return
  }
@@ -616,7 +661,7 @@ function frame(now){
  }
  if(atlas.open)atlas.draw()
  if(!paused){
-  for(let remaining=dt;remaining>0&&!celebration;remaining-=1/90)game.tick(Math.min(1/90,remaining))
+  for(let remaining=dt;remaining>0&&!interlude;remaining-=1/90)game.tick(Math.min(1/90,remaining))
   sounds.tick(game,game.fire)
   const close=stage.frame(game,dt,focus||rightMouse)
   $('hud').classList.toggle('hidden',close)
@@ -738,7 +783,8 @@ if(intro){
  intro.draw(0)
  // Keep the crescent and lettering in place as the loading message becomes a button.
  $('story').prepend($('titleScreen'))
- $('status').replaceWith($('audioStart'))
+ $('status').replaceWith($('audioStart'),$('customize'),$('localWarning'))
+ if(params.has('creator'))customize()
 }
 $('loading').remove()
 last=performance.now()

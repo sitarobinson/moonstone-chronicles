@@ -9,6 +9,7 @@ import {chest,poseSunstone,pickupDuration} from './web/treasures.js'
 import {createVillage,studioFlowers} from './web/village.js'
 import {bellSequence,bellSwing,tolls} from './web/bell.js'
 import {chamber} from './web/dungeon.js'
+import {answerLine,moonstoneAnswer} from './web/prologue.js'
 import {expression} from './web/dragonFace.js'
 import {frontOrbit,trailCamera,trailClearance} from './web/trailCamera.js'
 import {crossings} from './web/crossings.js'
@@ -16,6 +17,8 @@ import {shellRadius,releaseTime,dropDelay,landing,farBank,gate,trailOffsets,trai
 import {createFlight} from './web/flight.js'
 import {hero as heroine,body,head,legs,dragon,wings} from './actors.js'
 import {muzzle,paws} from './friends.js'
+import {gearFinish,outfits} from './web/wardrobe.js'
+import {loadCharacter,saveCharacter,original as defaultCharacter,costumes,hairstyles,pigment} from './web/character.js'
 import {createCast} from './web/cast.js'
 import {hairFinish} from './web/hair.js'
 import {acting,puppyPose} from './web/acting.js'
@@ -31,6 +34,17 @@ import {worldChart} from './web/worldMap.js'
 import {mapView} from './web/map.js'
 
 const near=(actual,expected,epsilon=1e-6)=>assert.ok(Math.abs(actual-expected)<epsilon,actual+' != '+expected)
+function checkEyes(root,male){
+ const eyes=[]
+ root.traverse(mesh=>{
+  if(!mesh.material?.uniforms?.irisColor)return
+  eyes.push(mesh)
+  assert.equal(!!mesh.material.defines.MALE_EYES,male,'Eye style for '+root.name)
+  assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
+ })
+ assert.equal(eyes.length,2)
+ return eyes
+}
 function checkHair(root){
  let found=false
  root.traverse(mesh=>{
@@ -713,6 +727,27 @@ let lampClearance=Infinity
  console.log('Passed both floors and stair routes in all six shops')
 }
 
+// A character is independent of adventure progress. Bad or unavailable
+// storage must leave the opening screen playable with safe defaults.
+{
+ const data=new Map()
+ const store={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)}
+ const choice={...defaultCharacter,gender:1,cut:4,style:2,color:6,skin:5,eyes:6,hair:1,pet:1,collar:4,glove:2,gear:8}
+ assert.deepEqual(loadCharacter(store),defaultCharacter)
+ assert.ok(saveCharacter(choice,store))
+ assert.deepEqual(loadCharacter(store),choice)
+ data.set('moonstone.character',JSON.stringify({gender:1,style:2,cut:2}))
+ assert.deepEqual(loadCharacter(store),{...defaultCharacter,gender:1,style:2,cut:2})
+ data.set('moonstone.character','{')
+ assert.deepEqual(loadCharacter(store),defaultCharacter)
+ data.set('moonstone.character',JSON.stringify({cut:5,hair:-1,skin:2.4,pet:1,eyes:'1',gender:8,gear:9,glove:-1}))
+ assert.deepEqual(loadCharacter(store),{...defaultCharacter,pet:1})
+ const blocked={getItem(){throw Error('disabled')},setItem(){throw Error('disabled')}}
+ assert.deepEqual(loadCharacter(blocked),defaultCharacter)
+ assert.equal(saveCharacter(choice,blocked),false)
+ console.log('Passed character persistence, validation and storage fallback')
+}
+
 // Scrubbing renders a single pose with no previous frame to interpolate from.
 // Exercise the real joints, eyelids and mouth buffers as well as the pose curves.
 {
@@ -740,6 +775,25 @@ let lampClearance=Infinity
  assert.ok(new Box3().setFromObject(head,true).min.y>sleeper.pos.y+.783)
  const fabrics=body.children.filter(m=>m.isMesh).map(m=>m.geometry.attributes.color.array)
  const original=fabrics.map(a=>a.slice())
+ // Both high loops of the chest bow should take the selected dye, up to the seam.
+ cast.customize({...defaultCharacter,color:3})
+ cast(g,0,false)
+ const loops=[0,0]
+ for(const [k,m] of body.children.filter(m=>m.isMesh).entries()){
+  const {position,color}=m.geometry.attributes
+  for(let i=0;i<position.count;i++){
+   if(position.getY(i)<1.52||position.getZ(i)>-.2)continue
+   const [r,green,b]=original[k].subarray(3*i,3*i+3)
+   if(b>green*3&&b>r){
+    loops[Number(position.getX(i)>0)]++
+    assert.ok(color.getX(i)>color.getZ(i),'Marigold reaches the top edge of the bow')
+   }
+  }
+ }
+ assert.ok(loops.every(count=>count>10))
+ cast.customize(defaultCharacter)
+ cast(g,0,false)
+ assert.deepEqual(fabrics,original)
  for(const id of [1,2,3]){
   g.outfit=id
   g.match=true
@@ -770,15 +824,16 @@ let lampClearance=Infinity
   const crown=new Box3().setFromObject(head,true).max.y-walker.pos.y
   assert.ok(crown+.15<lampClearance,'Walking hair must clear every swinging lantern')
  }
- const eyes=[]
- let lips
- head.traverse(mesh=>{
-  if(mesh.material?.uniforms?.gaze)eyes.push(mesh)
-  if(mesh.material?.uniforms?.open)lips=mesh.geometry.attributes.position
- })
- assert.equal(eyes.length,2)
  function render(){
   cast(g,0,false)
+  // Customizing the traveler replaces the eyes and mouth meshes.
+  const eyes=[]
+  let lips
+  head.traverse(mesh=>{
+   if(mesh.material?.uniforms?.gaze)eyes.push(mesh)
+   if(mesh.material?.uniforms?.open)lips=mesh.geometry.attributes.position
+  })
+  assert.equal(eyes.length,2)
   scene.updateMatrixWorld()
   scene.traverse(node=>{
    assert.ok(node.matrixWorld.elements.every(Number.isFinite),'Finite joint transforms')
@@ -916,6 +971,60 @@ let lampClearance=Infinity
  g.reset()
  assert.deepEqual(render(),start,'Restart restores the initial pose')
  console.log('Passed all studio clips, face, draw, wrist, sheath, tracking, scrubbing and pose reset')
+
+ // The lips sit at different heights on each face. Their width and
+ // curvature should follow the same expressions throughout each clip.
+ const idleSmile=seek(0,.24)
+ cast.customize({...defaultCharacter,gender:1})
+ for(const [index,time,reference] of [[0,.24,idleSmile],[1,3.07,glance],[2,1.01,smile],[3,.9,roar],[7,.82,wince]]){
+  const {lips,open}=seek(index,time)
+  assert.equal(open,reference.open)
+  for(let i=0;i<lips.length;i+=3){
+   near(lips[i],reference.lips[i])
+   near(lips[i+1]-lips[1],reference.lips[i+1]-reference.lips[1])
+  }
+ }
+ const count=scene.children.length
+ assert.equal(costumes.length,2)
+ for(const gender of [0,1]){
+  const shapes=new Set()
+  assert.equal(costumes[gender].length,5)
+  for(const cut of costumes[gender].keys()){
+   const style=cut%hairstyles[gender].length
+   const design={...defaultCharacter,gender,cut,style,hair:cut+1,skin:cut+1,pet:cut%2,glove:cut%3}
+   cast.customize(design)
+   seek(5,.47)
+   checkHair(head)
+   shapes.add(body.children.filter(m=>m.isMesh).map(m=>m.geometry.attributes.position.count).join())
+   const selected={...design,eyes:3,color:2,collar:4,gear:cut?8:0}
+   const blade=scene.getObjectByName('Frostblade')
+   cast.customize(selected)
+   seek(0,.2)
+   assert.equal(scene.getObjectByName('Frostblade'),blade,'Swatches preserve the rig')
+   assert.equal(scene.children.length,count,'No duplicate shadows or sword trails')
+   const sheath=scene.getObjectByName('Frostblade sheath')
+   const cuff=scene.getObjectByName('Right glove').parent
+   for(const part of [blade,sheath,cuff,...legs]){
+    assert.ok(part.children.some(m=>m.material===gearFinish),'Gear uses the selected dye')
+   }
+   assert.equal(gearFinish.color.getHex(),pigment(selected,selected.gear?'gear':'color'))
+   g.outfit=1
+   cast(g,0,false)
+   assert.equal(gearFinish.color.getHex(),selected.gear?pigment(selected,'gear'):outfits[1].color)
+   g.outfit=0
+   const irises=checkEyes(head,!!gender)
+   for(const eye of irises)assert.equal(eye.material.uniforms.irisColor.value.getHex(),pigment(selected,'eyes'))
+   seek(0,1.39)
+   assert.ok(irises.every(eye=>!eye.visible),'Close both eyes on a blink')
+   seek(0,1.7)
+   assert.ok(irises.every(eye=>eye.visible),'Reopen both eyes after a blink')
+  }
+  assert.equal(shapes.size,5,'Each outfit has its own geometry')
+ }
+ cast.customize(defaultCharacter)
+ g.reset()
+ render()
+ console.log('Passed traveler styles, both companions, ten outfits, gloves and gear dyes')
 }
 
 {
@@ -941,6 +1050,9 @@ let lampClearance=Infinity
    return cast.getObjectByName(person.name).getObjectByName('Head').matrixWorld.toArray()
   }
   const idle=pose(0,.5)
+  const head=cast.getObjectByName(person.name).getObjectByName('Head')
+  checkEyes(head,person.name==='Bram'||person.name==='Lio')
+  checkHair(head)
   pose(1,.85)
   assert.ok(g.neighbors[shop].mouth>0)
   for(const [index,[,duration]] of studioClips('shopkeepers',shop).entries()){
@@ -1919,6 +2031,60 @@ for(const area of [2,3]){
  console.log('Passed world map travel to discovered town entrances')
 }
 
+function approachAltar(hero){
+ moveTo(hero,altar.x,altar.z+4)
+ hero.yaw=0
+ walk(hero,1,'w')
+ const gap=hero.pos.z-altar.z
+ assert.ok(gap>1.3&&gap<2.3,'Stop at the pedestal within interaction range')
+ hero.interact()
+}
+
+// The last puzzle accepts any pad order and only answers once. A revisit
+// keeps the discovery without revealing the altar before the guardian falls.
+{
+ const cues=[]
+ const hero=new Game((...event)=>cues.push(event))
+ const r=hero.reaches
+ for(const [i,match] of [/first note/,/second note/,/third note/].entries()){
+  assert.doesNotMatch(r.journalEntry,/Cloudspire|Sky Temple/)
+  r.bosses[i].hp=0
+  assert.match(r.journalEntry,match)
+ }
+ r.travel(hero,3,{temple:true})
+ for(const j of [2,2,0,1,0]){
+  const v=r.plates[j]
+  moveTo(hero,v.x,v.z)
+  assert.ok(hero.leap())
+  walk(hero,.86)
+  assert.equal(r.songAnswered,r.onward)
+  if(!r.onward)assert.doesNotMatch(r.journalEntry,/Cloudspire|Sky Temple/)
+ }
+ assert.deepEqual(cues.filter(([type])=>type==='note').map(c=>c[2]),[0,1])
+ assert.equal(cues.filter(([type])=>type==='answer').length,1)
+ assert.ok(r.songAnswered&&!r.won&&r.boss.hp)
+ const audio=[],caption={hidden:true}
+ const clip=moonstoneAnswer({story(vision){
+  assert.notEqual(vision,hero)
+  assert.equal(vision.reaches.chamber,2)
+  assert.ok(vision.storyStone.size>0)
+ }},{
+  event:(...cue)=>audio.push(cue),speak:(...line)=>audio.push(line),stopSpeech(){}
+ },hero.t,{querySelector:()=>caption,style:{setProperty(){}}},false)
+ for(let i=0;i<63;i++)assert.ok(clip.advance(.1))
+ assert.deepEqual(audio,[['note',2],['answer',0],['answer',1],['answer',2],['Traveler',answerLine]])
+ assert.equal(caption.textContent,answerLine)
+ assert.equal(clip.advance(.6),false)
+ clip.close()
+ assert.ok(caption.hidden&&r.chamber===0&&r.boss.hp===r.boss.max)
+ r.travel(hero,0)
+ assert.match(r.journalEntry,/Cloudspire/)
+ hero.reset()
+ assert.ok(!hero.reaches.songAnswered)
+ assert.doesNotMatch(hero.reaches.journalEntry,/Cloudspire/)
+ console.log('Passed the three notes, shuffled chimes, one-time discovery and reset')
+}
+
 // Every temple seals its region until its own guardian falls.
 {
  const hero=new Game()
@@ -1952,6 +2118,9 @@ for(const area of [2,3]){
  assert.equal(hero.pos.z,5)
  assert.equal(r.lit,3)
  victory(hero)
+ assert.equal(hero.objective,door)
+ approachAltar(hero)
+ assert.ok(!r.won,'The stolen Moonstone must be absent from the Lantern Crypt')
  go(hero,door)
  walkToTrail(hero)
  crossRoad(hero,1)
@@ -1981,7 +2150,7 @@ for(const area of [2,3]){
  hero.interact()
  victory(hero)
  assert.equal(hero.objective,altar)
- go(hero,altar)
+ approachAltar(hero)
  assert.ok(r.won)
  go(hero,door)
  for(let i=3;i>0;i--){
@@ -2210,7 +2379,8 @@ globalThis.AudioContext=class {
  createBuffer(){return {name:names[next++],copyToChannel(){}}}
  createBufferSource(){return {playbackRate:{},connect(){},start(){played.push(this.buffer.name)}}}
 }
-const sounds=soundscape()
+const appearance={...defaultCharacter}
+const sounds=soundscape(appearance)
 sounds.ready()
 // Attack cues are emitted on simulation transitions, never once per frame.
 for(const [area,kind,expected,seconds] of [
@@ -2262,6 +2432,10 @@ assert.equal(played.filter(n=>n==='fire').length,1)
 assert.ok(played.indexOf('fire')>played.indexOf('roar'))
 sounds.event('loot',8)
 assert.equal(played.filter(n=>n==='bark').length,2)
+const phrase=played.length
+sounds.event('note',1)
+sounds.event('answer',2)
+assert.deepEqual(played.slice(phrase),['glass','glass','glass'])
 const idle=new Game()
 for(let i=0;i<200;i++){
  idle.tick(1/60)
@@ -2288,7 +2462,13 @@ sounds.event('bell')
 assert.equal(played.filter(n=>n==='bell').length,3)
 sounds.event('toll')
 assert.equal(played.filter(n=>n==='bell').length,4)
-console.log('Passed sample levels, roar and fire timing, barking and mute')
+appearance.pet=1
+const catCalls=played.length
+sounds.event('loot',8)
+sounds.event('bell')
+sounds.puppy({...idle,t:2.43,lastStep:0})
+assert.deepEqual(played.slice(catCalls).filter(name=>['mew','woof','bark'].includes(name)),Array(4).fill('mew'))
+console.log('Passed sample levels, roar and fire timing, companion calls and mute')
 
 // Toto follows the same flower coordinates as the visible meadow.
 {

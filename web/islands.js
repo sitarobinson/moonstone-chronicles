@@ -697,10 +697,10 @@ export function createIslands(scene,village=group(scene),renderer){
     m.scale.set(.18*size,.34*size,.18*size)
    })
   })
-  relic.visible=r.temple&&i===3&&!r.boss.hp&&!r.won
+  relic.visible=r.chamber===2&&!r.boss.hp&&!r.won&&(i===3||!!g.storyStone)
   relic.rotation.set(0,.38*sin(t*1.4),.31+.12*sin(t*2))
-  relic.position.set(g.theft?.x??0,g.theft?.y??2+.23*sin(t*3),altar.z)
-  relic.scale.setScalar(g.theft?.size??1)
+  relic.position.set(g.storyStone?.x??0,g.storyStone?.y??2+.23*sin(t*3),altar.z+(g.storyStone?.z??0))
+  relic.scale.setScalar(g.storyStone?.size??1)
   monsters(g)
  }
 }

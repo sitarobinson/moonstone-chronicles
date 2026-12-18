@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises'
 import {dialogue} from './web/dialogue.js'
 import {conversation,neighbors,replies} from './web/neighbors.js'
 import {preview} from './dev.js'
+import {shots,answerLine} from './web/prologue.js'
 
 const html=await readFile('index.html','utf8')
 const script=html.split('<script>')[1].split('</script>')[0]
@@ -60,17 +61,24 @@ for(const p of neighbors){
   for(const text of conversation({reaches:{},...props},p))assert.ok(clips[p.name][text],text)
  }
 }
-const story=await readFile('web/prologue.js','utf8')
-const shots=[...story.matchAll(/\[[\d.]+,\d,'([^']+)','([^']+)'\]/g)]
-for(const [,,actor] of shots)assert.ok(clips[actor])
-for(const [,text,actor] of shots)assert.ok(clips[actor][text],text)
-assert.equal(shots[3][2],'Father')
-assert.equal(shots[4][2],'Traveler')
-assert.equal(shots.at(-2)[2],'Traveler')
-assert.match(shots.at(-2)[1],/restore all four regions/)
-assert.match(shots[4][1],/someone… someone/)
-assert.equal(shots.at(-1)[2],'Lio')
-assert.match(shots.at(-1)[1],/We appreciate your help/)
+for(const [,,text,actor] of shots)assert.ok(clips[actor][text],text)
+// The theft ends in the crypt. Neither the voices nor the pictures reveal its destination.
+assert.ok(clips.Traveler[answerLine])
+assert.ok(!shots.some(([,,text])=>text===answerLine))
+assert.doesNotMatch(JSON.stringify(shots),/Cloudspire|Sky Temple|never came back|his trail/i)
+assert.match(shots.find(s=>s[4]==='pages')[2],/three little notes/)
+assert.ok(shots.some(s=>s[3]==='Lio'&&s[2].includes('sing them back')))
+const theft=shots.findIndex(shot=>shot[4]==='theft')
+assert.equal(shots[theft][1],1)
+assert.equal(shots[theft+1][4],'angry')
+assert.equal(shots.filter(s=>s[4]==='theft').length,1)
+assert.equal(shots[theft-1][3],'Father')
+assert.equal(shots[theft][3],'Traveler')
+assert.match(shots[theft][2],/someone… someone/)
+assert.equal(shots.at(-2)[3],'Traveler')
+assert.match(shots.at(-2)[2],/restore all four regions/)
+assert.equal(shots.at(-1)[3],'Lio')
+assert.match(shots.at(-1)[2],/We appreciate your help/)
 // Skipping while a recording decodes must never replay the old speaker.
 const decoded=[],started=[],stopped=[]
 const context={

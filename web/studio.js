@@ -218,7 +218,9 @@ export function studioSample(g,view){
  }else sample(g,index,time)
 }
 
-export function studio(stage,canvas){
+export function studio(stage,canvas,character){
+ const labels={...actors,heroine:character.gender?'Hero':'Heroine'}
+ const call=label=>character.pet&&label==='Woof'?'Meow':label
  document.title='Moonstone Chronicles · Character studio'
  $('hud').remove()
  const root=document.createElement('section')
@@ -233,7 +235,7 @@ export function studio(stage,canvas){
     <button id="next" aria-label="Next character">›</button>
    </div>
   </div>
-  <div class="views barrel">${Object.entries(actors).map(([id,label])=>'<button data-actor="'+id+'">'+label+'</button>').join('')}
+  <div class="views barrel">${Object.entries(labels).map(([id,label])=>'<button data-actor="'+id+'">'+label+'</button>').join('')}
    <a href="./index.html">Play ↗</a>
   </div>
   <details class="cameraTools" id="framing">
@@ -259,7 +261,7 @@ export function studio(stage,canvas){
  const actor=selected>=0||mode==='monsters'?'monsters':keeper>=0||mode==='shopkeepers'?'shopkeepers':
   mode==='sniff'||mode==='toto'?'toto':mode==='dragon'?'dragon':'heroine'
  const key='moonstone.studio.'+mode
- const sounds=soundscape(),slider=$('playhead')
+ const sounds=soundscape(character),slider=$('playhead')
  const v={actor,monster:Math.max(selected,0),shop:Math.max(keeper,0),index:mode==='sniff'?6:mode==='draw'?4:mode==='ouch'?7:0,
   time:0,playing:true,auto:!mode,speed:mode==='draw'?.5:1}
  const memberKey=(view=v)=>view.actor==='shopkeepers'?'shop':'monster'
@@ -322,14 +324,14 @@ export function studio(stage,canvas){
   const [name,length]=clips[v.index]
   if(shown!==clips){
    shown=clips
-   $('takes').innerHTML=clips.map(([label],i)=>'<button><kbd>'+(i+1)+'</kbd>'+label+'</button>').join('')
+   $('takes').innerHTML=clips.map(([label],i)=>'<button><kbd>'+(i+1)+'</kbd>'+call(label)+'</button>').join('')
    Array.from($('takes').children).forEach((btn,i)=>btn.onclick=()=>choose(i))
   }
   Array.from($('takes').children).forEach((btn,i)=>pressed(btn,i===v.index))
   for(const button of root.querySelectorAll('[data-actor]'))pressed(button,button.dataset.actor===v.actor)
-  $('subject').textContent='✦ '+(entry?entry.group+' · '+(member+1)+' / '+collection.length:actors[v.actor])
+  $('subject').textContent='✦ '+(entry?entry.group+' · '+(member+1)+' / '+collection.length:labels[v.actor])
   $('take').hidden=!!entry
-  $('take').textContent=name
+  $('take').textContent=call(name)
   $('picker').hidden=!entry
   if(collection&&previousCollection!==collection){
    previousCollection=collection

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {box,cyl,group,limb,mesh,orb} from '../world.js'
-import {door,innerGate} from './reaches.js'
+import {altar,door,innerGate} from './reaches.js'
 
 const {PI,sin,cos}=Math
 const brass=0xe7a756,ink=0x261d36
@@ -225,6 +225,22 @@ export function grille(parent,i,z){
 export function chamber(p,i,room){
  const f=finishes[i],walls=[]
  floor(p,i,room)
+ // The stolen Moonstone leaves an empty lantern pedestal in the crypt.
+ if(i===1&&room===2){
+  const base=group(p,0,0,altar.z)
+  cyl(base,f.rock,0,.12,0,1,1.11,.24,12)
+  cyl(base,brass,0,.26,0,.83,1,.08,12)
+  cyl(base,f.stone,0,.53,0,.75,.75,.53,12)
+  for(let j=0;j<12;j++){
+   const inset=group(base)
+   inset.rotation.y=(j+.5)*PI/6
+   orb(inset,brass,0,.53,.73,.14,.24,.064,true)
+   orb(inset,f.lit,0,.53,.78,.083,.16,.041,true)
+  }
+  cyl(base,brass,0,.82,0,.99,.78,.12,12)
+  cyl(base,f.rock,0,.92,0,1,.99,.095,12)
+  cyl(base,f.lit,0,.974,0,.72,.72,.021,32)
+ }
  for(let j=0;j<4;j++){
   const wall=new T.Group(),opening=j===2||j===0&&room<2
   wall.rotation.y=j*PI/2

@@ -16,30 +16,42 @@ const profile=[
  [-.022,.362,.354,-.056],[.06,.362,.36,-.046],[.148,.36,.352,-.031],
  [.225,.349,.327,-.014],[.307,.299,.289,0],[.386,.178,.176,.013],[.43,.007,.009,.005]
 ]
+// The hero, Bram and Lio share the same tapered jaw and straighter
+// temples. Use this profile for the skin and every moving facial feature.
+const maleProfile=[
+ [-.409,.003,.005,-.174],[-.402,.026,.055,-.174],[-.374,.113,.139,-.166],
+ [-.329,.212,.217,-.137],[-.276,.282,.281,-.103],[-.215,.325,.325,-.077],
+ [-.147,.345,.344,-.065],[-.091,.354,.353,-.06],[-.045,.358,.355,-.056],
+ ...profile.slice(9)
+]
 const sections=144
-const rows=Array.from({length:sections+1},(_,i)=>{
- const y=mix(profile[0][0],profile.at(-1)[0],i/sections)
- let j=1
- while(j<profile.length-1&&y>profile[j][0])j++
- const lo=profile[j-1],hi=profile[j],a=profile[max(0,j-2)],b=profile[min(profile.length-1,j+1)]
- const d=hi[0]-lo[0],t=(y-lo[0])/d
- function curve(k){
-  const l=(hi[k]-a[k])/(hi[0]-a[0]),r=(b[k]-lo[k])/(b[0]-lo[0])
-  return mix(lo[k],hi[k],t*t*(3-2*t))+d*t*(1-t)*((1-t)*l-t*r)
+function skull(profile,cheek,noseY=-.136){
+ const rows=Array.from({length:sections+1},(_,i)=>{
+  const y=mix(profile[0][0],profile.at(-1)[0],i/sections)
+  let j=1
+  while(j<profile.length-1&&y>profile[j][0])j++
+  const lo=profile[j-1],hi=profile[j],a=profile[max(0,j-2)],b=profile[min(profile.length-1,j+1)]
+  const d=hi[0]-lo[0],t=(y-lo[0])/d
+  function curve(k){
+   const l=(hi[k]-a[k])/(hi[0]-a[0]),r=(b[k]-lo[k])/(b[0]-lo[0])
+   return mix(lo[k],hi[k],t*t*(3-2*t))+d*t*(1-t)*((1-t)*l-t*r)
+  }
+  return [y,curve(1),curve(2),curve(3)]
+ })
+ function contour(x,y){
+  // A soft bridge and button nose, with a shallow recess under each brow.
+  return -.016*bell(x/.031)*bell((y-noseY)/.024)-.006*bell(x/.028)*bell((y+.093)/.066)
+   -cheek*bell((abs(x)-.249)/.115)*bell((y+.201)/.077)+.009*bell((abs(x)-.18)/.113)*bell((y-.007)/.128)
  }
- return [y,curve(1),curve(2),curve(3)]
-})
-function contour(x,y){
- // A soft bridge and button nose, with a shallow recess under each brow.
- return -.016*bell(x/.031)*bell((y+.136)/.024)-.006*bell(x/.028)*bell((y+.093)/.066)
-  -.021*bell((abs(x)-.249)/.115)*bell((y+.201)/.077)+.009*bell((abs(x)-.18)/.113)*bell((y-.007)/.128)
+ function depth(x,y){
+  const h=(y-rows[0][0])*sections/(rows[sections][0]-rows[0][0])
+  const k=Math.floor(h),a=rows[k],b=rows[k+1],f=h-k
+  const u=x/mix(a[1],b[1],f)
+  return mix(a[3],b[3],f)-mix(a[2],b[2],f)*sqrt(max(0,1-u*u))+contour(x,y)
+ }
+ return {rows,depth,contour,noseY}
 }
-function depth(x,y){
- const h=(y-rows[0][0])*sections/(rows[sections][0]-rows[0][0])
- const k=Math.floor(h),a=rows[k],b=rows[k+1],f=h-k
- const u=x/mix(a[1],b[1],f)
- return mix(a[3],b[3],f)-mix(a[2],b[2],f)*sqrt(max(0,1-u*u))+contour(x,y)
-}
+const rounded=skull(profile,.021),angular=skull(maleProfile,.012,-.17)
 
 // A fine grid with stable topology. Animate only the control surface, never
 // rebuild a geometry or material on a blink.
@@ -52,25 +64,33 @@ function patch(root,cols,lines,mat){
  root.add(mesh)
  return mesh
 }
-function skin(root,tone=0xffe8d3){
+function skin(root,tone=0xffe8d3,{customSkin,male,shape:{rows,contour,noseY}}){
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.69,emissive:0x9b705b})
+ // Scale the warm fill with the complexion, including in dim interiors.
+ const tint=new T.Color(tone),warm=new T.Color(0xf89876),shadow=new T.Color(0xb45850)
+ const glow=customSkin?tint.r:1
+ if(customSkin)material.emissive.multiply(tint)
  material.onBeforeCompile=shader=>{
+  shader.uniforms.blushScale={value:(.21+.79*glow)*(male?.72:1)}
   shader.vertexShader='varying vec2 cheekUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    cheekUV=uv;
-   if(position.z>-.15)cheekUV.y+=10.;
+   cheekUV.x+=10.*smoothstep(-.17,-.1,position.z);
   `)
-  shader.fragmentShader='varying vec2 cheekUV;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader='uniform float blushScale; varying vec2 cheekUV;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    float radius=length(cheekUV);
    float edge=max(.036,fwidth(radius));
    float blush=1.-smoothstep(.12,1.67+edge,radius);
-   outgoingLight=mix(outgoingLight,vec3(1.12,.14,.19),.46*blush);
+   outgoingLight=mix(outgoingLight,vec3(1.12,.14,.19)*blushScale,.46*blush*blushScale);
    #include <opaque_fragment>
   `)
  }
  const mesh=patch(root,128,sections,material)
  const geo=mesh.geometry,p=geo.attributes.position,colors=new Float32Array(3*p.count)
- const tint=new T.Color(tone),warm=new T.Color(0xf89876),shadow=new T.Color(0xb45850)
+ if(customSkin){
+  warm.multiply(tint)
+  shadow.multiply(tint)
+ }
  const jaw=[],cheek=[]
  rows.forEach(([y,w,d,z0],j)=>{
   for(let k=0;k<=128;k++){
@@ -80,16 +100,16 @@ function skin(root,tone=0xffe8d3){
    p.setXYZ(index,x,y,z)
    // Interpolate local cheek coordinates before shading to keep the
    // painted edges smooth as the cheek lifts and the jaw opens.
-   geo.attributes.uv.setXY(index,(u-.222)/.081,(y+.174+.105*(u-.222))/.045)
-   const cheekGlow=bell((u-.23)/.116)*bell((y+.17)/.074)*front
-   const nose=bell(x/.035)*bell((y+.15)/.022)*front
+   geo.attributes.uv.setXY(index,(u-.222)/.081,(y+(male?.201:.174)+.105*(u-.222))/.045)
+   const cheekGlow=bell((u-.23)/.116)*bell((y+(male?.199:.17))/.074)*front
+   const nose=bell(x/.035)*bell((y-noseY+.014)/.022)*front
    const lid=bell((u-.168)/.112)*bell((y-.06)/.059)*front
    const c=tint.clone().lerp(warm,.31*(1-front)+.22*cheekGlow+.30*nose)
    c.lerp(shadow,.23*lid+.36*smoothstep(y,.065,.24)+.31*(1-smoothstep(y,-.37,-.294)))
    c.lerp(warm,.09*cheekGlow)
-   const tip=bell((x-.006)/.013)*bell((y+.128)/.006)*front
-   c.g+=.41*tip
-   c.b+=.43*tip
+   const tip=bell((x-.006)/.013)*bell((y-noseY-.008)/.006)*front
+   c.g+=.41*tip*glow
+   c.b+=.43*tip*glow
    c.toArray(colors,3*index)
    jaw.push(0,-.018*(1-smoothstep(y,-.36,-.19)),.009*front*(1-smoothstep(y,-.34,-.22)))
    cheek.push(0,.005*cheekGlow,-.006*cheekGlow)
@@ -167,6 +187,30 @@ export function cornea(side,coordinates=false,irisColor=new T.Color(.13,.285,.53
     color+=vec3(1.6,1.96,2.18)*disc(gleam,.167);
     color+=vec3(.3,.83,.88)*disc(length(reflected+vec2(.53,.37)),.057);
     color+=vec3(.16,.33,.41)*exp(-abs(length(q+vec2(0.,.1))-.73)*49.)*light;
+    #elif defined MALE_EYES
+    // A dark upper reflection, a bright crescent below the pupil and
+    // two tapered reflections across the rim of the iris.
+    vec2 q=(pt.xy-vec2(.169*sideSign,-.079))/vec2(.086,.099)+vec2(gaze.x,-gaze.y);
+    float r=length(q);
+    vec2 reflected=q-vec2(gaze.x,-gaze.y)*.32;
+    vec3 ink=vec3(.006,.003,.004);
+    float pool=length(q-vec2(0.,.19));
+    float lit=smoothstep(.41,.96,pool)*(1.-smoothstep(.78,.986,r));
+    vec3 iris=irisColor*(.1+.94*lit)+vec3(.36,.32,.145)*pow(lit,3.);
+    iris+=.16*irisColor*exp(-pow(abs(r-.8)*13.,2.))*lit;
+    iris=mix(iris,ink,disc(length((q-vec2(0.,.115))*vec2(1.,.79)),.367*dilation));
+    float shade=reflected.y-.035+.104*reflected.x*reflected.x;
+    iris=mix(iris,ink+irisColor*.013,smoothstep(-.036,.005,shade));
+    iris=mix(iris,ink,smoothstep(.86,.995,r));
+    vec3 white=mix(vec3(1.,.979,.946),vec3(.45,.38,.43),smoothstep(.42,.82,st.y));
+    vec3 color=mix(white,iris,disc(r,1.));
+    vec2 spot=reflected-vec2(.46,.38);
+    spot.y-=.22*spot.x;
+    color=mix(color,vec3(1.13,1.09,1.05),disc(length(spot*vec2(.79,1.27)),.14));
+    vec2 glint=vec2(abs(reflected.x),reflected.y)-vec2(.61,-.595);
+    glint.y+=glint.x*.81;
+    float arc=length(glint*vec2(.85,2.1))-.28*glint.x;
+    color=mix(color,vec3(1.07),disc(arc,.159));
     #else
     // The upper lid shades the iris. Let the lower half pick up soft skylight.
     vec2 q=(pt.xy-vec2(.17*sideSign,-.069))/vec2(.073,.093)+vec2(gaze.x,-gaze.y);
@@ -190,12 +234,6 @@ export function cornea(side,coordinates=false,irisColor=new T.Color(.13,.285,.53
     float mask=disc(r,1.);
     vec3 white=mix(vec3(.99,.94,.9),vec3(.51,.36,.44),smoothstep(.57,1.,st.y));
     vec3 color=mix(white,iris,mask);
-    #ifdef SMALL_CATCHLIGHTS
-    float glint=length((reflected-vec2(-.42,.39))*vec2(.9,1.));
-    color+=vec3(.16,.18,.22)*exp(-glint*8.);
-    color=mix(color,vec3(1.1,1.06,1.),disc(glint,.105));
-    color+=vec3(.47,.52,.58)*disc(length(reflected-vec2(-.59,.13)),.054);
-    #else
     float halo=length((reflected-vec2(.15,.65))*vec2(.91,1.));
     color+=vec3(.21,.26,.33)*exp(-halo*6.);
     color=mix(color,vec3(1.,1.03,1.12),disc(halo,.122));
@@ -205,9 +243,8 @@ export function cornea(side,coordinates=false,irisColor=new T.Color(.13,.285,.53
     color+=vec3(.69,.81,.92)*disc(length(reflected+vec2(.65,.28)),.045);
     color+=vec3(.28,.36,.44)*disc(length(reflected+vec2(.37,.55)),.032);
     #endif
-    #endif
     gl_FragColor=vec4(color,1.);
-    #ifndef IRIS_COORDINATES
+    #if !defined(IRIS_COORDINATES) && !defined(MALE_EYES)
     // Let the white fade into the cheek and the inner corner.
     gl_FragColor.a=max(mask,.9*smoothstep(0.,.34,st.y)*smoothstep(.02,.41,st.x));
     #endif
@@ -255,29 +292,27 @@ const wingedLashes=Array.from({length:eyeColumns+1},(_,i)=>{
 })
 
 const smoothLashes=wingedLashes.map(({u,arc})=>({
- u,arc,reach:0,rise:(.021+.005*u)*arc
+ u,arc,reach:0,rise:(.023+.005*u)*arc**.67
 }))
 
-function eye(root,s,ink,brow,crease,irisColor,{older,shortLashes}){
- const lashProfile=shortLashes?smoothLashes:wingedLashes
+function eye(root,s,ink,brow,crease,irisColor,{older,male,shape:{depth}}){
+ const lashProfile=male?smoothLashes:wingedLashes
  if(older){
   for(const j of [0,1])stroke(root,crease,12)(t=>{
    const x=s*(.274+.054*t),y=-.121-.022*j+(.017-.018*j)*t*t
    return [x,y,depth(x,y)-.004,.0035*sin(PI*t)]
   })
  }
- const cols=eyeColumns,lines=26,center=.166,radius=.102
+ const cols=eyeColumns,lines=26,center=male?.17:.166,radius=male?.105:.102
  const eye=patch(root,cols,lines,cornea(s,false,irisColor))
- if(shortLashes){
-  eye.material.defines.SMALL_CATCHLIGHTS=1
-  eye.material.defines.PUPIL_RADIUS=.215
- }
+ if(male)eye.material.defines.MALE_EYES=1
  eye.material.transparent=true
  eye.material.depthWrite=false
  eye.material.forceSinglePass=true
  const positions=eye.geometry.attributes.position
  const arch=stroke(root,brow),fold=stroke(root,crease)
  const pinch=stroke(root,ink,20)
+ const rim=male?stroke(root,ink):null
  const lashes=patch(root,cols,3,ink).geometry.attributes.position
  return f=>{
   const shut=f.shut
@@ -286,15 +321,18 @@ function eye(root,s,ink,brow,crease,irisColor,{older,shortLashes}){
   const low=s<0?f.smirk:0
   const squeeze=f.resolve*.33+f.hurt*.45+low*.154+f.joy*.035
   const wide=.105*f.alarm-.035*f.curious
+  const closedLash=(male?.02:.017)+.01*f.hurt
   function edge(u,top){
    const arc=sqrt(max(0,1-u*u))
    // A high inner corner, an arch over the pupil and a lower outer corner.
    // Both edges share the same seam so the opening collapses on a blink.
    const seam=mix(-.063+.006*u+(-.017+.048*f.joy)*arc,-.064+.036*u+.008*arc,f.hurt)
-   const corner=-.056-.021*u
-   const y=top?corner+(.075*(1+wide-squeeze)+(.017+.025*f.resolve)*u)*arc**1.14:
-    corner+(-.102+.008*f.joy+.012*low-.01*f.alarm+.022*u)*arc**.84
-   return mix(seam,y,open)
+   // Apply the same expression to each resting lid shape.
+   const corner=male?-.074-.004*u:-.056-.021*u
+   const upper=(male?.082+.006*u:.075+.017*u)+.075*(wide-squeeze)+.025*f.resolve*u
+   const lower=(male?-.098+.004*u:-.102+.022*u)+.008*f.joy+.012*low-.01*f.alarm
+   const offset=top?upper*arc**(male?.81:1.14):lower*arc**(male?.46:.84)
+   return mix(seam,corner+offset,open)
   }
   function surface(x,y){
    const u=(s*x-center)/radius,v=(y+.069)/.111
@@ -315,12 +353,16 @@ function eye(root,s,ink,brow,crease,irisColor,{older,shortLashes}){
    // Follow the curvature of the cheek, even across the widest part.
    for(let j=0;j<=3;j++){
     const v=j/3,lx=x+s*reach*v*(.45+.55*open)
-    const ly=hi-.002*arc+v*mix((.017+.01*f.hurt)*arc,rise,open)
+    const ly=hi-.002*arc+v*mix(closedLash*arc,rise,open)
     lashes.setXYZ(j*(cols+1)+i,lx,ly,surface(lx,ly)-.005)
    }
   }
   positions.needsUpdate=eye.visible
   lashes.needsUpdate=true
+  if(rim)rim(t=>{
+   const u=-cos(PI*t),x=s*(center+radius*u),y=edge(u,false)
+   return [x,y,surface(x,y)-.004,.0033*sin(PI*t)**.55*open]
+  },eye.visible)
   // The cheek pushes up against a tightly shut lid during a wince.
   pinch(t=>{
    const u=-.76+1.57*t,x=s*(center+radius*u)
@@ -329,20 +371,22 @@ function eye(root,s,ink,brow,crease,irisColor,{older,shortLashes}){
   },shut>.7&&f.hurt>0)
   fold(t=>{
    const u=1.13*t-.93,x=s*(center+radius*u)
-   const gap=shortLashes?.023+.01*t:.034+.02*t
+   const gap=male?.023+.012*t:.034+.02*t
    const y=edge(u,true)+mix(gap,.006+.02*t,shut)
    return [x,y,depth(x,y)-.004,.0026*sin(PI*t)]
   })
   arch(t=>{
-   const x=s*(.072+.174*t-.021*f.hurt*(1-t))
-   const y=.109+.022*sin(PI*(t+.04))+.006*t+.026*f.alarm+.017*f.curious+.038*lift-.012*low
+   const x=s*((male?.059+.208*t:.072+.174*t)-.021*f.hurt*(1-t))
+   const base=(older?.121:male?.078:.109)+.022*sin(PI*(t+.04))+.006*t
+   const y=base+.026*f.alarm+.017*f.curious+.038*lift-.012*low
      +(.051*f.resolve-.02*f.alarm)*(t-.78)-.013*shut+f.hurt*(.024-.092*t-.023*sin(PI*t))
-   return [x,y,depth(x,y)-.007,.0006+(older?.014:.005+.004*f.hurt)*sin(PI*t)**.64*(1.2-.52*t)]
+   const weight=male?((older?.019:.014)+.004*f.hurt)*(1.32-.96*t):(.005+.004*f.hurt)*(1.2-.52*t)
+   return [x,y,depth(x,y)-(male?.008:.007),.0006+weight*sin(PI*t)**.64]
   })
  }
 }
 
-function mouth(root){
+function mouth(root,{depth,noseY},tone=0xffe8d3){
  const cols=44,lines=16
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,uniforms:{open:{value:0},joy:{value:0},hurt:{value:0}},vertexShader,
@@ -364,11 +408,11 @@ function mouth(root){
  })
  const lips=patch(root,cols,lines,mat)
  const p=lips.geometry.attributes.position
- const highlight=stroke(root,new T.MeshBasicMaterial({color:0xffccaa,side:T.DoubleSide}),16)
+ const highlight=stroke(root,new T.MeshBasicMaterial({color:new T.Color(0xffccaa).multiplyScalar(new T.Color(tone).r),side:T.DoubleSide}),16)
  return f=>{
-  const {part,smile,width,smirk}=f
+  const {part,smirk,smile,width}=f
   const h=.005+(.111+.029*f.joy)*part
-  const y0=-.214+.025*part-.006*smile
+  const y0=noseY-.078+.025*part-.006*smile
   mat.uniforms.open.value=smoothstep(part,0,.19)
   mat.uniforms.joy.value=f.joy
   mat.uniforms.hurt.value=f.hurt
@@ -395,12 +439,22 @@ function mouth(root){
 }
 
 export function createFace(head,scale,tone,irisColor,features={}){
- const {older}=features
+ const {older,male}=features
+ const shape=male?angular:rounded
  const root=new T.Group()
  root.scale.setScalar(scale)
  head.add(root)
  const matte=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide})
- const colors=[matte(0x372433),matte(older?0x675964:0x56222a),matte(older?0x964e3d:0xc36c63),irisColor,features]
- const parts=[skin(root,tone),eye(root,-1,...colors),eye(root,1,...colors),mouth(root)]
- return face=>{for(const update of parts)update(face)}
+ const model={...features,shape}
+ const colors=[matte(male?0x190e18:0x372433),matte(older?0x554c59:male?0x281824:0x56222a),
+  matte(older?0x964e3d:0xc36c63),irisColor,model]
+ const parts=[skin(root,tone,model),eye(root,-1,...colors),eye(root,1,...colors),
+  mouth(root,shape,features.customSkin?tone:undefined)]
+ function animate(face){for(const update of parts)update(face)}
+ animate.dispose=()=>{
+  const materials=new Set()
+  root.traverse(m=>{if(m.material)materials.add(m.material)})
+  for(const material of materials)material.dispose()
+ }
+ return animate
 }

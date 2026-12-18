@@ -14,6 +14,15 @@ export function synth(seconds,sample){
  }
  return data
 }
+function mew(){
+ let phase=0
+ return synth(.39,t=>{
+  const u=t/.39
+  const arch=sin(u*Math.PI)
+  phase+=tau/rate*(548+224*sin(Math.PI*u**.67)-148*u+7*sin(46*t))
+  return .46*arch**.72*(sin(phase)+.39*sin(2*phase)+.23*arch*sin(3*phase))
+ })
+}
 function bark(){
  let phase=0,breath=0,noise=0
  return synth(.235,(t,n)=>{
@@ -115,7 +124,7 @@ export function samples(){
  const landing=rush(.13,.11,.014)
  return {
   ...monsterSamples(),
-  roar:echo(dragonRoar(rate)),bark:bark(),woof:woof(),fire:rush(1.85,.031,.15),
+  roar:echo(dragonRoar(rate)),bark:bark(),woof:woof(),mew:mew(),fire:rush(1.85,.031,.15),
   sniff:rush(.137,.43,.073),silk:rush(.294,.19,.091),
   clasp:synth(.205,(t,n)=>.52*(sin(tau*t*682)+.46*sin(tau*t*1871)+.37*n)*exp(-31*t)),
   door:woodenDoor(),
@@ -124,10 +133,12 @@ export function samples(){
   bird:synth(.21,t=>.42*sin(t*tau*(1820+710*t+45*sin(52*t)))*sin(Math.PI*t/.21)),
   bell:synth(3.7,t=>[293,586,882,1172,1567].reduce((v,f,i)=>v+.21*sin(tau*f*t)*exp(-t*(1.25+i*.52)),0)),
   hurt:synth(.52,(t,n)=>.56*(sin(tau*t*(114-85*t))+.39*n)*exp(-7*t)),
+  glass:echo(synth(1.56,t=>.42*(1-exp(-95*t))*exp(-3*t)*
+   (sin(tau*587.33*t)+.32*sin(tau*1177*t)+.16*sin(tau*1754*t)*exp(-6*t)))),
   chime:synth(.62,t=>.56*(sin(tau*523*t)+.38*sin(tau*1046*t))*exp(-8*t))
  }
 }
-export function soundscape(){
+export function soundscape(character={}){
  let speech,pending
  let ctx,master,music,lastLevel,muted=false,wasFiring=false,step=0,jumping=false,wing=0,birds=2
  let nextSniff=0,lastWoof=0,lastCall=-1,filter,pan,flightBus,inhaling=false,draw=0
@@ -137,6 +148,7 @@ export function soundscape(){
  function play(name,gain=1,speed=1,delay=0,bus=master,side=0){
   if(!ctx||muted)return
   const source=ctx.createBufferSource(),volume=ctx.createGain()
+  if(character.pet&&(name==='bark'||name==='woof'))name='mew'
   source.buffer=buffers[name];source.playbackRate.value=speed
   volume.gain.value=gain
   source.connect(volume)
@@ -270,6 +282,13 @@ export function soundscape(){
    }
    if(type==='door')return play('door',.33)
    if(type==='info')return
+   // The opening theme’s D, F sharp and A. The answer rings an octave higher.
+   if(type==='note'||type==='answer'){
+    const pitch=2**([0,4,7][i]/12)
+    play('glass',type==='note'?.58:.32,pitch)
+    if(type==='answer')play('glass',.21,pitch*2,.045)
+    return
+   }
    if(type==='toll')return play('bell',.95)
    if(type==='damage')return play('hurt',.78)
    if(type==='bell'){

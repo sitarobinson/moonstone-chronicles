@@ -1,6 +1,6 @@
 # Moonstone Chronicles
 
-Follow a traveler and her dog, Toto, across four regions to recover the stolen Moonstone. When Lio recognizes her father’s journal, he hands her an unfinished map. Each path you explore fills in another part of it.
+Travel with Toto across four regions to recover the stolen Moonstone. When Lio recognizes your father’s journal, he hands you an unfinished map. Chart the paths as you go and listen for the three notes in the journal.
 
 ![The traveler and Toto on the road to the Temple of Dawn in Sunvale](Previews/Village.png)
 
@@ -19,16 +19,17 @@ npm start
 
 The server opens [the game](http://127.0.0.1:5173/) in your browser. If port 5173 is busy, use the address printed in the terminal. To use a preview link on another port, append its query string, such as `?studio=wisp`, to that address. Stop the server with **Ctrl+C**.
 
-Reloading or pressing **R** starts a new adventure. Your progress lasts for the current session.
+Choose **Customize character** before **Begin story**, or open [the character creator](http://127.0.0.1:5173/?creator) directly. Each traveler has three hairstyles and five outfits. Pick hair, eye, skin and outfit colors, then choose a dog or cat for Toto and a collar color. Drag the preview to turn the models.
+
+In **Gear**, choose silk, leather or armored gloves. **Match outfit** keeps the sword grip, sheath, boots and cuffs in sync with your outfit, including changes at Mira’s shop. Pick a swatch to give the gear its own color.
+
+**Reset to default** keeps Hero or Heroine selected and restores the original colors, clothes and companion. **Save character** remembers your choices in this browser’s local storage. Use **Esc → Customize character** to edit them during play. Reloading or pressing **R** starts a new adventure with your saved character. Quest progress lasts for the current session.
 
 Open **Esc → Music player** to [listen to all five tracks](http://127.0.0.1:5173/?music) and adjust music separately from sound effects. The game synthesizes the score locally. The introduction and Sunvale conversations have captions and offline voices.
 
 ## Opening cinematic
 
-https://github.com/user-attachments/assets/66608dbd-f92e-4f9b-a408-9d54bab557d6
-
-
-
+[Watch the opening cinematic (MP4, 1 min 12 sec)](Previews/intro-web.mp4)
 
 [Replay the introduction on the local server](http://127.0.0.1:5173/?intro) or choose **Begin story** on your first visit. Press **Space** to advance or **Esc** to skip.
 
@@ -44,7 +45,7 @@ Follow the traveler and Toto from Sunvale to Cloudspire. Defeating each of the f
 | [![Giant lily pads branching across Lotus Delta](Previews/LotusDelta.png)](Previews/LotusDelta.png) | **Lotus Delta** · Crossing<br>Explore both branches of the lily pad trail. Step on both pink seed beds to grow the last bridge to Orchid Wilds. |
 | [![Rain falling on the fork in the trail through Orchid Wilds](Previews/OrchidWilds.png)](Previews/OrchidWilds.png) | **Orchid Wilds** · Region 3<br>Defeat the Orchid Wisps in the southwest and northeast ruins to open the Rain Temple. Take the west trail into the mountains. |
 | [![Snow falling over the icy stone bridges at Frostwind Pass](Previews/FrostwindPass.png)](Previews/FrostwindPass.png) | **Frostwind Pass** · Crossing<br>Take the left bridge first. Follow the icy bridges back to the middle, then head north toward Cloudspire. |
-| [![The traveler and Toto arriving among the snowy pines and blue crystals of Cloudspire](Previews/Cloudspire.png)](Previews/Cloudspire.png) | **Cloudspire** · Region 4<br>Light the beacons on both ridges and climb to the Sky Temple. Defeat the Aurora Lynx and claim the Moonstone at the altar. |
+| [![The traveler and Toto arriving among the snowy pines and blue crystals of Cloudspire](Previews/Cloudspire.png)](Previews/Cloudspire.png) | **Cloudspire** · Region 4<br>Light the beacons on both ridges and climb to the Sky Temple. Listen for a familiar tune as you explore. |
 
 Press **V** and choose another region you’ve visited to travel straight to its entrance with Toto.
 
@@ -117,7 +118,7 @@ Each temple stays locked until you explore its region. Use **V** to scout routes
 | Sunvale | Search the cottages for three sunstones. | Step on seals in spark order. | Flick & Flare pursue you together. | Dodge Sunplume’s circles. The bell rings on victory. |
 | Gloamwood | Light the grove flowers with **E**, from one spark to three. | **E** flips a lamp and its neighbours. Light all three. | Wickmask relocates after a hit. | Nightglass alternates rings and circles. |
 | Orchid Wilds | Hunt the Orchid Wisps at two jungle ruins. Get a clear line of sight. | Use **E** to draw fresh water for each dry orchid and water it. | Dewbell casts pollen rings from her roots. | Dodge Mossfang’s crossing lanes diagonally. |
-| Cloudspire | Find both ridge beacons and light them with **E**. | Jump with **Space** and land on each chime pad. | Rimeclad alternates crossing lanes and rings. | The Aurora Lynx uses all three patterns. Claim the Moonstone at the altar. |
+| Cloudspire | Find both ridge beacons and light them with **E**. | Jump with **Space** and land on each chime pad. | Rimeclad alternates crossing lanes and rings. | The Aurora Lynx uses all three patterns. Check the altar after the battle. |
 
 Touching a living monster costs half a heart. You have 0.9 seconds after a hit to move clear before you can take damage again. Walk through open doorways to change rooms. **F** targets the nearest visible enemy in front of you within 10 metres. Move off red markings, jump as they fill or use the sword for temporary protection. The centre of a ring is safe. Defeat sends you back to the current room or region entrance. Restarting or reloading clears the adventure.
 
@@ -143,8 +144,8 @@ Open the [studio](http://127.0.0.1:5173/?studio) to preview the game models on a
 
 | Character | Try this |
 | --- | --- |
-| Heroine | Pause [Ouch!](http://127.0.0.1:5173/?studio=ouch) at 0.82 seconds to see her wince. Try [Ward](http://127.0.0.1:5173/?studio=draw) at half speed or [inspect the hairstyle from behind](http://127.0.0.1:5173/?studio=back). |
-| [Toto](http://127.0.0.1:5173/?studio=toto) · **T** | Watch [Sniff](http://127.0.0.1:5173/?studio=sniff) or switch between Stand, Sit and Woof. |
+| Traveler | Pause [Ouch!](http://127.0.0.1:5173/?studio=ouch) at 0.82 seconds to see her wince. Try [Ward](http://127.0.0.1:5173/?studio=draw) at half speed or [inspect the hairstyle from behind](http://127.0.0.1:5173/?studio=back). |
+| [Toto](http://127.0.0.1:5173/?studio=toto) · **T** | Watch [Sniff](http://127.0.0.1:5173/?studio=sniff) or switch between Stand, Sit and Woof or Meow. |
 | [Dragon](http://127.0.0.1:5173/?studio=dragon) · **D** | Select Roll, Loop or Land. In Flight, **Fly back** skips to the return pass. |
 | [Monsters](http://127.0.0.1:5173/?studio=monsters) · **B** | Inspect roaming monsters, [temple rivals](http://127.0.0.1:5173/?studio=flick-flare) and [guardians](http://127.0.0.1:5173/?studio=sunplume). Scrub an attack to see its windup. |
 | [Shopkeepers](http://127.0.0.1:5173/?studio=shopkeepers) · **S** | Watch [Pip](http://127.0.0.1:5173/?studio=pip) roll dough, [Fern](http://127.0.0.1:5173/?studio=fern) fill a bottle or [Bram](http://127.0.0.1:5173/?studio=bram) pick apples. |

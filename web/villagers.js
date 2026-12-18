@@ -9,7 +9,7 @@ import {brewing,gardenPose} from './brewing.js'
 import {orchard,pickingPose} from './harvest.js'
 import {partyDress,bow} from './wardrobe.js'
 import {batch} from './batch.js'
-import {hairFinish} from './hair.js'
+import {hairFinish,hairLocks,sidePart} from './hair.js'
 import {worktable} from './display.js'
 
 const {sin,cos,PI}=Math
@@ -41,42 +41,59 @@ function flower(parent,x,y,z){
  }
  puff(bud,gold,0,0,-.04,.069)
 }
-function hairstyle(head,locks,i,hair,accent,coat){
- puff(locks,hair,0,.1,.134,.46,.47,.385)
- puff(locks,hair,0,.335,.018,.449,.24,.406)
- for(let j=-3;j<=3;j++){
-  const x=j*.105
-  const lock=puff(locks,j%2?hair:new T.Color(hair).multiplyScalar(1.35),x,.32-.012*j*j,-.358+.013*j*j,
-   .111,.146+.032*cos(j+i),.11)
-  lock.rotation.z=.45*sin(i+j*.6)+.24
- }
+function croppedHair(locks,hair,older){
+ const color=new T.Color(hair)
+ const lock=hairLocks(locks,color,{detail:23})
+ const temple=older?hairLocks(locks,new T.Color(0xb4b0bd),{detail:23}):lock
+ // Keep the top tucked under the brim, with the ends free at the nape.
+ puff(locks,hair,0,.091,.085,.418,.387,.387)
+ sidePart(lock,{hat:true,glasses:older,shaggy:!older})
  for(const s of [-1,1]){
-  puff(locks,hair,s*.393,.101,-.097,.084,.23,.16).rotation.z=s*.16
-  if(i===0){
-   for(let j=0;j<6;j++)puff(locks,hair,s*(.41+.063*sin(j)),.095-.065*j,.08+.12*cos(j),.124)
-  }else if(i>=4){
-   puff(locks,hair,s*.389,-.043,.041,.114,.207,.158)
-  }else if(i===3){
-   puff(locks,hair,s*.434,.31,.08,.237,.244,.221)
-   for(let j=0;j<5;j++){
-    const a=j*1.257
-    puff(locks,hair,s*.445+.094*sin(a),.322+.101*cos(a),-.043,.115)
+  lock([[.198*s,.323,-.133],[.374*s,.246,-.153],[.452*s,.137,-.072],[.525*s,.062,-.015]],.106,0x712464)
+  temple([[.308*s,.274,-.074],[.383*s,.18,-.178],[.391*s,.033,-.177],[.338*s,-.153,-.166]],.086,0x873578)
+  temple([[.356*s,.228,-.015],[.442*s,.087,-.076],[.452*s,-.029,.003],[.482*s,-.073,.089]],.067,0x6d245c)
+  lock([[.33*s,.255,-.085],[.401*s,.164,-.145],[.483*s,.101,-.094],[.549*s,.129,-.057]],.079,0x873578)
+  lock([[.342*s,.244,.084],[.436*s,.082,.125],[.47*s,-.042,.21],[.512*s,-.047,.288]],.092,0x823373)
+ }
+ for(let j=-6;j<=6;j++){
+  const a=.259*j,x=sin(a),z=cos(a),flick=sin(1.98*j)
+  lock([[x*.195,.402,.125+z*.14],[x*.383,.284,.103+z*.36],[x*.45,.107,.088+z*.42],
+   [x*.425,-.052,.102+z*.406],[x*.424+.063*flick,-.12-.13*z-.027*flick,.081+z*.399]],
+   .111,0x712464,{flat:.78,drape:true})
+ }
+}
+function hairstyle(head,locks,i,hair,accent,coat){
+ if(i===1||i===5)croppedHair(locks,hair,i===1)
+ else{
+  puff(locks,hair,0,.1,.134,.46,.47,.385)
+  puff(locks,hair,0,.335,.018,.449,.24,.406)
+  for(let j=-3;j<=3;j++){
+   const x=j*.105
+   const lock=puff(locks,j%2?hair:new T.Color(hair).multiplyScalar(1.35),x,.32-.012*j*j,-.358+.013*j*j,
+    .111,.146+.032*cos(j+i),.11)
+   lock.rotation.z=.45*sin(i+j*.6)+.24
+  }
+  for(const s of [-1,1]){
+   puff(locks,hair,s*.393,.101,-.097,.084,.23,.16).rotation.z=s*.16
+   if(i===0){
+    for(let j=0;j<6;j++)puff(locks,hair,s*(.41+.063*sin(j)),.095-.065*j,.08+.12*cos(j),.124)
+   }else if(i===4){
+    puff(locks,hair,s*.389,-.043,.041,.114,.207,.158)
+   }else if(i===3){
+    puff(locks,hair,s*.434,.31,.08,.237,.244,.221)
+    for(let j=0;j<5;j++){
+     const a=j*1.257
+     puff(locks,hair,s*.445+.094*sin(a),.322+.101*cos(a),-.043,.115)
+    }
+    bow(head,s*.435,.29,-.167,accent,.65)
+    puff(locks,hair,s*.421,-.067,-.119,.091,.212,.094).rotation.z=-s*.22
+   }else{
+    for(let j=0;j<8;j++){
+     const w=.127-.007*j
+     puff(locks,hair,s*(.43+.046*sin(j*2)),.072-.076*j,.055-.031*j,w,w*1.3,w)
+    }
+    flower(head,s*.415,-.39,-.255)
    }
-   bow(head,s*.435,.29,-.167,accent,.65)
-   puff(locks,hair,s*.421,-.067,-.119,.091,.212,.094).rotation.z=-s*.22
-  }else if(i===1){
-   // Swept silver temples and short sideburns beneath the cap.
-   puff(locks,0x97949e,s*.379,.111,-.164,.092,.216,.136).rotation.z=s*.22
-   puff(locks,0xd7d5d6,s*.365,.127,-.217,.06,.164,.103).rotation.z=s*.31
-   puff(locks,0xaaa7b0,s*.38,-.044,-.142,.048,.112,.079).rotation.z=-s*.17
-   mesh(head,new T.TorusGeometry(.157,.013,8,36),gold,s*.174,-.048,-.446)
-   limb(head,gold,[s*.33,-.04,-.446],[s*.414,.005,0],.011)
-  }else{
-   for(let j=0;j<8;j++){
-    const w=.127-.007*j
-    puff(locks,hair,s*(.43+.046*sin(j*2)),.072-.076*j,.055-.031*j,w,w*1.3,w)
-   }
-   flower(head,s*.415,-.39,-.255)
   }
  }
  if(i===0){
@@ -89,14 +106,18 @@ function hairstyle(head,locks,i,hair,accent,coat){
   puff(head,cream,0,.69,0,.434,.207,.434)
   flower(head,-.275,.439,-.463)
  }else if(i===1){
+  for(const s of [-1,1]){
+   mesh(head,new T.TorusGeometry(.157,.011,10,60),gold,s*.174,-.068,-.446).scale.y=.9
+   limb(head,gold,[s*.33,-.062,-.446],[s*.414,.005,0],.011)
+  }
   for(let j=-2;j<=2;j++){
    const tuft=puff(locks,j%2?0xbab7be:0xd5d2d3,j*.055,-.337+.009*j*j,-.315+.01*j*j,.064,.092-.008*Math.abs(j),.084)
    tuft.rotation.z=-j*.21
   }
-  limb(head,gold,[-.027,-.04,-.446],[.027,-.04,-.446],.011)
-  const cap=group(head,.031,.45,0)
+  limb(head,gold,[-.027,-.06,-.446],[.027,-.06,-.446],.011)
+  const cap=group(head,.023,.477,0)
   cap.rotation.z=-.17
-  cyl(cap,accent,0,-.041,0,.497,.47,.095,32)
+  cyl(cap,accent,0,-.041,0,.507,.493,.095,48)
   puff(cap,coat,.053,.092,0,.595,.216,.54)
   puff(cap,gold,.084,.31,0,.061)
   for(let j=0;j<6;j++)puff(cap,cream,-.38-j*.031,.13+j*.05,-.32,.063,.114-j*.009,.034).rotation.z=.75
@@ -335,7 +356,7 @@ function dress(torso,i,coat,accent){
  else flower(torso,0,1,-.39)
 }
 
-function villager(scene,person,i,harvest,fixtures=scene){
+function villager(scene,person,i,harvest,fixtures=scene,character){
  const studio=fixtures!==scene
  const {x,z}=person
  const [coat,accent,hair,skin]=colors[i]
@@ -351,7 +372,7 @@ function villager(scene,person,i,harvest,fixtures=scene){
  hairstyle(head,locks,i,hair,accent,coat)
  for(const s of [-1,1]){
   puff(head,skin,s*.37,-.116,-.042,.059,.084,.054)
-  puff(head,gold,s*.389,-.194,-.083,.031,.047,.031)
+  if(!outfit)puff(head,gold,s*.389,-.194,-.083,.031,.047,.031)
   const leg=group(root,s*.18,.715,0)
   legs.push(leg)
   if(outfit)trouserLeg(leg,outfit)
@@ -382,11 +403,11 @@ function villager(scene,person,i,harvest,fixtures=scene){
   tools.rotation.y=PI
   tools.visible=false
  }
- const work=[bakery,cartography,brewing.bind(null,fixtures),sewing,reception,harvest][i](tools,...hands,studio)
+ const work=[bakery,cartography,brewing.bind(null,fixtures,character),sewing,reception,harvest][i](tools,...hands,studio)
  const eyeColor=new T.Color([0xff971a,0x448aff,0x34dc52,0xba62ed,0x24c2bd,0x885631][i])
  const face=createFace(head,1,skin,eyeColor,{
   older:person.name==='Lio',
-  shortLashes:person.name==='Lio'||person.name==='Bram'
+  male:person.name==='Lio'||person.name==='Bram'
  })
  let posed=false
  return (g,cam,talking,action)=>{
@@ -492,7 +513,7 @@ export function createShopPreview(scene){
   return pose(g,null,null,action)
  }
 }
-export function createVillagers(scene){
+export function createVillagers(scene,character){
  const gardenBeds=group(scene)
  for(const x of beds){
   const z=neighbors[2].z+.64
@@ -505,6 +526,6 @@ export function createVillagers(scene){
  }
  batch(gardenBeds,()=>finish)
  const harvest=orchard(scene)
- const cast=neighbors.map((person,i)=>villager(scene,person,i,harvest))
+ const cast=neighbors.map((person,i)=>villager(scene,person,i,harvest,scene,character))
  return (g,cam,talking)=>cast.forEach(update=>update(g,cam,talking))
 }
