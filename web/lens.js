@@ -47,7 +47,8 @@ export function lens(renderer,scene,camera){
    vec2 direction=vec2(1.,0.);
    mat2 rot=mat2(.36236,.93204,-.93204,.36236);
    float scale=overhead?.004:min(.025,.098/max(z,1.));
-   for(int j=0;j<5;j++){
+   // Clear depth belongs to the sky and needs no contact shading.
+   if(z<nearFar.y*.999)for(int j=0;j<5;j++){
     vec2 off=unit*direction*(.52+float(j)*.249)*scale;
     float l=z-metres(v-off),r=z-metres(v+off);
     float dl=l*(1.-smoothstep(.14,.87,abs(l)));

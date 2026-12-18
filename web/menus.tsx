@@ -1,4 +1,5 @@
 import {Fragment,useState} from 'react'
+import {SkyPanel,type SkyProps} from './components/SkyPanel.tsx'
 import {Choice,screen} from './ui.tsx'
 import {roster} from './regions.ts'
 import {tracks} from './score.js'
@@ -7,14 +8,15 @@ import {replies} from './neighbors.js'
 
 type Action=()=>void
 type Select=(index:number)=>void
-type Pause={muted:boolean,resume:Action,customize:Action,sound:Action,music:Action,controls:Action,restart:Action}
-function PauseMenu({muted,resume,customize,sound,music,controls,restart}:Pause){
+type Pause={muted:boolean,resume:Action,customize:Action,sound:Action,sky:Action,music:Action,controls:Action,restart:Action}
+function PauseMenu({muted,resume,customize,sound,sky,music,controls,restart}:Pause){
  return <>
   <h2>Moonstone Chronicles</h2>
   <p><button id="resume" onClick={resume}>Resume adventure</button></p>
   <p><button id="editTraveler" onClick={customize}>Customize character</button></p>
   <p><button id="sound" onClick={sound}>Sound {muted?'off':'on'}</button></p>
   <p><button id="albumOpen" onClick={music}>Music player</button></p>
+  <p><button id="lookSky" onClick={sky}>Sky &amp; location</button></p>
   <p><button id="guide" onClick={controls}>Controls</button></p>
   <p><button id="restart" onClick={restart}>Restart adventure</button></p>
  </>
@@ -112,7 +114,7 @@ function Journal({place,task,progress,entry,done,count,visited,found,bosses}:Jou
 function Controls(){
  return <>
   <h2>Controls</h2>
-  <p>WASD or Arrow Keys to move<br/>A/D to step sideways · ← → to turn<br/>Shift to run · Space to jump · Drag to look<br/>E to interact · F for Sword<br/>B for Star Bomb · H for red potion<br/>C or hold right click for a close-up<br/>V for maps · Select another visited region to fast travel · J for quests<br/>M for sound · Esc to pause · R to restart</p>
+  <p>WASD or Arrow Keys to move<br/>A/D to step sideways · ← → to turn<br/>Shift to run · Space to jump · Drag to look<br/>E to interact · F for Sword<br/>B for Star Bomb · H for red potion<br/>C or hold right click for a close-up<br/>V for maps · Select another visited region to fast travel · J for quests<br/>Y for local sky · M for sound · Esc to pause · R to restart</p>
   <p>On touchscreens, drag on the left to walk and on the right to look. Tap an action to use it.</p>
   <p>Tap F or Sword to strike the nearest visible enemy ahead within 10 m. Hold to spin and hit nearby enemies on all sides. Touching a monster costs half a heart. The sword grants 3 seconds of protection once every 5 seconds. A Star Bomb hits all visible enemies within 5 m. Buy red potions at Wildmint Apothecary.</p>
  </>
@@ -124,6 +126,7 @@ export function createMenus(element:HTMLElement){
   clear:()=>render(null),
   pause:(props:Pause)=>render(<PauseMenu {...props}/>),
   controls:()=>render(<Controls/>),
+  sky:(props:SkyProps)=>render(<SkyPanel {...props}/>),
   music:(props:Album)=>render(<Music {...props}/>),
   journal:(props:JournalPage)=>render(<Journal {...props}/>),
   tailor:(props:Fitting)=>render(<Tailor {...props}/>),

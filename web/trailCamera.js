@@ -101,6 +101,7 @@ export function trailCamera(camera,g,close,boom,front,dt){
   aim+=smoothstep(facing,.03,.78)*active*(2.61+.53*smoothstep(x*dx+z*dz,3,8))
  }
  camera.lookAt(p.x+ahead*dx,groundY+aim,p.z+ahead*dz)
+ if(exploring)camera.rotateX(Math.max(0,-g.pitch-.29)*1.35)
  const wide=camera.aspect<1?73:55
  const fit=2*Math.atan(2.25/distance)*180/Math.PI
  camera.fov=lerp(wide,MathUtils.clamp(fit,wide,82),view)

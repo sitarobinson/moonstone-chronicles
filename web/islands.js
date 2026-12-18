@@ -1,7 +1,7 @@
 import {
- AdditiveBlending,BackSide,BufferGeometry,CircleGeometry,Color,DataTexture,DoubleSide,
+ AdditiveBlending,BufferGeometry,CircleGeometry,DataTexture,DoubleSide,
  Float32BufferAttribute,Fog,LineSegments,MathUtils,MeshBasicMaterial,MeshStandardMaterial,Points,
- PointsMaterial,RingGeometry,ShaderMaterial,SphereGeometry,TorusGeometry,Vector2,Vector3
+ PointsMaterial,RingGeometry,ShaderMaterial,TorusGeometry,Vector2,Vector3
 } from 'three'
 import {sceneCache,releaseScene} from './streaming.ts'
 import {group,box,orb,cyl,mesh,limb,sharedPrimitives} from '../world.js'
@@ -17,7 +17,7 @@ import {moonstone} from './moonstone.js'
 import {templeBeast,orchidWisp} from './templeBeasts.js'
 import {bramblecap} from './bramblecap.js'
 import {splasher,mistwing} from './splashers.js'
-import {origin,joinDistance,gate,trailOffsets,trailheads,boundary,blooms,altar,shrine,flashTime,islands,summit,beacons,keeps,entrance,innerGate,stations,landing,guardianScale,guardianHeight} from './reaches.js'
+import {origin,joinDistance,gate,trailOffsets,trailheads,boundary,blooms,altar,shrine,flashTime,islands,summit,beacons,keeps,entrance,innerGate,stations,guardianScale,guardianHeight} from './reaches.js'
 
 const {PI,cos,sin}=Math
 const gold=0xffc45a,night=0x242043,stone=0x485884,ivory=0xffefc3
@@ -214,10 +214,10 @@ function trailGate(parent,i){
 }
 
 const palettes=[
- [0x753c34,0xe8a052,0xffd14c,0x583055],
- [0x211c46,0x524384,0x83fffb,0x201741],
- [0x216449,0x87b753,0xffbb4b,0x337c7e],
- [0x516d97,0xdaeeff,0x72f6ff,0x94c8ec]
+ [0x753c34,0xe8a052,0xffd14c],
+ [0x211c46,0x524384,0x83fffb],
+ [0x216449,0x87b753,0xffbb4b],
+ [0x516d97,0xdaeeff,0x72f6ff]
 ]
 const lights=palettes.map(p=>lamp(p[2]))
 function randomStream(){
@@ -526,9 +526,7 @@ export function createIslands(scene,village=group(scene),renderer){
  const dust=new Points(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(motes,3)),new PointsMaterial({color:0xffeb8c,size:.32,map:halo,transparent:true,depthWrite:false,blending:AdditiveBlending}))
  const rain=orchidRain(time)
  root.add(dust,rain)
- const sky=mesh(root,new SphereGeometry(96,32,16),new MeshBasicMaterial({side:BackSide,fog:false}))
- sky.castShadow=sky.receiveShadow=false
- const normalFog=scene.fog,normal=normalFog.color.clone(),density=normalFog.density
+ const normalFog=scene.fog,density=normalFog.density
  const mist=new Fog(0,8,17)
  function* build(place,land){
   const {area,kind}=place
@@ -570,7 +568,7 @@ export function createIslands(scene,village=group(scene),renderer){
  update.clear=sheets.clear
  update.resources=sheets.resources
  return update
- function update(g,camera,story){
+ function update(g,camera,story,sky){
   sheets.begin()
   const r=g.reaches,t=g.t,i=r.area,route=g.passage
   time.value=t
@@ -600,7 +598,6 @@ export function createIslands(scene,village=group(scene),renderer){
    mist.near=depth+1
    mist.far=depth+15
    if(sunvale){
-    mist.color.copy(normal)
     mist.far+=95*MathUtils.smoothstep(g.pos.distanceTo(r.trailhead),2,15)
    }
    scene.fog=mist
@@ -690,14 +687,10 @@ export function createIslands(scene,village=group(scene),renderer){
    const sides=[-z,shrine-x,z,x-shrine]
    current.userData.walls.forEach((wall,j)=>wall.visible=camera.isOrthographicCamera||sides[j]<9.6)
   }
-  throughDoor(g,camera,current,dawn,village,sheet)
+  throughDoor(g,camera,current,dawn,village,sheet,sky)
   if(story)sheets.finish(story.next,4)
   else sheets.finish(upcoming(g),r.active?3:0)
-  if(!r.active){scene.fog.color.copy(normal);return}
-  sky.material.color.setHex(r.temple?0x100e20:r.road?r.road.sky:palettes[i][3])
-  if(r.road)sky.material.color.lerp(i?new Color(palettes[i][3]):normal,MathUtils.smoothstep(g.pos.z,12,landing.z))
-  if(r.road)sky.material.color.lerp(new Color(palettes[i+1][3]),MathUtils.smoothstep(-g.pos.z,11,20.8))
-  scene.fog.color.copy(sky.material.color)
+  if(!r.active)return
   const climate=r.road?i+1:i
   rain.visible=i===2&&!r.road&&!r.temple&&!camera.isOrthographicCamera
   dust.visible=i!==2||!!r.road

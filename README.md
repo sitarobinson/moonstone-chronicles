@@ -82,8 +82,15 @@ Search the six cottages for three hidden sunstone chests. Press **E** to open a 
 | **B** | Use a Star Bomb to hit visible enemies within five metres. Recharges in eight seconds. |
 | H | Drink a purchased red potion |
 | **V**, J | World and local maps, journal |
+| **Y** | Local sky, moon phase and lighting previews |
 | Esc, ?, M | Pause or close a panel, show controls, toggle sound |
 | **R** | Restart immediately, including from a paused game |
+
+## Local sky
+
+All four regions and the three crossings follow your device’s clock. The game estimates sunrise, sunset and moonrise from your time zone. Press **Y** or choose **Sky & location** from the pause menu to see today’s times. Where supported, **Use device location** refines the estimate for this visit. The game rounds the coordinates and keeps them in this tab.
+
+Try [sunrise in Sunvale](http://127.0.0.1:5173/?region=1&sky=sunrise), [night in Gloamwood](http://127.0.0.1:5173/?region=2&sky=night), [sunset in Orchid Wilds](http://127.0.0.1:5173/?region=3&sky=sunset) or [moonrise in Cloudspire](http://127.0.0.1:5173/?region=4&sky=moonrise). Sunrise, sunset and moonrise take 24 seconds and hold the final lighting. Move or drag to leave the lookout. Choose **Live sky** to return to local time. The clocktower and gameplay timers keep their usual pace throughout.
 
 ## Life in Sunvale
 
@@ -189,6 +196,7 @@ Add test suites as `test/*.test.js`. Run an individual suite from the project ro
 - `web/regions.ts` supplies names, clues and encounters to the map, journal and game. `web/streaming.ts` prepares nearby scenes and releases distant geometry. Use `web/scenery.ts` for repeated static props with near and far models. Keep moving parts separate.
 - `game.js` owns movement, interactions and collision. `web/reaches.js` tracks region access, enemies and temple progress.
 - `web/stage.js` controls the camera. `web/islands.js`, `web/dungeon.js` and `web/doorway.js` draw the regions, temple rooms and views through open arches.
+- `web/sky.js` uses SunCalc and time zone coordinates from `web/zones.js`. `web/light.js` blends the light and fog across trails. `web/dome.js` renders the sun, moon, clouds and stars.
 - `web/studio.js` replays character animations. The [studio](http://127.0.0.1:5173/?studio) lets you inspect a pose from any angle. Use it for visual checks alongside the automated tests.
 - `vite.config.js` configures React and maps captions to hosted voice clips. `build.js` runs Vite and embeds the resulting scripts, styles, images and recordings in the offline page. Dialogue was generated locally with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Keep each caption in `web/voices/lines.json` paired with its speaker’s numbered MP3, starting at 01.
 

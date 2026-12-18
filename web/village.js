@@ -1,4 +1,5 @@
 import {
+ AdditiveBlending,Int8BufferAttribute,Sprite,SpriteMaterial,
  BoxGeometry,BufferAttribute,CanvasTexture,Color,CylinderGeometry,DataTexture,DoubleSide,Group,
  LinearFilter,LinearMipmapLinearFilter,MathUtils,Mesh,MeshBasicMaterial,MeshStandardMaterial,
  OctahedronGeometry,PlaneGeometry,PointLight,RGBAFormat,RepeatWrapping,SRGBColorSpace,
@@ -24,7 +25,7 @@ const glow=new MeshBasicMaterial({...common,color:new Color(1.85,1.47,1.18)})
 const gold=new Set([0xffc554,0xd38a36,0xffd880,0xf2ac42,0xffe9a0,0xf8b752,0x2b343d,0xd58643])
 const standard=o=>o.material.isMeshBasicMaterial?glow:gold.has(o.material.color.getHex())?metal:pigment
 
-function cottageFinish(){
+function cottageFinish(panes,litGlass){
  const n=768,{albedo,normal}=surfacePixels(n)
  const map=(data,srgb=false)=>{
   const tex=new DataTexture(data,n,n,RGBAFormat)
@@ -38,7 +39,7 @@ function cottageFinish(){
  for(let i=0;i<albedo.length;i+=4)rough[i+1]=albedo[i+3]
  const finish=new MeshStandardMaterial({...common,map:map(albedo,true),normalMap:map(normal),
   roughnessMap:map(rough),normalScale:new Vector2(.8,.8)})
- return o=>standard(o)===pigment?finish:standard(o)
+ return o=>o.userData.pane?panes:o.userData.litGlass?litGlass:standard(o)===pigment?finish:standard(o)
 }
 
 // Each pair of doors opens onto a single straight cross street.
@@ -71,7 +72,76 @@ export function studioFlowers(){
  return flowers
 }
 
-function outdoors(scene,time,flowers,puppy){
+// Only the streets and low plants receive the lamp pools. Bake their falloff
+// once, along with the change in light as each pendant swings left or right.
+// A single animated vector can then light every pool without extra lights or
+// a per-pixel loop over all the posts and front doors.
+function lamplight(scene,bits){
+ const sources=lampSites.map((_,i)=>{
+  const {x,z}=bits['lamp'+i].position
+  return {x,z,r:4.1,power:.84,a:cos(i),b:sin(i)}
+ })
+ sites.forEach((_,i)=>{
+  const [x,z]=world(i,0,3.64)
+  sources.push({x,z,r:3.37,power:.58,a:0,b:0})
+ })
+ function bake(geometry){
+  const p=geometry.attributes.position
+  const weights=new Int8Array(p.count*3)
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),z=p.getZ(i)
+   let base=0,a=0,b=0
+   for(const source of sources){
+    const dx=x-source.x,dz=z-source.z
+    const r2=source.r*source.r,d2=dx*dx+dz*dz
+    if(d2>=r2)continue
+    const u=1-d2/r2,w=source.power*u*u*u
+    base+=w*u
+    const slope=8*w*dx/r2
+    a+=slope*source.a
+    b+=slope*source.b
+   }
+   weights[3*i]=Math.round(127*Math.min(1,base))
+   weights[3*i+1]=Math.round(127*a)
+   weights[3*i+2]=Math.round(127*b)
+  }
+  geometry.setAttribute('lampPool',new Int8BufferAttribute(weights,3,true))
+ }
+ const swing={value:new Vector3()}
+ function shade(shader){
+  shader.uniforms.lampSwing=swing
+  shader.vertexShader='attribute vec3 lampPool; uniform vec3 lampSwing; varying float lightPool;\n'+shader.vertexShader.replace(
+   '#include <project_vertex>',`#include <project_vertex>
+    lightPool=max(0.,dot(lampPool,lampSwing));`)
+  shader.fragmentShader='varying float lightPool;\n'+shader.fragmentShader.replace(
+   '#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    totalEmissiveRadiance+=lightPool*diffuseColor.rgb*vec3(1.,.537,.164);`)
+ }
+ // Put a single, depth-tested feather of light around each glowing lens.
+ const n=64,pixels=new Uint8Array(n*n*4)
+ for(let i=0;i<n*n;i++){
+  const r2=((i%n+.5)/n-.5)**2+((Math.floor(i/n)+.5)/n-.5)**2
+  pixels.set([255,255,255,Math.round(255*(.65*Math.exp(-55*r2)+.35*Math.exp(-22*r2)))],4*i)
+ }
+ const map=new DataTexture(pixels,n,n)
+ map.minFilter=map.magFilter=LinearFilter
+ map.needsUpdate=true
+ const halo=new SpriteMaterial({name:'Lantern halo',color:0xffb14f,map,blending:AdditiveBlending,depthWrite:false})
+ // Keep the glow outside the fixture's physical bounds.
+ const sprites=lampSites.map(()=>{
+  const sprite=new Sprite(halo)
+  sprite.scale.set(2.79,2.79,1)
+  scene.add(sprite)
+  return sprite
+ })
+ return {bake,shade,sprites,update(t,night,overhead){
+  swing.value.set(night,.17*night*sin(t*2),.17*night*cos(t*2))
+  halo.visible=!overhead&&night>.001
+  halo.opacity=.73*night
+ }}
+}
+
+function outdoors(scene,time,flowers,puppy,lamps){
  const terra=new Group(),forest=new Group(),grass=new Group()
  landscape(terra,forest,grass,distance,clear,flowers)
  // Preserve the large indexed leaf and mountain batches in place. Only
@@ -82,14 +152,18 @@ function outdoors(scene,time,flowers,puppy){
   else bark.add(o)
  }
  batch(bark,standard)
- stoneSurface(terra)
- const wind=windMaterial(time,puppy)
- for(const o of grass.children){o.castShadow=false;o.material=wind}
+ stoneSurface(terra,lamps)
+ const wind=windMaterial(time,puppy,null,lamps)
+ for(const o of grass.children){
+  lamps.bake(o.geometry)
+  o.castShadow=false
+  o.material=wind
+ }
  scene.add(terra,forest,bark,grass)
  return terra
 }
 let sandstone
-export function stoneSurface(terra){
+export function stoneSurface(terra,lamps){
  if(!sandstone){
   // World-scale grain stays continuous down the grade. Keep the stones'
   // beveled normals, and add fine pores instead of flattening their facets.
@@ -106,18 +180,24 @@ export function stoneSurface(terra){
   tex.generateMipmaps=tex.needsUpdate=true
   sandstone=new MeshStandardMaterial({...common,map:tex,bumpMap:tex,bumpScale:.075,roughness:.79})
  }
+ // Regional terrain shares the texture but has no Sunvale lamp attributes.
+ const surface=lamps?sandstone.clone():sandstone
+ if(lamps)surface.onBeforeCompile=lamps.shade
  for(const obj of terra.children){
+  lamps?.bake(obj.geometry)
   const xyz=obj.geometry.attributes.position
   const uv=new BufferAttribute(new Float32Array(xyz.count*2),2)
   for(let j=0;j<xyz.count;j++)uv.setXY(j,xyz.getX(j)*.2,xyz.getZ(j)*.2)
   obj.geometry.setAttribute('uv',uv)
-  obj.material=sandstone
+  obj.material=surface
  }
 }
-export function windMaterial(time,puppy,patrolCenters){
+export function windMaterial(time,puppy,patrolCenters,lamps){
  const wind=new MeshStandardMaterial({...common,roughness:.93})
+ if(lamps)wind.defines.LAMP_POOL=1
  if(patrolCenters)wind.defines.PATROL_COUNT=patrolCenters.value.length
  wind.onBeforeCompile=shader=>{
+  lamps?.shade(shader)
   shader.uniforms.clock=time
   shader.uniforms.puppy=puppy
   if(patrolCenters)shader.uniforms.patrolCenters=patrolCenters
@@ -206,23 +286,28 @@ function cottageSign(root,i){
 export function createVillage(scene,flowers){
  const time={value:0}
  const puppy={value:new Vector3()}
- const terrain=outdoors(scene,time,flowers,puppy)
  const bits={}
  const tower=new Group()
  const clocks=landmarks(tower,lampSites,(key,obj)=>{bits[key]=batch(obj,standard);scene.add(obj)})
+ const lamps=lamplight(scene,bits)
+ const terrain=outdoors(scene,time,flowers,puppy,lamps)
  bits.bell.add(bits.clapper)
+ const hands=metal.clone()
+ hands.emissive.setHex(0xffbd61)
  const [building,...posts]=tower.children
  // Preserve each dial's outward orientation before merging the stonework.
  for(const {pivot,hour,minute} of clocks){
   tower.attach(pivot)
-  batch(hour,standard)
-  batch(minute,standard)
+  batch(hour,()=>hands)
+  batch(minute,()=>hands)
  }
  for(const post of posts)batch(post,standard)
  batch(building,standard)
  scene.add(tower)
  let clockSecond
- const finish=cottageFinish()
+ const panes=new MeshBasicMaterial({name:'Window light',vertexColors:true,transparent:true,depthWrite:false})
+ const litGlass=new MeshStandardMaterial({...common,name:'Porch glass',emissive:0xffad52})
+ const finish=cottageFinish(panes,litGlass)
  const homes=sites.map((site,i)=>{
   const {root,door}=cottage(i)
   batch(root,finish,true);batch(door,finish,true)
@@ -264,7 +349,12 @@ export function createVillage(scene,flowers){
   scene.add(coin)
   return coin
  })
- return (g,cam,now=Date.now())=>{
+ return (g,cam,now=Date.now(),night=0)=>{
+  lamps.update(g.t,night,cam.isOrthographicCamera)
+  panes.visible=night>.001
+  panes.opacity=.71*night
+  litGlass.emissiveIntensity=1.27*night
+  hands.emissiveIntensity=.53*night
   simmer(g)
   coins.forEach((coin,i)=>{
    const p=g.pickups[i]
@@ -296,6 +386,9 @@ export function createVillage(scene,flowers){
    const cross=((x-p.x)*dz-(z-p.z)*dx)/length
    posts[i].visible=lamp.visible=!(along>0&&along<length+.33&&Math.abs(cross)<1.14)
    lamp.rotation.z=.095*sin(t*2+i)
+   const sprite=lamps.sprites[i]
+   sprite.visible=lamp.visible&&sprite.material.visible
+   if(sprite.visible)sprite.position.set(0,-.93,0).applyQuaternion(lamp.quaternion).add(lamp.position)
   }
   const swing=g.done?bellSwing(t-g.ring):0
   bits.bell.rotation.z=.56*swing

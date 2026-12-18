@@ -1,6 +1,6 @@
 // Meter-space architectural kit. +Z is the street, local Y=0 the finished floor.
 // Keep every first-floor aperture aligned with the existing interior and pawn.
-import {Color,DoubleSide,LatheGeometry,MathUtils,TorusGeometry,Vector2,Vector3} from 'three'
+import {Float32BufferAttribute,PlaneGeometry,Color,DoubleSide,LatheGeometry,MathUtils,TorusGeometry,Vector2,Vector3} from 'three'
 import {group,mesh,orb,cyl,limb,faces,pi,sin,cos,box} from '../world.js'
 const beam=0x573024,edge=0x99532c,shadow=0x352024,brass=0xf8b752,copper=0xd58643,
     ochre=0xd88e43,bone=0xffecc0,iron=0x2b343d
@@ -80,9 +80,19 @@ function flower(g,x,y,z,r,c){
  }
  orb(p,brass,0,0,r*.5,r*.77,r*.77,r*.59,true)
 }
+// Seen only from the garden, with the softest light near the top sash.
+const pane=new PlaneGeometry(1.42,1.76,6,8)
+const glassColors=[]
+for(let i=0;i<pane.attributes.position.count;i++){
+ const p=pane.attributes.position
+ const warmth=Math.max(0,1-(p.getX(i)/.8)**2-((p.getY(i)+.14)/1.17)**2)
+ glassColors.push(1.13+.62*warmth,.25+.57*warmth,.043+.153*warmth)
+}
+pane.setAttribute('color',new Float32BufferAttribute(glassColors,3))
 export function window(g,x,z,angle,c,id){
  const p=group(g,x,0,z), bloom=guilds[id].bloom
  p.rotation.y=angle
+ mesh(p,pane,0xffffff,0,1.86,-.026).userData.pane=true
  // Inner reveal, shutter slats with forged hinge straps, leaded corners.
  for(const s of [-1,1]){
   box(p,beam,.77*s,1.86,.026,.139,1.95,.292)
@@ -191,7 +201,7 @@ function entrance(g,id,c){
   fan.push([0,3.113,.144],point(j),point(j+1))
   if(j%2===0)limb(p,edge,[0,3.113,.152],point(j),.025,.021,5)
  }
- faces(p,glass,fan)
+ faces(p,glass,fan).userData.litGlass=true
  arch(p,beam,0,3.118,.168,.896,.574,.103,.102)
  arch(p,brass,0,3.114,.215,.803,.49,.021,.026)
  // Flared hood over the open door. The horizontal threshold is kept flush.
@@ -213,7 +223,7 @@ function entrance(g,id,c){
   const lamp=group(p,1.086*sign,2.919,.617)
   limb(lamp,iron,[0,.102,0],[0,-.217,0],.018)
   cyl(lamp,iron,0,-.235,0,.06,.171,.134,6)
-  cyl(lamp,0xffda83,0,-.458,0,.145,.104,.316,6)
+  cyl(lamp,0xffda83,0,-.458,0,.145,.104,.316,6).userData.litGlass=true
   for(let i=0;i<6;i++){
    const a=i*pi/3
    limb(lamp,iron,[.146*sin(a),-.307,.146*cos(a)],[.101*sin(a),-.615,.101*cos(a)],.011,.011,4)
@@ -369,7 +379,9 @@ function gable(g,id,plaster,front){
  // Rear oculus with radial tracery echoes the guild emblem on the street side.
  if(!front){
   const y=4.986
-  cyl(p,0x35576a,0,y,.232,.626,.626,.102,20).rotation.x=pi/2
+  const oculus=cyl(p,0x35576a,0,y,.232,.626,.626,.102,20)
+  oculus.rotation.x=pi/2
+  oculus.userData.litGlass=true
   hoop(p,beam,0,y,.287,.631,.093)
   hoop(p,ochre,0,y,.306,.526,.027)
   for(let j=0;j<8;j++)brace(p,edge,[0,y,.312],[.53*cos(pi*j/4),y+.53*sin(pi*j/4),.312],.041)

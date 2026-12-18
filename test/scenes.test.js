@@ -5,6 +5,8 @@ import {geometryBytes} from '../web/performance.ts'
 import {createIslands} from '../web/islands.js'
 import {Game,room} from '../game.js'
 import {createStage} from '../web/stage.js'
+import {scene as world} from '../world.js'
+import {timeZoneSite} from '../web/sky.js'
 
 const town={kind:'region',area:1},road={kind:'trail',area:1},crypt={kind:'temple',area:1,room:0}
 assert.notEqual(sceneKey({kind:'region',area:4}),sceneKey({...crypt,area:0}))
@@ -162,4 +164,54 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
  assert.equal(walker.room,-1)
  assert.equal(room(walker.pet.x,walker.pet.z),-1)
  console.log('Passed shop camera and companion round trip after character preview')
+
+ // Travel, the map and indoor lighting all share a single sky clock.
+ const dome=world.getObjectByName('Local sky')
+ const sun=world.children.find(o=>o.isDirectionalLight&&o.castShadow)
+ const uniforms=dome.material.uniforms
+ const {sky}=stage,now=new Date('2026-06-21T16:49:30Z')
+ sky.site=timeZoneSite('America/New_York',-240)
+ const time=walker.t
+ const materials=new Map()
+ world.traverse(node=>{
+  if(node.material?.name)materials.set(node.material.name,node.material)
+ })
+ const panes=materials.get('Window light'),halo=materials.get('Lantern halo')
+ for(const mode of ['day','night']){
+  sky.select(mode,time,now)
+  const night=Number(mode==='night')
+  function outdoors(){
+   stage.frame(walker,0)
+   assert.ok(dome.visible)
+   assert.equal(uniforms.dusk.value,night)
+   assert.equal(sun.intensity<2,!!night)
+   assert.ok(world.fog.color.equals(uniforms.horizon.value))
+   assert.equal(sky.mode,mode)
+   assert.equal(walker.t,time)
+  }
+  for(let area=0;area<4;area++){
+   walker.reaches.travel(walker,area)
+   outdoors()
+   if(!area){
+    assert.equal(panes.visible,!!night)
+    assert.equal(halo.visible,!!night)
+    stage.overhead(walker,0,0,16)
+    assert.equal(halo.visible,false)
+    assert.equal(panes.visible,!!night)
+   }
+   walker.reaches.travel(walker,area,{temple:true})
+   stage.frame(walker,0)
+   assert.equal(dome.visible,false)
+   assert.equal(sun.intensity,1.45)
+   walker.reaches.leaveTemple(walker)
+   outdoors()
+   if(area<3){
+    walker.reaches.travel(walker,area,{road:true})
+    outdoors()
+   }
+  }
+ }
+ sky.select('auto',time,now)
+ assert.equal(sky.mode,'auto')
+ console.log('Passed day and night across four regions, three crossings, the map and temple exits')
 }

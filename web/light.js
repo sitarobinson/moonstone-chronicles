@@ -1,9 +1,9 @@
 import {
- BackSide,Color,DataTexture,DataUtils,DirectionalLight,EquirectangularReflectionMapping,FogExp2,
- HalfFloatType,HemisphereLight,LinearFilter,MathUtils,Mesh,RGBAFormat,ShaderMaterial,
- SphereGeometry,Vector3
+ Color,DataTexture,DataUtils,DirectionalLight,EquirectangularReflectionMapping,FogExp2,
+ HalfFloatType,HemisphereLight,LinearFilter,MathUtils,RGBAFormat,Vector3
 } from 'three'
-import {landing} from './reaches.js'
+import {farBank,landing} from './reaches.js'
+import {skydome} from './dome.js'
 
 // The same warm sky and cool horizon light the varnish, silk and metal.
 // Broad bright panels in the environment give curved surfaces reflections
@@ -30,53 +30,41 @@ function reflections(){
  texture.needsUpdate=true
  return texture
 }
-function skydome(clock){
- const material=new ShaderMaterial({
-  side:BackSide,depthWrite:false,uniforms:{clock},
-  vertexShader:`varying vec3 vDir;
-   void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec3 vDir;
-   uniform float clock;
-   float hash(vec2 v){
-    vec3 p=fract(v.xyx*.1031);
-    p+=dot(p,p.yzx+33.33);
-    return fract((p.x+p.y)*p.z);
-   }
-   float noise2d(vec2 p){
-    vec2 i=floor(p),f=fract(p);
-    f=f*f*(3.-2.*f);
-    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
-   }
-   float clouds(vec2 p){
-    float n=0.;
-    for(int i=0;i<5;i++){
-     n+=noise2d(p)*(.51/exp2(float(i)));
-     p=mat2(1.84,1.14,-1.14,1.84)*p+7.4;
-    }
-    return n;
-   }
-   void main(){
-    vec3 d=normalize(vDir);
-    vec3 sky=mix(vec3(.96,1.18,1.36),vec3(.043,.37,.96),smoothstep(.01,.71,d.y));
-    float s=max(0.,dot(d,normalize(vec3(-18.,41.,34.))));
-    vec2 p=d.xz*1.82/max(.12,d.y+.075)+vec2(clock*.009,13.7);
-    float n=clouds(p),v=clouds(p+vec2(.07,.053));
-    float alpha=smoothstep(.515,.66,n)*smoothstep(.09,.34,d.y);
-    vec3 cloud=mix(vec3(.69,.84,1.),vec3(1.8,1.66,1.47),clamp(.77+3.*(n-v),0.,1.));
-    gl_FragColor=vec4(mix(sky,cloud,alpha)+vec3(1.,.84,.6)*(pow(s,14.)*.47+pow(s,890.)*9.),1.);
-    #include <colorspace_fragment>
-   }`
- })
- const mesh=new Mesh(new SphereGeometry(164,36,24),material)
- mesh.renderOrder=50
- return mesh
+
+// The valley's high ridgeline hides the geometric horizon. Lift the arc
+// near the mountains while keeping compass bearings and transit intact.
+export function skyElevation(altitude){
+ const elev=altitude*Math.PI/180
+ return elev+Math.max(0,19+Math.min(0,altitude)*2.6)*Math.PI/180*Math.cos(elev)
+}
+function direction(out,{altitude,azimuth}){
+ const az=azimuth*Math.PI/180,angle=skyElevation(altitude)
+ return out.set(Math.sin(az)*Math.cos(angle),Math.sin(angle),-Math.cos(az)*Math.cos(angle))
+}
+
+// Both banks of a crossing meet the adjacent region's horizon exactly.
+const daylight=[0xbedff3,0x201741,0x337c7e,0x94c8ec].map(c=>new Color(c))
+const moonlight=[0x53669c,0x16112f,0x16344b,0x455c90].map(c=>new Color(c))
+const bankColor=new Color()
+const sunset=new Color(0xff996c)
+const templeFog=new Color(0x100e20)
+const smooth=MathUtils.smoothstep
+export function horizon(out,area,{night,gold},road,z){
+ if(road){
+  const from=smooth(z,12,landing.z),to=smooth(-z,11,-farBank.z)
+  const bank=from?area:area+1
+  out.setHex(road.sky).lerp(moonlight[area+1],.87*night)
+  bankColor.copy(daylight[bank]).lerp(moonlight[bank],night)
+  out.lerp(bankColor,from+to)
+ }else out.copy(daylight[area]).lerp(moonlight[area],night)
+ return out.lerp(sunset,.66*gold)
 }
 
 export function light(scene,renderer,studio=false){
- const clock={value:0}
  if(studio)scene.background=new Color(0xc5c4d3)
  else scene.fog=new FogExp2(0xbedff3,.0125)
- const sky=skydome(clock)
+ const sky=studio?null:skydome(),u=sky?.material.uniforms
+ if(sky)scene.add(sky)
  const sun=new DirectionalLight(0xffe5c2,2.84)
  sun.position.set(-18,41,34)
  sun.castShadow=true
@@ -89,29 +77,80 @@ export function light(scene,renderer,studio=false){
  const bounce=new HemisphereLight(0xc6deff,0xffb796,1.15)
  const rim=new DirectionalLight(0xffe9cc,1.01)
  rim.position.set(8,11,-16)
- scene.add(sky,sun,sun.target,bounce,rim)
+ scene.add(sun,sun.target,bounce,rim)
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
  if(hdr){
   scene.environment??=reflections()
   scene.environmentIntensity=.81
  }
- return (cam,g,shadowCenter=null)=>{
-  // Keep the whole silhouette in the shadow map during dragon close-ups.
+ const scratch=new Color(),key=new Vector3(),fill=new Vector3(),directional=new Vector3()
+ let last
+ return (cam,g,shadowCenter=null,state)=>{
+  // The editor and studio keep a neutral backdrop. Temple chambers have
+  // their own light, while the outdoor view in their door follows the sky.
+  const r=g.reaches,temple=!studio&&r.temple
   if(shadowCenter)sun.target.position.copy(shadowCenter)
   else sun.target.position.set(0,0,0)
+  if(sky)sky.visible=!temple
+  if(temple||studio){
+   if(temple){
+    scene.fog.color.copy(templeFog)
+    scene.background=templeFog
+   }
+   if(hdr)scene.environmentIntensity=.81
+   sun.position.set(-18,41,34).add(sun.target.position)
+   sun.shadow.intensity=1
+   sun.intensity=temple?1.45:2.84
+   sun.color.setHex(temple?[0xffca87,0x99afff,0x93ffda,0xb0deff][r.area]:0xffe5c2)
+   bounce.color.setHex(0xc6deff)
+   bounce.groundColor.setHex(0xffb796)
+   bounce.intensity=hdr?.97:1.62
+   rim.color.setHex(0xffe9cc)
+   rim.position.set(8,11,-16)
+   rim.intensity=.77
+   last=null
+   return
+  }
+  const {night,gold}=state,inside=g.room>=0
+  scene.background=null
   sky.position.copy(cam.position)
-  clock.value=g.t
-  const inside=!studio&&g.reaches.temple
-  // Raise the sun over the first deck so shadows stay closer to the trees.
-  const marsh=g.reaches.road&&g.reaches.area===0
-  const trail=!studio&&g.reaches.trail?(marsh?MathUtils.smoothstep(landing.z-g.pos.z,0,6):1):0
+  u.clock.value=g.t
+  horizon(scene.fog.color,r.area,state,r.road,g.pos.z)
+  u.horizon.value.copy(scene.fog.color)
+  if(last!==state){
+   last=state
+   direction(u.sun.value,state.sun)
+   direction(u.moon.value,state.moon)
+   u.sunUp.value=smooth(state.sun.altitude,-.7,.08)
+   u.moonUp.value=smooth(state.moon.altitude,-.7,.08)
+   u.bright.value.fromArray(state.bright)
+   u.dusk.value=night
+   u.gold.value=gold
+   if(hdr)scene.environmentIntensity=.81-.58*night
+   // Reuse the single shadow projection for sun, moon and diffuse starlight.
+   // Keep the light above the ridge, even on a moonless night.
+   fill.set(-.45,.85,.38).lerp(u.moon.value,smooth(state.moon.altitude,-2,8)*(.53+.47*state.fraction))
+   fill.y=Math.max(.53,fill.y)
+   key.copy(u.sun.value)
+   key.y=Math.max(.56,key.y)
+   directional.copy(key.lerp(fill,night).normalize().multiplyScalar(59))
+   sun.color.setHex(0xffe5c2).lerp(scratch.setHex(0xffab68),gold).lerp(scratch.setHex(0x94baff),night)
+   sun.intensity=2.84*(1-night)+night*(1.05+.24*state.fraction*u.moonUp.value)
+   bounce.color.setHex(0xc6deff).lerp(scratch.setHex(0x96b6ff),night)
+   bounce.groundColor.setHex(0xffb796).lerp(scratch.setHex(0xa685b1),night)
+   rim.color.setHex(0xffe9cc).lerp(scratch.setHex(0x82a7ff),night)
+   rim.position.set(-key.x,1.1,-key.z)
+  }
+  // Keep the moving shadow map on the party and shorten shadows on narrow trails.
+  const marsh=r.road&&r.area===0
+  const trail=r.trail?(marsh?smooth(landing.z-g.pos.z,0,6):1):0
   const reach=1-.55*trail
-  sun.position.set(-18*reach,41,34*reach).add(sun.target.position)
+  sun.position.copy(directional)
+  sun.position.x*=reach
+  sun.position.z*=reach
+  sun.position.add(sun.target.position)
   sun.shadow.intensity=1-.62*trail
-  sky.visible=!studio&&!inside
-  sun.intensity=inside?1.45:2.84
-  sun.color.setHex(inside?[0xffca87,0x99afff,0x93ffda,0xb0deff][g.reaches.area]:0xffe5c2)
-  bounce.intensity=(hdr?.97:1.62)+(g.room>=0?.36:0)
-  rim.intensity=g.room>=0?.32:.77
+  bounce.intensity=(hdr?.97:1.62)*(1-.24*night)+(inside?.36+.35*night:0)
+  rim.intensity=inside?.32:.77-.23*night
  }
 }

@@ -73,7 +73,7 @@ function mote(vertex,tri){
 }
 
 const vertexShader=`
-  uniform float time;
+  uniform float time,night;
   attribute vec4 seed;
   attribute vec3 color;
   varying vec3 tint;
@@ -99,6 +99,8 @@ const vertexShader=`
       local.xz=turn(1.02*sin(a*.58))*local.xz;
       local*=min(1.,16.*u*(1.-u))*(.97+.32*cos(i));
       tint*=1.04+.23*cos(a);
+      local*=1.-smoothstep(.12,.92,night);
+      tint*=mix(vec3(1.),vec3(.38,.42,.77),night);
     #endif
     #ifdef BUTTERFLY
       float a=time*(1.24+.19*cos(i))+phase;
@@ -110,15 +112,31 @@ const vertexShader=`
       local.xz=turn(-a+1.5708)*local.xz;
       local*=1.+.14*cos(i);
       tint*=1.03+.36*cos(beat+a);
+      float settle=smoothstep(.06,.7,night);
+      p.y-=.5*settle;
+      local*=1.-settle;
     #endif
     #ifdef POLLEN
       p+=vec3(.66*sin(phase+time*.65),.38*cos(phase+time*.78),.29*cos(phase+time*.58));
+    #endif
+    #ifdef FIREFLY
+      // Slow loops at flower height, each with its own drift and pulse.
+      float a=phase+time*(.57+.22*cos(i));
+      float b=time*.93+phase*1.79;
+      p+=vec3(.47*sin(a)+.12*cos(b),.19*sin(b)+.08*cos(a*2.1),.38*cos(a*1.37));
     #endif
     vec4 mv=viewMatrix*vec4(p,1.);
     float fade=smoothstep(1.25,3.85,-mv.z)*(1.-smoothstep(18.,36.,-mv.z));
     #ifdef POLLEN
       mv.xy+=local.xy*(.034+.012*sin(phase));
       alpha=fade*(.16+.89*pow(.5+.5*sin(phase+time*1.85),4.));
+      alpha*=1.-smoothstep(.04,.83,night);
+    #elif defined(FIREFLY)
+      float beat=phase+time*(1.63+.49*sin(i))+.35*sin(b);
+      float pulse=pow(.5+.5*sin(beat),4.);
+      tint=vec3(1.82,1.02+.22*cos(i),.19+.16*pulse);
+      mv.xy+=local.xy*(.124+.023*sin(i)+.019*pulse);
+      alpha=fade*smoothstep(.26,.92,night)*(.024+.96*pulse);
     #else
       mv.xyz+=mat3(viewMatrix)*local*fade;
     #endif
@@ -135,6 +153,9 @@ const fragmentShader=`
     #ifdef POLLEN
       float d=dot(disc,disc);
       opacity*=.92*exp(-24.*d)+.22*exp(-4.1*d);
+    #elif defined(FIREFLY)
+      float d=dot(disc,disc);
+      opacity*=.94*exp(-136.*d)+.23*exp(-21.*d)+.09*exp(-4.6*d);
     #endif
     gl_FragColor=vec4(tint,opacity);
     #include <tonemapping_fragment>
@@ -143,23 +164,24 @@ const fragmentShader=`
 `
 
 export function createMeadow(scene){
-  const breeze=new Group(), time={value:0}
+  const breeze=new Group(), time={value:0}, dusk={value:0}
   function scatter(kind,build,seeds){
     const geometry=model(build)
     geometry.instanceCount=seeds.length/4
     geometry.setAttribute('seed',new InstancedBufferAttribute(new Float32Array(seeds),4))
-    const glow=kind==='POLLEN'
+    const glow=kind==='POLLEN'||kind==='FIREFLY'
     const material=new ShaderMaterial({
-      defines:{[kind]:1},uniforms:{time},vertexShader,fragmentShader,
+      defines:{[kind]:1},uniforms:{time,night:dusk},vertexShader,fragmentShader,
       side:glow?FrontSide:DoubleSide,transparent:glow,depthWrite:!glow,
       blending:glow?AdditiveBlending:NormalBlending
     })
     const batch=new Mesh(geometry,material)
     batch.frustumCulled=false
     breeze.add(batch)
+    return batch
   }
 
-  const blooms=[],beds=[],dust=[]
+  const blooms=[],beds=[],dust=[],lights=[]
   for(let i=0;i<104;i++){
     const x=-11+1.85*Math.cos(i*2.31),z=14+2.72*Math.sin(i*1.54)
     blooms.push(x,height(x+11.46,z+3)+6.13,z,i)
@@ -167,18 +189,30 @@ export function createMeadow(scene){
   for(const [x,z] of [[-3.45,18.8],[3.2,17],[-2.76,8.4],[4.92,10.5],[.48,-3.1],[-6.9,-7.55],
     [10.4,11.7],[-7.46,12.87],[12.2,-4],[-9.43,-10.2],[-5.68,1.25],[5.31,-2.6]]){
     beds.push(x,height(x,z)+.96,z,beds.length/4)
+    // The fireflies visit the same patches as the daytime butterflies.
+    for(let j=0;j<7;j++){
+      const i=lights.length/4,a=i*2.4,r=.35+.13*j
+      const u=x+r*Math.cos(a),v=z+r*Math.sin(a)
+      lights.push(u,height(u,v)+1.08+.32*Math.sin(i*1.3),v,i)
+    }
   }
   const fraction=x=>x-Math.floor(x)
   for(let i=0;i<225;i++){
     const x=22*fraction(i*.618034)-11,z=38*fraction(i*.414214)-15
     dust.push(x,height(x,z)+.59+3.87*fraction(i*.732051),z,i)
   }
-  scatter('PETAL',petal,blooms)
-  scatter('BUTTERFLY',butterfly,beds)
-  scatter('POLLEN',mote,dust)
+  const petals=scatter('PETAL',petal,blooms)
+  const butterflies=scatter('BUTTERFLY',butterfly,beds)
+  const pollen=scatter('POLLEN',mote,dust)
+  const fireflies=scatter('FIREFLY',mote,lights)
   scene.add(breeze)
-  return game=>{
+  return (game,dt,night=0)=>{
     breeze.visible=!(game.room>=0)
     time.value=game.t
+    dusk.value=night
+    petals.visible=night<.92
+    butterflies.visible=night<.7
+    pollen.visible=night<.83
+    fireflies.visible=night>.26
   }
 }

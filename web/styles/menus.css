@@ -50,3 +50,13 @@
 #album small{display:block;font:11px system-ui;color:var(--gold);text-transform:uppercase;letter-spacing:.15em;margin-bottom:3px}
 #volume{display:block;width:100%;accent-color:var(--gold)}
 #percent{float:right}
+
+/* Local sky */
+#panel .moonPhase{display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(112deg,#273e69,#32264e);border-radius:8px;padding:10px 16px;color:#fff1cb}
+#panel #findMoon{width:auto;font-size:15px;flex-shrink:0;padding:8px}
+#skyChoices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#panel #skyChoices button{padding:10px 1px;font-size:clamp(14px,4vw,17px)}
+#skyChoices small{display:block;margin-top:6px;font:11px/1.4 system-ui;color:#fff3de}
+#panel #skyChoices [aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#ffc6651c}
+#skyChoices :disabled{opacity:.5;cursor:default}
+#panel .skyNote{font-size:12px;color:#dfd1cd;margin-bottom:0}

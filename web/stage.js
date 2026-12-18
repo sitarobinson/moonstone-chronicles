@@ -15,7 +15,8 @@ import {hero,dragon,head} from '../actors.js'
 import {createCast} from './cast.js'
 import {stoneLift,pickupDuration} from './treasures.js'
 import {createVillage,studioFlowers} from './village.js'
-import {light} from './light.js'
+import {light,skyElevation} from './light.js'
+import {localSky} from './sky.js'
 import {lens} from './lens.js'
 
 export function createStage(renderer,studio=false,character){
@@ -53,6 +54,40 @@ export function createStage(renderer,studio=false,character){
   scene.add(roster,shops)
   return {preview,camera,resize,flowers}
  }
+ // Sample the wall clock once for the entire view, including both sides of
+ // a crossing. The tower always shows real time, even during a sky preview.
+ const sky=localSky()
+ function environment(g,cam,dt,center,view){
+  const now=Date.now(),state=sky.read(g.t,now)
+  islands(g,cam,view,state)
+  if(villageRoot.visible||g.reaches.temple&&g.reaches.area===0)village(g,cam,now,state.night)
+  if(!g.reaches.active&&!cam.isOrthographicCamera)meadow(g,dt,state.night)
+  lighting(cam,g,center,state)
+ }
+ const lookout=new PerspectiveCamera()
+ let outlook
+ function watchSky(g,bearing,altitude){
+  outlook=null
+  if(!Number.isFinite(bearing)||g.room>=0||g.reaches.temple)return
+  g.yaw=bearing*Math.PI/180
+  const lift=altitude===undefined?.26:skyElevation(altitude)-.09
+  lookout.rotation.set(lift,-g.yaw,0,'YXZ')
+  outlook={start:g.t,yaw:g.yaw,pitch:g.pitch,area:g.reaches.area,road:g.reaches.road}
+ }
+ function aimSky(g,close){
+  if(!outlook)return
+  const age=g.t-outlook.start,r=g.reaches
+  if(g.moving||g.jump||g.warning||g.fire||g.hurt||r.strike||close||g.room>=0||r.temple||
+     r.area!==outlook.area||r.road!==outlook.road||g.yaw!==outlook.yaw||g.pitch!==outlook.pitch||age>=26){
+   outlook=null
+   return
+  }
+  const blend=1-MathUtils.smoothstep(age,24,26)
+  lookout.position.copy(g.pos)
+  lookout.position.y+=r.trail?9:7.1
+  camera.position.lerp(lookout.position,blend)
+  camera.quaternion.slerp(lookout.quaternion,blend)
+ }
  // Story shots use their own game state and never move the gameplay camera rig.
  function story(g,view){
   camera.position.copy(view.eye)
@@ -62,15 +97,10 @@ export function createStage(renderer,studio=false,character){
   camera.fov=2*Math.atan(Math.max(view.height,view.width/camera.aspect)/camera.position.distanceTo(view.target))*180/Math.PI
   camera.updateProjectionMatrix()
   villagers(g,camera)
-  islands(g,camera,view)
-  if(!g.reaches.active){
-   cast(g,0,false)
-   village(g,camera)
-   meadow(g,0)
-  }
+  environment(g,camera,0,view.tower?view.target:g.pos,view)
+  if(!g.reaches.active)cast(g,0,false)
   hero.visible=toto.visible=!g.reaches.active&&!view.tower
   patrol.visible=false
-  lighting(camera,g,view.tower?view.target:g.pos)
   // The page insert looks over her hands from inside the curls.
   head.visible=!view.pages
   render(0,camera.position.distanceTo(view.target))
@@ -84,10 +114,10 @@ export function createStage(renderer,studio=false,character){
   frontView=frontOrbit(g,frontView,snap?0:dt)
   if(g.reaches.active){
    boom=trailCamera(camera,g,close,boom,frontView,dt)
-   islands(g,camera)
+   aimSky(g,close)
+   environment(g,camera,dt,p)
    cast(g,dt,camera.userData.atDoor)
    frost(g)
-   lighting(camera,g,p)
    render(0,boom)
    return false
   }
@@ -187,7 +217,7 @@ export function createStage(renderer,studio=false,character){
    }
    framing.lerp(offset,snap?1:1-Math.exp(-(g.roaming?4.7:6)*dt))
    camera.rotateY(-framing.x)
-   camera.rotateX(framing.y)
+   camera.rotateX(framing.y+Math.max(0,-g.pitch-.29)*1.35)
   }
   // Look over the front rim while the stone is waiting to be picked up.
   const chest=chestHomes.indexOf(g.room)
@@ -224,14 +254,12 @@ export function createStage(renderer,studio=false,character){
    portrait*=1-trailBlend
   }
   camera.updateProjectionMatrix()
-  islands(g,camera)
+  aimSky(g,close)
+  environment(g,camera,dt)
   cast(g,dt,first&&!g.sleeping)
-  village(g,camera)
   patrol.visible=!g.dragonPaused
   if(patrol.visible)flight(g,dt)
   frost(g)
-  meadow(g,dt)
-  lighting(camera,g)
   render(portrait,zoom)
   return portrait>.25
  }
@@ -344,8 +372,7 @@ export function createStage(renderer,studio=false,character){
    camera.updateProjectionMatrix()
   }
   villagers(g,camera,person)
-  village(g,camera)
-  lighting(camera,g)
+  environment(g,camera,0)
   const visible=hero.visible,dogVisible=toto.visible
   hero.visible=toto.visible=false
   render(.9,3.3)
@@ -369,8 +396,7 @@ export function createStage(renderer,studio=false,character){
   camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*margin/2,innerWidth,innerHeight)
   villagers(g,camera,choice)
   cast(model,0,false)
-  village(model,camera)
-  lighting(camera,model)
+  environment(model,camera,0)
   render(0,3.54)
   camera.clearViewOffset()
  }
@@ -387,18 +413,17 @@ export function createStage(renderer,studio=false,character){
   atlas.position.set(x,76,z)
   atlas.lookAt(x,0,z)
   atlas.updateProjectionMatrix()
-  const previousFog=scene.fog
+  const previousFog=scene.fog,density=previousFog.density
   skyEffects.visible=false
   try{
    villagers(g,atlas)
-   islands(g,atlas)
+   environment(g,atlas,0,g.reaches.active?g.pos:null)
    scene.fog.density=0
-   if(!g.reaches.active)village(g,atlas)
-   lighting(atlas,g,g.reaches.active?g.pos:null)
    render(0,0,atlas)
   }finally{
    skyEffects.visible=true
    scene.fog=previousFog
+   scene.fog.density=density
   }
  }
  // Borrow the animated cast for the fitting room. Its own camera, sky
@@ -435,7 +460,7 @@ export function createStage(renderer,studio=false,character){
   }
  }
  return {
-  frame,story,talk,fitting,overhead,camera,resize,flowers,previewCharacter,customize:cast.customize,
+  frame,story,talk,fitting,overhead,sky,watchSky,camera,resize,flowers,previewCharacter,customize:cast.customize,
   scenery:islands.resources,releaseStory:islands.clear,prepareTravel:islands.prepareTravel
  }
 }

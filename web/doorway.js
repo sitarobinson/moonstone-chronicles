@@ -2,6 +2,7 @@ import {
  Color,DirectionalLight,Fog,Frustum,Group,HemisphereLight,MathUtils,Matrix4,Mesh,
  MeshBasicMaterial,PerspectiveCamera,PlaneGeometry,Scene,Vector3,WebGLRenderTarget
 } from 'three'
+import {horizon} from './light.js'
 import {gate,entrance,shrine} from './reaches.js'
 
 // Reuse the destination's actual scenery. A single short view down the
@@ -13,10 +14,12 @@ export function doorway(renderer,createMonsters){
  const view=new Scene(),eye=new PerspectiveCamera(54,320/416,.08,84)
  const sun=new DirectionalLight(0xffead0,2.5)
  const actors=new Group(),pose=createMonsters(actors)
- view.add(sun,new HemisphereLight(0xe4eeff,0xffc6b9,2),actors)
+ const ambient=new HemisphereLight(0xe4eeff,0xffc6b9,2)
+ const cool=new Color(0x94baff)
+ view.add(sun,ambient,actors)
  const corner=new Vector3(),matrix=new Matrix4(),frustum=new Frustum()
  let screen,previous,last=-1,angle=0
- return (game,camera,current,dawn,village,sheet)=>{
+ return (game,camera,current,dawn,village,sheet,daylight)=>{
   if(screen){screen.visible=false;screen=null}
   const r=game.reaches,i=r.area
   if(camera.isOrthographicCamera||r.road||game.room>=0)return
@@ -48,9 +51,14 @@ export function doorway(renderer,createMonsters){
   // frame when the player changes the angle or the destination changes.
   if(previous===source.id&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
   previous=source.id;last=game.t;angle=shift
-  const sky=south?[0x88cbed,0x392858,0x429890,0x95caf0][i]:0x211c37
-  view.background=new Color(sky)
+  const night=south?daylight.night:0
+  const sky=south?horizon(new Color(),i,daylight):new Color(0x211c37)
+  view.background=sky
   view.fog=new Fog(sky,south?10:18,south?42:36)
+  sun.intensity=2.5-1.32*night
+  sun.color.setHex(0xffead0).lerp(cool,night)
+  ambient.intensity=2-.84*night
+  ambient.color.setHex(0xe4eeff).lerp(cool,night)
   const x=south&&!i?gate.x:0,h=south?(i?i===3?14:0:gate.y):0
   const start=south?entrance.z+.38:7.82,forward=south?1:-1
   // Flick and Flare guard opposite sides of the gallery.

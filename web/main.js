@@ -69,6 +69,7 @@ function event(type,msg,i){
 const params=new URLSearchParams(location.search)
 const game=new Game(event,stage.flowers,!params.has('dragon'))
 previewRegion(game,params)
+stage.watchSky(game,stage.sky.bearing)
 let paused=false,focus=false,rightMouse=false
 const {draw:hud,reset:resetHud,toast}=createHud($('hud'),game,{
  panel,restart,camera:()=>{focus=!focus},
@@ -156,6 +157,7 @@ function restart(){
  focus=false
  resetHud()
  game.reset()
+ stage.watchSky(game,stage.sky.select(stage.sky.mode,game.t))
  sounds.reset()
  panel()
  stage.frame(game,0,false)
@@ -293,10 +295,22 @@ function panel(type,purchased=false){
  }
  if(speaker)return talk(purchased)
  if(type==='journal')return showJournal()
+ if(type==='sky')return menus.sky({sky:stage.sky,indoors:game.room>=0||game.reaches.temple,
+  select(mode,viewMoon=false){
+   const sky=stage.sky,bearing=sky.select(mode,game.t)
+   if(viewMoon){
+    const moon=sky.read(game.t).moon
+    stage.watchSky(game,moon.azimuth,moon.altitude)
+   }else stage.watchSky(game,bearing)
+   const url=new URL(location.href)
+   if(sky.mode==='auto')url.searchParams.delete('sky')
+   else url.searchParams.set('sky',sky.mode)
+   try{history.replaceState(history.state,'',url)}catch{}
+  },close:()=>panel()})
  if(type==='controls')return menus.controls()
  menus.pause({muted:sounds.muted,resume:()=>panel(),customize,restart,
   sound:()=>{sounds.toggle();panel('pause')},
-  music:()=>panel('music'),controls:()=>panel('controls')})
+  sky:()=>panel('sky'),music:()=>panel('music'),controls:()=>panel('controls')})
 }
 window.onkeydown=e=>{
  const k=e.key.toLowerCase()
@@ -326,6 +340,7 @@ window.onkeydown=e=>{
   return
  }
  if(k==='r')return restart()
+ if(k==='y')return panel($('skyChoices')?null:'sky')
  if(k==='v')return panel(atlas.open?null:'map')
  if(k==='m'){sounds.toggle();if(listening)return;if(paused&&!game.journal&&!atlas.open&&!speaker)panel('pause');return}
  if(k==='escape'||k==='j'||k==='?')return panel(paused?null:k==='j'?'journal':k==='?'?'controls':'pause')
