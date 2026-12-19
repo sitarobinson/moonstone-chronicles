@@ -1,0 +1,105 @@
+import {
+ Color,DirectionalLight,Fog,Frustum,Group,HemisphereLight,MathUtils,Matrix4,Mesh,
+ MeshBasicMaterial,PerspectiveCamera,PlaneGeometry,Scene,Vector3,WebGLRenderTarget
+} from 'three'
+import {horizon} from '../rendering/light.js'
+import {gate,entrance,shrine} from '../gameplay/reaches.js'
+
+// Reuse the destination's actual scenery. A single short view down the
+// passage keeps the other region's terrain and sky behind the door frame.
+export function doorway(renderer,createMonsters){
+ if(!renderer)return ()=>{}
+ const target=new WebGLRenderTarget(320,416)
+ const glass=new MeshBasicMaterial({map:target.texture,fog:false})
+ const view=new Scene(),eye=new PerspectiveCamera(54,320/416,.08,84)
+ const sun=new DirectionalLight(0xffead0,2.5)
+ const actors=new Group(),pose=createMonsters(actors)
+ const ambient=new HemisphereLight(0xe4eeff,0xffc6b9,2)
+ const cool=new Color(0x94baff)
+ view.add(sun,ambient,actors)
+ const corner=new Vector3(),matrix=new Matrix4(),frustum=new Frustum()
+ let screen,previous,last=-1,angle=0
+ return (game,camera,current,dawn,village,sheet,daylight)=>{
+  if(screen){screen.visible=false;screen=null}
+  const r=game.reaches,i=r.area
+  if(camera.isOrthographicCamera||r.road||game.room>=0)return
+  const inside=r.temple,south=inside&&camera.getWorldDirection(corner).z>0
+  if(!inside&&(!game.passage||game.pos.z> -3))return
+  if(inside&&!south&&!r.onward)return
+  const portal=inside?current.userData.walls[south?2:0]:(i?current.userData:dawn).building
+  if(!portal.visible)return
+  const {z,y}=portal.userData.threshold
+  portal.updateWorldMatrix(true,false)
+  const local=portal.worldToLocal(corner.copy(camera.position))
+  if(local.z<=z)return
+  const shift=MathUtils.clamp(local.x/(local.z-z),-.62,.62)
+  if(!portal.userData.view){
+   const plane=new Mesh(new PlaneGeometry(3.32,5.46-y),glass)
+   plane.name='Beyond the doorway'
+   plane.position.set(0,(5.46+y)/2,z+.012)
+   portal.add(plane)
+   portal.userData.view=plane
+  }
+  screen=portal.userData.view
+  screen.updateWorldMatrix(false,false)
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  if(!frustum.intersectsObject(screen))return
+  const room=south?-1:inside?r.chamber+1:r.trial.room
+  const source=south?(i?sheet(i,false,-1,null):village):sheet(i,true,room,null)
+  screen.visible=true
+  // Moving actors update at 15 fps. Stationary views only need a new
+  // frame when the player changes the angle or the destination changes.
+  if(previous===source.id&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
+  previous=source.id;last=game.t;angle=shift
+  const night=south?daylight.night:0
+  const sky=south?horizon(new Color(),i,daylight):new Color(0x211c37)
+  view.background=sky
+  view.fog=new Fog(sky,south?10:18,south?42:36)
+  sun.intensity=2.5-1.32*night
+  sun.color.setHex(0xffead0).lerp(cool,night)
+  ambient.intensity=2-.84*night
+  ambient.color.setHex(0xe4eeff).lerp(cool,night)
+  const x=south&&!i?gate.x:0,h=south?(i?i===3?14:0:gate.y):0
+  const start=south?entrance.z+.38:7.82,forward=south?1:-1
+  // Flick and Flare guard opposite sides of the gallery.
+  eye.fov=room===1&&i===0?82:54
+  eye.updateProjectionMatrix()
+  eye.position.set(x-forward*shift*1.3,h+2.7,start)
+  eye.lookAt(x+forward*shift*4,h+(south?1.48:room===2?2.69:1.37),start+forward*11)
+  sun.position.set(-8,15,-forward*13)
+  actors.visible=room>0
+  if(actors.visible)pose({t:game.t,pos:{x:shrine,z:5},reaches:{
+   area:i,chamber:room,temple:true,foes:room===2?[r.boss]:r.trial.guards
+  }})
+  const state=south&&!i?dawn:source.userData
+  const parent=source.parent,position=source.position.clone(),saved=new Map()
+  function show(node,visible){
+   if(!node)return
+   saved.set(node,node.visible)
+   node.visible=visible
+  }
+  const oldTarget=renderer.getRenderTarget()
+  try{
+   // Never render a view into itself or change the live camera's cutaways.
+   glass.visible=false
+   view.add(source)
+   source.position.set(0,0,0)
+   show(source,true)
+   if(south){
+    show(state.building,false)
+    show(state.shortcut,!r.ready)
+   }else{
+    state.walls.forEach((wall,j)=>show(wall,j!==2))
+    show(state.bars,room===0?!r.trial.lights.every(Boolean):r.trial.guards.some(f=>f.hp))
+   }
+   renderer.setRenderTarget(target)
+   renderer.render(view,eye)
+  }finally{
+   renderer.setRenderTarget(oldTarget)
+   parent.add(source)
+   source.position.copy(position)
+   for(const [node,visible] of saved)node.visible=visible
+   glass.visible=true
+  }
+ }
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Game} from '../game.js'
-import {watchHud} from '../web/hud.js'
+import {watchHud} from '../web/ui/hud.js'
 
 // The render callback is the only connection from the frame loop to the React HUD.
 {

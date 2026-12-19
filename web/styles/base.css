@@ -1,7 +1,7 @@
 :root{
  --gold:#ffda8b;--ink:#1d182efe;--rim:#d4ac66;
- --glass:linear-gradient(155deg,#3d3552ed,#181529ea 72%);--badge:url('../Heroine.png');
- --gear:url('../Relics.png');color-scheme:dark;
+ --glass:linear-gradient(155deg,#3d3552ed,#181529ea 72%);--badge:url('../images/Heroine.png');
+ --gear:url('../images/Relics.png');color-scheme:dark;
 }
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body{margin:0;overflow:hidden;background:#1e192b;color:#ffefd0;font:16px Georgia,serif;text-shadow:0 1px 3px #100820}

@@ -189,15 +189,15 @@ Add test suites as `test/*.test.js`. Run an individual suite from the project ro
 
 ### Source guide
 
-- `web/index.html` is the Vite entry point. It holds the canvas, loading artwork and React mount points. Link new stylesheets here after `web/styles/base.css`. The root `index.html` is generated.
-- `web/main.js` connects input, audio and the frame loop. `web/previews.js` sets up preview links.
-- `web/components/` contains the React HUD, notifications, story controls and captions. `web/hud.js` sends changes such as health and bomb countdowns to React. Keep continuous animations such as stamina, compass motion and fades in the game loop.
-- `web/menus.tsx` and `web/designer.tsx` render React screens when players interact. Reuse `Choice` in `web/ui.tsx` for new swatches. Keep frame-by-frame animation in Three.js.
-- `web/regions.ts` supplies names, clues and encounters to the map, journal and game. `web/streaming.ts` prepares nearby scenes and releases distant geometry. Use `web/scenery.ts` for repeated static props with near and far models. Keep moving parts separate.
-- `game.js` owns movement, interactions and collision. `web/reaches.js` tracks region access, enemies and temple progress.
-- `web/stage.js` controls the camera. `web/islands.js`, `web/dungeon.js` and `web/doorway.js` draw the regions, temple rooms and views through open arches.
-- `web/sky.js` uses SunCalc and time zone coordinates from `web/zones.js`. `web/light.js` blends the light and fog across trails. `web/dome.js` renders the sun, moon, clouds and stars.
-- `web/studio.js` replays character animations. The [studio](http://127.0.0.1:5173/?studio) lets you inspect a pose from any angle. Use it for visual checks alongside the automated tests.
+- `web/index.html` is the Vite entry point. It holds the canvas, loading artwork and React mount points. `web/main.js` connects input, audio and the frame loop. The root `index.html` is generated.
+- `game.js` owns movement, collision and interactions. In `web/gameplay/`, edit `regions.ts` for names, clues and encounters, `reaches.js` for progression and combat, and `sites.js` and `crossings.js` for shared layout data.
+- `web/scenes/stage.js` assembles the world. Use `scenes/sunvale/` for the village, `islands.js` and `wilderness.js` for regions and trails, `dungeon.js` and `doorway.js` for temples, and `encounters.js` for enemy placement and attack effects.
+- `web/rendering/` handles cameras, lighting, the local sky and mesh batching. `streaming.ts` prepares nearby scenes and releases distant geometry. Use `scenery.ts` for repeated static props. Keep animated joints separate.
+- `web/characters/` contains the traveler, companions and shared character models and poses. The `dragon/`, `villagers/` and `monsters/` subfolders contain their models and animations.
+- `web/rigs/` defines joints. The traveler, companion and dragon each have a single rig. Create a fresh rig for each villager or monster so multiple characters can animate independently.
+- `web/ui/` holds the menus, character editor, maps and React components. `hud.js` sends health and other state changes to React. Keep continuous animation in the game loop. Reuse `Choice` from `shared.tsx` for swatches. Link styles from `web/styles/` after `base.css` in the Vite entry page. Images live in `web/images/`.
+- `web/story/` scripts cutscenes. `web/audio/` handles music, voice playback and the dragon roar. `sound.js` connects game events to audio.
+- `web/studio/` runs the [character studio](http://127.0.0.1:5173/?studio) and sets up preview links. Check poses in the [shopkeeper](http://127.0.0.1:5173/?studio=shopkeepers) and [monster](http://127.0.0.1:5173/?studio=monsters) views.
 - `vite.config.js` configures React and maps captions to hosted voice clips. `build.js` runs Vite and embeds the resulting scripts, styles, images and recordings in the offline page. Dialogue was generated locally with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Keep each caption in `web/voices/lines.json` paired with its speaker’s numbered MP3, starting at 01.
 
 See [the contributor guide](AGENTS.md) for project conventions and verification steps.

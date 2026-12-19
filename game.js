@@ -1,10 +1,10 @@
 // Sunvale simulation in metres. The renderer reads this state but owns all meshes.
 import {Vector3,MathUtils} from 'three'
-import {totoBed,clockSite,lampLift,stairCorners,sites,height,floor,world,chestHomes,grove} from './web/sites.js'
-import {positionAt,circuit,warningLead,breathLength,pulseTravel,pulseWindup,swingTime,protectionCooldown} from './web/patrol.js'
-import {Reaches,origin,gate,shrine,summit,boundary,entrance,innerGate,keeps,guardians} from './web/reaches.js'
-import {neighbors,tendGarden,cabinet,shelfTrip,gardenCycle,potionReady,shelfTime,shelfSize,delivery,bakeCycle,harvest,harvestCycle,orchardCycle,fruitTrees} from './web/neighbors.js'
-import {chooseScent} from './web/forage.js'
+import {totoBed,clockSite,lampLift,stairCorners,sites,height,floor,world,chestHomes,grove} from './web/gameplay/sites.js'
+import {positionAt,circuit,warningLead,breathLength,pulseTravel,pulseWindup,swingTime,protectionCooldown} from './web/gameplay/patrol.js'
+import {Reaches,origin,gate,shrine,summit,boundary,entrance,innerGate,keeps,guardians} from './web/gameplay/reaches.js'
+import {neighbors,tendGarden,cabinet,shelfTrip,gardenCycle,potionReady,shelfTime,shelfSize,delivery,bakeCycle,harvest,harvestCycle,orchardCycle,fruitTrees} from './web/gameplay/neighbors.js'
+import {chooseScent} from './web/gameplay/forage.js'
 
 const {sin,cos,hypot,abs,PI}=Math
 const {clamp}=MathUtils

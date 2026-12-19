@@ -1,9 +1,9 @@
 // Synthesize mono samples once on the first user gesture. No external audio files.
-import {greeting,sniffBreath,drawPhase} from './web/acting.js'
-import {dialogue} from './web/dialogue.js'
-import {musicPlayer} from './web/music.js'
-import {dragonRoar} from './web/roar.js'
-import {callAge,positionAt,warningLead} from './web/patrol.js'
+import {greeting,sniffBreath,drawPhase} from './web/characters/acting.js'
+import {dialogue} from './web/audio/dialogue.js'
+import {musicPlayer} from './web/audio/music.js'
+import {dragonRoar} from './web/audio/roar.js'
+import {callAge,positionAt,warningLead} from './web/gameplay/patrol.js'
 import {Vector3} from 'three'
 const rate=24000,tau=Math.PI*2,{sin,exp}=Math
 export function synth(seconds,sample){

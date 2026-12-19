@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {Color} from 'three'
-import {skyAt,skyClock,skyEvents,timeZoneSite} from '../web/sky.js'
-import {horizon} from '../web/light.js'
-import {farBank,landing} from '../web/reaches.js'
-import {crossings} from '../web/crossings.js'
+import {skyAt,skyClock,skyEvents,timeZoneSite} from '../web/rendering/sky.js'
+import {horizon} from '../web/rendering/light.js'
+import {farBank,landing} from '../web/gameplay/reaches.js'
+import {crossings} from '../web/gameplay/crossings.js'
 
 // Exercise the same local calendar day regardless of the machine running the test.
 process.env.TZ='America/New_York'

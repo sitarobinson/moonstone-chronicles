@@ -3,9 +3,9 @@ import vm from 'node:vm'
 import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {preview} from 'vite'
-import {dialogue} from '../web/dialogue.js'
-import {conversation,neighbors,replies} from '../web/neighbors.js'
-import {shots,answerLine} from '../web/prologue.js'
+import {dialogue} from '../web/audio/dialogue.js'
+import {conversation,neighbors,replies} from '../web/gameplay/neighbors.js'
+import {shots,answerLine} from '../web/story/prologue.js'
 
 const html=await readFile('index.html','utf8')
 const hosted=await readFile('dist/index.html','utf8')
@@ -41,7 +41,7 @@ try{
  for(const name of ['Heroine','Relics']){
   const path=css.match(new RegExp('url\\(([^)]*'+name+'-[^)]*\\.png)\\)'))[1]
   const png=await asset(new URL(path,new URL(href,base)),'image/png')
-  assert.ok(png.equals(await readFile('web/'+name+'.png')),name)
+  assert.ok(png.equals(await readFile('web/images/'+name+'.png')),name)
   css=css.replaceAll(path,'data:image/png;base64,'+png.toString('base64'))
  }
  assert.ok(html.includes('<style>'+css+'</style>'),'Hosted and offline styles differ')
