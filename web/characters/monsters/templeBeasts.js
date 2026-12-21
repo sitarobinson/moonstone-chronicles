@@ -7,7 +7,7 @@ import {
 import {mesh,orb} from '../../../world.js'
 import {createTempleBeastRig} from '../../rigs/templeBeast.js'
 import {batch} from '../../rendering/batch.js'
-import {plume,smile} from './monsterParts.js'
+import {plume,smile,storyEyes} from './monsterParts.js'
 import {guardians,rivals,sparks as sparkNames} from '../../gameplay/reaches.js'
 
 const {PI,cos,sin}=Math
@@ -383,7 +383,9 @@ function creature(parent,[sculpt,coatColor,feetColor,bib,iris,w,h],name,phase,pa
 
  // Keep the same strike timing as the floor warning. Tuck first, then
  // raise the paws and spread the mantle just before the spell lands.
- root.userData.pose=(t,charge,hit)=>{
+ const expression=sculpt===orchid?storyEyes(eyes):null
+ root.userData.pose=(t,charge,hit,mood)=>{
+  expression?.(mood)
   const wave=t*3+phase,idle=sin(wave),ready=smoothstep(charge,.05,.94)
   const impact=1-smoothstep(hit,0,.27)
   const blink=1-smoothstep(Math.abs((t+phase)%4.27-2.86),.023,.102)

@@ -1,15 +1,17 @@
 import {Group,MathUtils,OrthographicCamera,PerspectiveCamera,Scene,Vector2,Vector3} from 'three'
 import {scene} from '../../world.js'
-import {world,chestHomes} from '../gameplay/sites.js'
+import {world,chestHomes,lane} from '../gameplay/sites.js'
 import {ground,chests,room} from '../../game.js'
 import {createIslands} from './islands.js'
 import {createMonsters} from './encounters.js'
 import {eyeHeight,frontOrbit,trailCamera} from '../rendering/trailCamera.js'
 import {origin,shrine,gate} from '../gameplay/reaches.js'
+import {createFloorPlan} from './sunvale/floorPlan.js'
 import {createMeadow} from './sunvale/meadow.js'
 import {touchdown,liftoff,circuit} from '../gameplay/patrol.js'
 import {createFlight} from '../characters/dragon/flight.js'
 import {createFrost} from './frost.js'
+import {residents} from '../characters/villagers/residents.js'
 import {createVillagers,createShopPreview} from '../characters/villagers/villagers.js'
 import {toto} from '../rigs/companion.js'
 import {hero,head} from '../rigs/hero.js'
@@ -60,7 +62,7 @@ export function createStage(renderer,studio=false,character){
  // a crossing. The tower always shows real time, even during a sky preview.
  const sky=localSky()
  function environment(g,cam,dt,center,view){
-  const now=Date.now(),state=sky.read(g.t,now)
+  const now=Date.now()+(g.previewOffset??0),state=sky.read(g.t,now)
   islands(g,cam,view,state)
   if(villageRoot.visible||g.reaches.temple&&g.reaches.area===0)village(g,cam,now,state.night)
   if(!g.reaches.active&&!cam.isOrthographicCamera)meadow(g,dt,state.night)
@@ -70,7 +72,7 @@ export function createStage(renderer,studio=false,character){
  let outlook
  function watchSky(g,bearing,altitude){
   outlook=null
-  if(!Number.isFinite(bearing)||g.room>=0||g.reaches.temple)return
+  if(!Number.isFinite(bearing)||g.room>=0||g.laneRoom>=0||g.reaches.temple)return
   g.yaw=bearing*Math.PI/180
   const lift=altitude===undefined?.26:skyElevation(altitude)-.09
   lookout.rotation.set(lift,-g.yaw,0,'YXZ')
@@ -79,7 +81,7 @@ export function createStage(renderer,studio=false,character){
  function aimSky(g,close){
   if(!outlook)return
   const age=g.t-outlook.start,r=g.reaches
-  if(g.moving||g.jump||g.warning||g.fire||g.hurt||r.strike||close||g.room>=0||r.temple||
+  if(g.moving||g.jump||g.warning||g.fire||g.hurt||r.strike||close||g.room>=0||g.laneRoom>=0||r.temple||
      r.area!==outlook.area||r.road!==outlook.road||g.yaw!==outlook.yaw||g.pitch!==outlook.pitch||age>=26){
    outlook=null
    return
@@ -100,8 +102,9 @@ export function createStage(renderer,studio=false,character){
   camera.updateProjectionMatrix()
   villagers(g,camera)
   environment(g,camera,0,view.tower?view.target:g.pos,view)
-  if(!g.reaches.active)cast(g,0,false)
-  hero.visible=toto.visible=!g.reaches.active&&!view.tower
+  const party=!g.reaches.active&&!view.tower&&view.gateOpen===undefined&&view.templeOpen===undefined
+  if(party)cast(g,0,false)
+  hero.visible=toto.visible=party
   patrol.visible=false
   // The page insert looks over her hands from inside the curls.
   head.visible=!view.pages
@@ -123,9 +126,23 @@ export function createStage(renderer,studio=false,character){
    render(0,boom)
    return false
   }
+  if(g.porchSeat){
+   const {seat,other}=g.porchSeat
+   const side=Math.sign(lane[seat.house][0])
+   const x=(seat.x+other.x)/2,z=(seat.z+other.z)/2
+   camera.position.set(x-side*4.85,seat.y+1.93,z)
+   camera.lookAt(x,seat.y+1.46,z)
+   camera.fov=2*Math.atan(Math.max(2,2.93/camera.aspect)/4.85)*180/Math.PI
+   camera.updateProjectionMatrix()
+   environment(g,camera,dt)
+   cast(g,dt,false)
+   frost(g)
+   render(0,4.85)
+   return false
+  }
   boom=Infinity
   const forwardX=Math.sin(g.yaw),forwardZ=-Math.cos(g.yaw)
-  let reach=g.room>=0?0:8-1.6*frontView
+  let reach=g.room>=0||g.laneRoom>=0?0:8-1.6*frontView
   const cos=Math.cos(g.pitch)
   for(let d=.035;d<reach;d+=.065){
    if(g.solid(p.x-forwardX*d*cos,p.z-forwardZ*d*cos,.17,true)){
@@ -146,7 +163,8 @@ export function createStage(renderer,studio=false,character){
   // Back away before a keeper fills the first-person view. Include working
   // residents even when a counter, chest or staircase owns the prompt.
   const shop=g.room
-  const keeper=shop>=0&&!g.upstairs&&!g.sleeping?g.neighbors.find(n=>n.room===shop):null
+  const keeper=!g.closed&&g.laneRoom===0?g.locals[0]:
+   (!g.closed||shop===4)&&shop>=0&&!g.upstairs&&!g.sleeping?g.neighbors.find(n=>n.room===shop):null
   let pullback=0,width=0
   if(keeper){
    const dx=keeper.x-p.x,dz=keeper.z-p.z,d=Math.hypot(dx,dz)
@@ -334,26 +352,32 @@ export function createStage(renderer,studio=false,character){
  }
  // Face the speaker across the street or from inside the cottage.
  function talk(g,person,bottom){
-  const {x,z}=person.sale?.position??person,y=ground(x,z)
+  const {x,z}=person.sale?.position??person,y=person.y??ground(x,z)
   const side=Math.sign(x)
   camera.position.set(x-side*3.16,y+2.01,z+1.94)
+  const neighbor=person.local>0,size=residents[person.name]?.size??1
+  if(neighbor)camera.position.set(x-side*3.16*size,y+1.93*size,z+1.94*size)
+  if(person.local===0)camera.position.set(x-3.13,y+1.83,z+.16)
   if(person.room===0)camera.position.set(x+.55,y+2.01,z+3.72)
   if(person.room===1)camera.position.set(12.5,y+1.95,5.16)
   if(person.room===2)camera.position.set(x+.55,y+2.01,z-3.72)
-  if(person.room===5)camera.position.set(9.14,y+1.95,14.3)
+  if(person.room===5){
+   const [cx,cz]=world(5,-.7,1.86)
+   camera.position.set(cx,y+1.95,cz)
+  }
   if(person.room===4)camera.position.set(-9.94,y+1.95,-6.55)
-  const inside=person.room>=0,mira=person.room===3
+  const inside=person.room>=0||person.local===0,mira=person.room===3
   // Walking shopkeepers can pass through their usual portrait camera.
-  if(inside&&Math.hypot(camera.position.x-x,camera.position.z-z)<3){
+  if(person.room>=0&&Math.hypot(camera.position.x-x,camera.position.z-z)<3){
    const [cx,cz]=world(person.room,0,0)
    const [a,b]=world(person.room,z>cz?-2.25:2.25,x>cx?1.65:-1.65)
    camera.position.set(a,y+2.05,b)
   }
-  if(inside){
+  if(inside||neighbor){
    // Leave the lower part of the screen for dialogue and Mira's dress form
    // beside her. Size the shot from the actual distance to the speaker.
    if(mira)camera.position.set(8.34,y+1.57,-7.37)
-   focus.set(x,y+1.44,z)
+   focus.set(x,y+(neighbor?1.55*size:1.44),z)
    if(mira)focus.set(x-.36,y+1.27,z+.23)
    if(person.sale){
     const shelf=MathUtils.smoothstep(z,3,5)
@@ -364,8 +388,9 @@ export function createStage(renderer,studio=false,character){
    camera.lookAt(focus)
    const margin=Math.min(.52,bottom/innerHeight)
    const present=person.sale?.present??0
-   const half=Math.max((person.sale?1.98-.52*present:mira?1.71:1.8)/(1-margin),
-    (person.sale?2.55-1.1*present:mira?1.96:1.55)/camera.aspect)
+   const extent=neighbor?1.555*size:person.sale?1.98-.52*present:mira?1.71:1.8
+   const width=neighbor?1.24*size:person.sale?2.55-1.1*present:mira?1.96:1.55
+   const half=Math.max(extent/(1-margin),width/camera.aspect)
    camera.fov=2*Math.atan(half/camera.position.distanceTo(focus))*180/Math.PI
    camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*margin/2,innerWidth,innerHeight)
   }else{
@@ -378,7 +403,7 @@ export function createStage(renderer,studio=false,character){
   const visible=hero.visible,dogVisible=toto.visible
   hero.visible=toto.visible=false
   render(.9,3.3)
-  if(inside)camera.clearViewOffset()
+  if(inside||neighbor)camera.clearViewOffset()
   hero.visible=visible
   toto.visible=dogVisible
  }
@@ -461,8 +486,13 @@ export function createStage(renderer,studio=false,character){
    hero.visible=toto.visible=true
   }
  }
+ let plan
+ function floorPlan(rect,placed,id,pose){
+  plan??=createFloorPlan(village.furnishings,render)
+  plan(rect,placed,id,pose)
+ }
  return {
-  frame,story,talk,fitting,overhead,sky,watchSky,camera,resize,flowers,previewCharacter,customize:cast.customize,
+  floorPlan,frame,story,talk,fitting,overhead,sky,watchSky,camera,resize,flowers,previewCharacter,customize:cast.customize,
   scenery:islands.resources,releaseStory:islands.clear,prepareTravel:islands.prepareTravel
  }
 }

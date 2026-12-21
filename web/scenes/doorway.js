@@ -44,23 +44,24 @@ export function doorway(renderer,createMonsters){
   screen.updateWorldMatrix(false,false)
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   if(!frustum.intersectsObject(screen))return
-  const room=south?-1:inside?r.chamber+1:r.trial.room
-  const source=south?(i?sheet(i,false,-1,null):village):sheet(i,true,room,null)
+  const room=inside?r.chamber+(south?-1:1):0
+  const outside=room<0
+  const source=outside?(i?sheet(i,false,-1,null):village):sheet(i,true,room,null)
   screen.visible=true
   // Moving actors update at 15 fps. Stationary views only need a new
   // frame when the player changes the angle or the destination changes.
   if(previous===source.id&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
   previous=source.id;last=game.t;angle=shift
-  const night=south?daylight.night:0
-  const sky=south?horizon(new Color(),i,daylight):new Color(0x211c37)
+  const night=outside?daylight.night:0
+  const sky=outside?horizon(new Color(),i,daylight):new Color(0x211c37)
   view.background=sky
-  view.fog=new Fog(sky,south?10:18,south?42:36)
+  view.fog=new Fog(sky,outside?10:18,outside?42:36)
   sun.intensity=2.5-1.32*night
   sun.color.setHex(0xffead0).lerp(cool,night)
   ambient.intensity=2-.84*night
   ambient.color.setHex(0xe4eeff).lerp(cool,night)
-  const x=south&&!i?gate.x:0,h=south?(i?i===3?14:0:gate.y):0
-  const start=south?entrance.z+.38:7.82,forward=south?1:-1
+  const x=outside&&!i?gate.x:0,h=outside?(i?i===3?14:0:gate.y):0
+  const start=outside?entrance.z+.38:south?-8.8:7.82,forward=south?1:-1
   // Flick and Flare guard opposite sides of the gallery.
   eye.fov=room===1&&i===0?82:54
   eye.updateProjectionMatrix()
@@ -69,9 +70,9 @@ export function doorway(renderer,createMonsters){
   sun.position.set(-8,15,-forward*13)
   actors.visible=room>0
   if(actors.visible)pose({t:game.t,pos:{x:shrine,z:5},reaches:{
-   area:i,chamber:room,temple:true,foes:room===2?[r.boss]:r.trial.guards
+   area:i,chamber:room,temple:true,creatures:room===2?[r.boss]:r.trial.guards
   }})
-  const state=south&&!i?dawn:source.userData
+  const state=outside&&!i?dawn:source.userData
   const parent=source.parent,position=source.position.clone(),saved=new Map()
   function show(node,visible){
    if(!node)return
@@ -85,12 +86,13 @@ export function doorway(renderer,createMonsters){
    view.add(source)
    source.position.set(0,0,0)
    show(source,true)
-   if(south){
+   if(outside){
+    state.openGate?.(r.trailOpen?1:0)
     show(state.building,false)
     show(state.shortcut,!r.ready)
    }else{
-    state.walls.forEach((wall,j)=>show(wall,j!==2))
-    show(state.bars,room===0?!r.trial.lights.every(Boolean):r.trial.guards.some(f=>f.hp))
+    state.walls.forEach((wall,j)=>show(wall,j!==(south?0:2)))
+    show(state.bars,!south&&(room===0?!r.trial.lights.every(Boolean):r.trial.guards.some(f=>f.hp)))
    }
    renderer.setRenderTarget(target)
    renderer.render(view,eye)

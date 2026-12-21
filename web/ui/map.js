@@ -2,7 +2,7 @@ import {worldChart} from './worldMap.js'
 import {destination} from '../../game.js'
 import {crossings} from '../gameplay/crossings.js'
 import {landing,farBank,regions,gate,origin,shrine,temples,rivals,exit,altar,entrance,door,guardians} from '../gameplay/reaches.js'
-import {clockSite,sites,world,chestHomes} from '../gameplay/sites.js'
+import {clockSite,sites,lane,world,chestHomes} from '../gameplay/sites.js'
 import {MathUtils} from 'three'
 
 const {clamp}=MathUtils
@@ -22,12 +22,13 @@ const gem='<i class="map-gem"></i>'
 
 // Orthographic projection in CSS pixels. The same scale drives camera
 // bounds, marker placement and the inverse transform for pointer zoom.
-export function mapView(width,height,x,z,zoom){
- const base=Math.min(width/56,height/56)
+export function mapView(width,height,x,z,zoom,village=false){
+ const base=village?Math.min(width/76,height/66):Math.min(width/56,height/56)
  const scale=base*zoom
- const dx=Math.max(0,30-width/(2*scale)),dz=Math.max(0,31-height/(2*scale))
+ const dx=Math.max(0,(village?38:30)-width/(2*scale)),dz=Math.max(0,(village?33:31)-height/(2*scale))
  x=clamp(x,-dx,dx)
- z=2.5+clamp(z-2.5,-dz,dz)
+ const center=village?6.5:2.5
+ z=center+clamp(z-center,-dz,dz)
  return {x,z,scale,screen:(a,b)=>[width/2+(a-x)*scale,height/2+(b-z)*scale]}
 }
 
@@ -107,16 +108,21 @@ export function createMap(game,stage,close){
    const title=temples[0]+(game.count<3?' · Locked':'')
    const arch=place(gate.x,gate.z,'home gate',title,(game.done?check:'✦')+'<span>'+title+'</span><em>'+title+'</em>')
    arch.classList.toggle('active',objective===gate)
-  sites.forEach(([a,b,,name],i)=>{
-   const selected=i===game.room||target(...world(i,0,3.4))
-   const short=['Bakery','Apothecary','Mapmaker','Weaver','Lodge','Grocery'][i]
-   const label=(game.collected[chestHomes.indexOf(i)]?check:house)+'<span>'+name+'</span><em>'+short+'</em>'
-   const mark=place(a,b,'home',name,label)
-   mark.classList.toggle('active',selected)
-  })
-  const tower=place(clockSite.x,clockSite.z,'home tower','Sunvale Bell',(game.done?check:bell)+'<span>Sunvale Bell</span><em>Bell</em>')
-  tower.classList.toggle('active',objective===destination)
-  root.querySelector('#atlasTitle span').textContent=game.count+'/3 sunstones'
+   sites.forEach(([a,b,,name],i)=>{
+    const selected=i===game.room||target(...world(i,0,3.4))
+    const short=['Bakery','Apothecary','Mapmaker','Weaver','Lodge','Grocery'][i]
+    const label=(game.collected[chestHomes.indexOf(i)]?check:house)+'<span>'+name+'</span><em>'+short+'</em>'
+    const mark=place(a,b,'home',name,label)
+    mark.classList.toggle('active',selected)
+   })
+   lane.forEach(([a,b,,name],i)=>{
+    if(i===1&&!game.home.moved&&!game.home.readyAt)return
+    const title=i===1&&game.home.readyAt?'Building your cottage':name
+    place(a,b,'home',title,house+'<span>'+title+'</span><em>'+title+'</em>')
+   })
+   const tower=place(clockSite.x,clockSite.z,'home tower','Sunvale Bell',(game.done?check:bell)+'<span>Sunvale Bell</span><em>Bell</em>')
+   tower.classList.toggle('active',objective===destination)
+   root.querySelector('#atlasTitle span').textContent=game.home.readyAt?'Cottage under construction':game.home.moved?'Home · '+game.home.completed+' favors':game.count+'/3 sunstones'
   }
   const you=place(game.pos.x-offset,game.pos.z,'player','Your position',arrow)
   you.style.transform='translate(-50%, -50%) rotate('+game.yaw+'rad)'
@@ -154,7 +160,7 @@ export function createMap(game,stage,close){
   root.querySelector('#atlasTitle span').textContent='Select a discovered region to travel'
  }
  toggle.onclick=()=>switchView(chart.hidden)
- function layout(){return mapView(innerWidth,innerHeight,x,z,zoom)}
+ function layout(){return mapView(innerWidth,innerHeight,x,z,zoom,!game.reaches.active)}
  function fit(){x=0;z=2.5;zoom=1;dirty=true}
  function magnify(factor,cx=innerWidth/2,cy=innerHeight/2){
   const before=layout()

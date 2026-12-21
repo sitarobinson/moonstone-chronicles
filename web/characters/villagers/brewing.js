@@ -5,7 +5,7 @@ import {
 import {group,mesh,orb,box,cyl,limb,pi,sin,cos} from '../../../world.js'
 import {world} from '../../gameplay/sites.js'
 import {ground} from '../../../game.js'
-import {gardenCycle,shelfSize,potionSlot,shelfTime,cabinet,shelfHeight} from '../../gameplay/neighbors.js'
+import {bringCanInside,canStoredAt,gardenCycle,shelfSize,potionSlot,shelfTime,cabinet,shelfHeight} from '../../gameplay/neighbors.js'
 import {receivingHands} from '../heroes.js'
 import {batch} from '../../rendering/batch.js'
 import {worktable} from './display.js'
@@ -100,7 +100,13 @@ function herbs(p){
 }
 // Stay low between setting the can down and gathering the wildmint.
 // The return reach starts before the can leaves the ground.
-export function gardenPose(time,sale,slot=3){
+export function gardenPose(time,sale,slot=3,packing){
+ if(!sale&&packing!==undefined){
+  const put=MathUtils.smoothstep(packing,11.1,canStoredAt)
+  const grip=1-MathUtils.smoothstep(packing,canStoredAt,12.8)
+  const bend=put*(1-MathUtils.smoothstep(packing,canStoredAt,13))
+  return {put,grip,bend,lean:.105*bend,gather:0,gardening:true}
+ }
  const t=time%gardenCycle,ease=(a,b)=>MathUtils.smoothstep(t,a,b)
  if(sale||t>=51&&t<58){
   const trip=sale?sale.trip:t-51
@@ -126,7 +132,9 @@ export function brewing(scene,character,root,left,right,studio=false){
  const garden=group(scene,4.5,ground(4.5,1.85),1.85)
  garden.scale.setScalar(.91)
  garden.rotation.y=pi
+ can.name='Carried watering can'
  const parked=can.clone()
+ parked.name='Garden watering can'
  garden.add(parked)
  parked.position.set(.52,.185,-.49)
  const sprigs=herbs(garden)
@@ -137,6 +145,12 @@ export function brewing(scene,character,root,left,right,studio=false){
  // Everything on the counter stays in the shop when Fern leaves.
  const desk=group(scene,10.88,ground(10.88,2.09),2.09)
  desk.scale.setScalar(.91)
+ const stored=can.clone()
+ stored.name='Indoor watering can'
+ const end=bringCanInside(canStoredAt)
+ stored.position.copy(parked.position)
+ stored.position.z+=(end.z-desk.position.z)/.91
+ desk.add(stored)
  if(studio)worktable(desk,1.044,-.78,1.9,.89)
  const mortar=group(desk)
  mortar.name='Mortar'
@@ -173,8 +187,10 @@ export function brewing(scene,character,root,left,right,studio=false){
  const stream=cyl(desk,0xff58a4,.414,1.626,-.718,.026,.032,.29)
  stream.name='Potion stream'
  const tip=new Vector3()
- return (_,resident,pose)=>{
-  const t=resident.time%gardenCycle,ease=(a,b)=>MathUtils.smoothstep(t,a,b)
+ // The parked tools outlive Fern's rig when the village goes to bed.
+ function update(_,resident,pose){
+  const packing=resident.packing!==undefined
+  const t=packing?0:resident.time%gardenCycle,ease=(a,b)=>MathUtils.smoothstep(t,a,b)
   if(studio){
    garden.visible=t<40
    desk.visible=t>=40
@@ -182,7 +198,7 @@ export function brewing(scene,character,root,left,right,studio=false){
   const pouring=resident.pour
   const {put,gather,grip,bend}=pose
   can.visible=!resident.sale&&put<1
-  parked.visible=!can.visible
+  parked.visible=!packing&&!can.visible
   can.position.set(.036+.093*sin(t*2),.95+.18*pouring,-.59).lerp(parked.position,put)
   can.rotation.z=(.14+.94*pouring)*(1-put)
   tip.set(-.434,.182,0).applyQuaternion(can.quaternion).add(can.position)
@@ -287,5 +303,11 @@ export function brewing(scene,character,root,left,right,studio=false){
   else right(mortar.position.x+.235,mortar.position.y+.215,-.68)
   return -.287+.16*lift
  }
+ update.tools=(resident,closed)=>{
+  stored.visible=closed||resident.packing>=canStoredAt
+  if(closed||resident.packing!==undefined)parked.visible=false
+  if(closed)stream.visible=false
+ }
+ return update
 }
 const potionColor=new Color(0xef2032)

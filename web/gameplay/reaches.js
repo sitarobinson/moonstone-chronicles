@@ -2,21 +2,21 @@ import {regions,temples,guardians,sparks,rivals,galleries,locations} from './reg
 export {regions,temples,guardians,sparks,rivals,galleries,locations}
 import {Vector3,MathUtils} from 'three'
 import {pulseTravel} from './patrol.js'
-import {crossings,onCrossing,seedBeds} from './crossings.js'
+import {crossings,onCrossing,seedBeds,landingZ,gateShrubs} from './crossings.js'
 import {height} from './sites.js'
 
 // Separate map sheets keep village interiors and the dragon patrol intact.
 export const origin=400,shrine=800
 export const guardianScale=2.32,guardianHeight=3.33
 // Keep the rendered curtain wall, gate posts and movement bounds aligned.
-export const boundary={side:23,north:-22,south:29,depth:.4,opening:1.47}
+export const boundary={side:34,north:-22,south:35,depth:.4,opening:1.47}
 export const gate=new Vector3(4,height(4,boundary.north),boundary.north)
 export const local=(x,z)=>new Vector3(origin+x,0,z)
 // The three onward trails have their own openings in the north boundary.
 export const trailheads=[new Vector3(-7,height(-7,boundary.north),boundary.north),
  local(14,boundary.north),local(-14,boundary.north)]
 export const exit=local(0,24),entrance=local(0,boundary.north)
-export const landing=local(0,27.6),farBank=local(0,-20.8)
+export const landing=local(0,landingZ),farBank=local(0,-20.8)
 // Both banks share the same stretch of path in their local coordinates.
 export const trailOffsets=trailheads.map(v=>v.clone().sub(landing))
 export const joinDistance=exit.z-farBank.z
@@ -24,6 +24,7 @@ export const blooms=[local(-17,10),local(16,1),local(-12,-15)]
 export const beacons=[local(17,7),local(-17,-10)]
 export const keeps=[new Vector3(18,0,-13),local(18,-16),local(-18,-15),local(17,-14)]
 export const span=22
+export const sanctuarySize={width:14,depth:10.5}
 // Rock islands in local metres [centre X, centre Z, width, depth].
 // The last island in each region recedes to open the return shortcut.
 export const islands=[
@@ -95,6 +96,14 @@ function patrolGroup(paths,fire=false){
    waypoint:1,direction:1,stride:0,pace:0,wait:0}
  })
 }
+function returnHome(f){
+ f.pos.copy(f.home)
+ if(!f.route)return
+ f.waypoint=1
+ f.direction=1
+ f.anchor=null
+ f.yaw=Math.atan2(f.route[1].x-f.pos.x,f.route[1].z-f.pos.z)
+}
 function turnTo(f,yaw,dt){
  const delta=yaw-f.yaw
  const angle=Math.atan2(Math.sin(delta),Math.cos(delta))
@@ -138,6 +147,7 @@ export class Reaches{
   this.road=null
   this.roadFrom=null
   this.temple=false
+  this.returning=false
   this.plate=null
   this.clearAttacks()
   this.turn=this.next=0
@@ -149,6 +159,7 @@ export class Reaches{
    f.drop=null
    f.jet=null
    f.alert=false
+   f.greeting=null
    f.lostAt=-Infinity
    f.next=f.wait=f.pace=0
   }
@@ -197,14 +208,21 @@ export class Reaches{
  get plates(){return stations[this.area]}
  get trial(){return this.trials[this.area]}
  get chamber(){return this.temple?this.trial.room:-1}
- get foes(){
+ // Friendly wildlife still occupies space but cannot deal or receive damage.
+ get foes(){return this.won&&!this.temple?[]:this.creatures}
+ get creatures(){
   if(this.road||this.chamber===0)return []
   if(this.chamber===1)return this.trial.guards
   return this.temple?[this.boss]:this.area===1?this.gloamFoes:this.area===2?this.wildlife:this.area===3?this.embers:[]
  }
  get onward(){return this.chamber===0?this.trial.lights.every(Boolean):this.chamber===1&&!this.defended}
  get defended(){return this.foes.some(f=>f.hp)}
- get ready(){return this.area===1?this.lit===3:this.area===2?this.wisps.every(f=>!f.hp):this.area===3?this.fires.every(Boolean):true}
+ get ready(){
+  if(this.won)return true
+  if(this.area===1)return this.lit===3
+  if(this.area===2)return this.wisps.every(f=>!f.hp)
+  return this.area!==3||this.fires.every(Boolean)
+ }
  get title(){return this.road?this.road.name:this.temple?temples[this.area]:regions[this.area]}
  // Keep the departure theme until the player steps off the crossing.
  get musicTrack(){return (this.roadFrom??this.area)+1}
@@ -213,13 +231,14 @@ export class Reaches{
   if(this.growing)return 'Step on both pink seed beds'
   if(this.road)return this.won?'Return to '+regions[this.area]:'Cross to '+regions[this.area+1]
   if(this.temple){
+   if(this.returning)return this.chamber?'Return to the first room · South door':'Leave through the south doorway'
    if(this.onward)return 'Enter the north doorway'
    if(this.chamber===0)return ['Step on seals in spark order','E flips nearby lamps · Light all',
     this.trial.water?'Water a dry orchid with E':'Draw water at the fountain · E','Jump and land on each chime'][this.area]
   if(this.chamber===1)return ['Hit both sparks · F or B','Chase the shifting mask','Dodge the pollen ring · F','Dodge the charge · F'][this.area]
    if(this.boss.hp)return 'F · Sword within 10 m'
-   if(this.area<3)return 'Return outside · '+regions[this.area]
-   return this.won?'Leave through the south doorway':'Claim the Moonstone'
+   if(this.area<3||this.won)return 'Head back through the south doorway'
+   return 'Claim the Moonstone'
   }
   if(this.won)return 'Return to Sunvale'
   if(!this.ready)return locations[this.area]
@@ -228,6 +247,7 @@ export class Reaches{
  }
  get progress(){
   if(this.growing)return this.sprouted.filter(Boolean).length+' / 2 · Grow the last bridge'
+  if(this.road&&this.won)return 'V for trail'
   if(this.road)return this.rested[this.area]?'Spring visited · V for trail':'Find the spring · V for trail'
   if(this.chamber===0){
    const {lights}=this.trial
@@ -237,9 +257,10 @@ export class Reaches{
   if(this.chamber===1)return '2 / 3 · '+rivals[this.area]+' '+'◆'.repeat(this.foes.reduce((sum,f)=>sum+f.hp,0))
   if(this.temple&&!this.boss.hp)return guardians[this.area]+' defeated'
   if(this.temple)return '3 / 3 · '+guardians[this.area]+'  '+'◆'.repeat(this.boss.hp)+'◇'.repeat(this.boss.max-this.boss.hp)
+  if(this.won)return 'Moonstone restored'
   if(this.area===1)return this.lit+' / 3 flowers'
   if(this.area===2)return this.wisps.filter(f=>!f.hp).length+' / 2 Orchid Wisps'
-  return this.won?'Moonstone restored':this.fires.filter(Boolean).length+' / 2 beacons'
+  return this.fires.filter(Boolean).length+' / 2 beacons'
  }
  // Include both walking seams, the fast-travel start and the temple exit.
  nearArrival(x,z,r){
@@ -248,16 +269,25 @@ export class Reaches{
    !!trail&&Math.hypot(x-trail.x,z-trail.z)<r
  }
  occupied(p,x,z){
-  for(const f of this.foes){
+  for(const f of this.creatures){
    if(f.hp>0&&Math.hypot(x-f.pos.x,z-f.pos.z)<Math.min(bodyGap(f),distance(f.pos,p)))return true
   }
   return false
  }
  blocked(x,z,r){
   if(this.road){
-   const lateral=Math.abs(x-origin)
-   if(z>21&&lateral<6)return lateral>boundary.opening-r||z>landing.z+.5
-   if(z<farBank.z+r&&lateral<6&&lateral>2-r)return true
+   const u=x-origin,lateral=Math.abs(u)
+   // Neighbouring sheets are visible and solid on both sides of each seam.
+   if(z>landing.z-sanctuarySize.depth-r-.55){
+    const templeX=(this.area?entrance:gate).x-this.trailhead.x
+    if(Math.abs(u-templeX)<sanctuarySize.width/2+r+.3)return true
+   }
+   if(z>18&&lateral<6){
+    if(z>21)return lateral>boundary.opening-r||z>landing.z+.5
+    for(const bush of gateShrubs)
+     if(((u-bush.x)/(bush.w+r))**2+((z-landing.z-bush.z)/(bush.d+r))**2<1)return true
+   }
+   if(z<farBank.z+r+.2&&lateral>2-r)return true
    return !onCrossing(this.road,x-origin,z,r,!this.growing)
   }
   if(this.temple){
@@ -265,11 +295,16 @@ export class Reaches{
     const radius=this.area===1?1.11:1.02
     if(Math.hypot(x-altar.x,z-altar.z)<radius+r)return true
    }
-   return Math.abs(x-shrine)>10-r||Math.abs(z)>10-r
+   // Stay inside the projecting column bases on all four walls.
+   const side=Math.abs(x-shrine)
+   if(z>door.z-r&&side>boundary.opening-r&&side<2.62+r)return true
+   const aisle=this.onward&&z<0&&side<=boundary.opening-r
+   return side>9.16-r||Math.abs(z)>(aisle?10:9.16)-r
   }
   const localX=Math.abs(x-origin)
   if(z>exit.z+.5||z>exit.z-r&&localX>2-r)return true
-  if(z>21.45-r&&localX>3.5-r&&localX<10+r)return true
+  if(z>22.25-r&&localX>2-r)return true
+  if(z>21.45-r&&localX>3.5-r&&localX<10.7+r)return true
   if(Math.abs(x-origin)>span-r)return true
   const rocks=islands[this.area]
   return rocks.some(([a,b,w,d],j)=>(j!==rocks.length-1||!this.ready)&&
@@ -285,11 +320,14 @@ export class Reaches{
   return true
  }
  // Travelling clears local effects, but only a full restart clears discoveries.
- travel(g,area,{temple=false,north=false,road=false}={}){
+ travel(g,area,{temple=false,north=false,road=false,room=0}={}){
   if(temple||this.temple)g.event('threshold')
   g.resetPosition()
   this.area=area
   this.temple=temple
+  // The doorway chooses the room. Progress lives in lights and enemy HP.
+  if(temple)this.trial.room=room
+  this.returning=temple&&north
   this.road=road?crossings[area]:null
   if(road){
    this.roadFrom=north?area+1:area
@@ -299,7 +337,7 @@ export class Reaches{
   this.next=g.t+1.8
   const z=north?-19:20
   if(road)g.pos.set(origin,0,north?-18:18)
-  else if(temple)g.pos.set(shrine,0,5)
+  else if(temple)g.pos.set(shrine,0,north?-5:5)
   else if(area)g.pos.set(origin,area===3?summit(z):0,z)
   else g.pos.set(gate.x,height(gate.x,gate.z+2.7),gate.z+2.7)
   this.lastSurvey=-1
@@ -336,6 +374,7 @@ export class Reaches{
   this.survey(g.pos)
  }
  leaveTemple(g){
+  if(this.chamber>0)return this.travel(g,this.area,{temple:true,room:this.chamber-1,north:true})
   this.travel(g,this.area,{north:true})
  }
  nearest(pos,targets=this.foes){
@@ -345,6 +384,7 @@ export class Reaches{
  }
  objective(pos){
   if(this.road)return this.won?landing:farBank
+  if(this.returning)return door
   if(this.onward)return innerGate
   if(this.chamber===0){
    const {lights,water}=this.trial
@@ -367,7 +407,7 @@ export class Reaches{
     if(this.area===2)return j===1?'Draw water':this.trial.lights[j]?'In bloom':'Water orchid'
    }
    if(this.chamber<2&&distance(pos,innerGate)<2.3)return this.onward?'':this.task
-   if(this.area===3&&!this.boss.hp&&!this.won&&distance(pos,altar)<2.3)return 'Claim the Moonstone'
+   if(this.chamber===2&&this.area===3&&!this.boss.hp&&!this.won&&distance(pos,altar)<2.3)return 'Claim the Moonstone'
    return ''
   }
   if(this.trailhead&&distance(pos,this.trailhead)<2.6)return this.trailHint
@@ -385,9 +425,8 @@ export class Reaches{
     return g.event('info',this.task,8)
    }
    if(distance(pos,door)<2.3)return this.leaveTemple(g)
-   if(this.area===3&&!this.boss.hp&&!this.won&&distance(pos,altar)<2.3){
-    this.won=true
-    g.hp=100
+   if(this.chamber===2&&this.area===3&&!this.boss.hp&&!this.won&&distance(pos,altar)<2.3){
+    this.restoreMoonstone()
     g.treat=g.t+2
     return g.event('bell','Moonstone restored • All four temples are free',8)
    }
@@ -418,7 +457,7 @@ export class Reaches{
    const j=beacons.findIndex((b,i)=>!this.fires[i]&&distance(pos,b)<2.5)
    if(j>=0){
     this.fires[j]=true
-    return g.event('loot',this.ready?'Sky Temple unsealed · Shortcut open':'Beacon lit',8)
+    return g.event(this.ready?'unseal':'loot',this.ready?'Sky Temple unsealed · Shortcut open':'Beacon lit',8)
    }
   }
   if(this.area===1&&!this.ready){
@@ -426,14 +465,13 @@ export class Reaches{
    if(i>=0){
     if(i!==this.lit)return g.event('info',i<this.lit?'Already alight':'Count the sparks above each flower',8)
     this.lit++
-    return g.event('loot',this.ready?'Lantern Crypt unsealed · Shortcut open':'Flower lit • Follow the sparks',8)
+    return g.event(this.ready?'unseal':'loot',this.ready?'Lantern Crypt unsealed · Shortcut open':'Flower lit • Follow the sparks',8)
    }
   }
  }
  advance(g){
   if(!this.onward)return
-  this.trial.room++
-  this.travel(g,this.area,{temple:true})
+  this.travel(g,this.area,{temple:true,room:this.chamber+1})
  }
  aim(g){
   // Select at the start of a swing, using the heroine's heading even
@@ -448,7 +486,7 @@ export class Reaches{
   return true
  }
  hit(g,f){
-  if(!f.hp)return
+  if(!f.hp||f.mood==='happy')return
   const {t,pos}=g
   f.hit=t
   f.hp--
@@ -471,12 +509,36 @@ export class Reaches{
     if(this.area===0)return g.ringBell()
     if(this.area<3){
      const note=this.area===1?'The lanterns hum the second note':'The rain plays the third note'
-     return g.event('note',note+' · '+crossings[this.area].name+' is open',this.area)
+     return g.event('gate',note+' · '+crossings[this.area].name+' is open')
     }
     message=guardians[this.area]+' defeated • Claim the Moonstone'
    }else if(this.temple)message=this.onward?'Guardian chamber unlocked':sparks[this.foes.indexOf(f)]+' defeated'
-   else message=this.ready?'Rain Temple unsealed · Shortcut open':'Orchid Wisp cleared'
+   else if(this.ready)return g.event('unseal','Rain Temple unsealed · Shortcut open')
+   else message='Orchid Wisp cleared'
    g.event('loot',message,8)
+  }
+ }
+ restoreMoonstone(){
+  this.won=true
+  this.clearAttacks()
+  for(const f of [...this.gloamFoes,...this.wildlife,...this.embers]){
+   returnHome(f)
+   f.hp=f.max
+   f.hit=-10
+   f.mood='happy'
+  }
+ }
+ roam(g,dt){
+  for(const f of this.creatures){
+   if(!f.route)continue
+   const d=distance(g.pos,f.pos)
+   if(d>6)f.greeting=null
+   if(f.greeting==null&&d<4.5&&this.visibleFrom(g.pos,f))f.greeting=g.t
+   let moving=false
+   if(f.greeting!=null&&g.t-f.greeting<1.45)
+    turnTo(f,Math.atan2(g.pos.x-f.pos.x,g.pos.z-f.pos.z),dt)
+   else moving=this.patrol(f,g,dt*.75)
+   f.pace=MathUtils.damp(f.pace,moving?1:0,10,dt)
   }
  }
  patrol(f,g,dt){
@@ -704,7 +766,7 @@ export class Reaches{
     g.event('loot',this.growing?'Lotus awakened · Find its twin':'A lily bridge grew in the northeast',8)
    })
    const [x,z]=this.road.rest
-   if(!this.rested[this.area]&&Math.hypot(pos.x-origin-x,pos.z-z)<2.25){
+   if(!this.won&&!this.rested[this.area]&&Math.hypot(pos.x-origin-x,pos.z-z)<2.25){
     this.rested[this.area]=true
     g.hp=g.energy=100
     g.treat=t+1.4
@@ -716,6 +778,7 @@ export class Reaches{
   }
   if(this.temple&&pos.z>=door.z&&Math.abs(pos.x-shrine)<1.55)return this.leaveTemple(g)
   if(!this.temple&&pos.z>exit.z+.02&&Math.abs(pos.x-origin)<2)return this.crossBank(g,false)
+  if(this.won&&!this.temple)return this.roam(g,dt)
   if(this.chamber===0){
    const {lights}=this.trial
    const j=this.plates.findIndex(p=>distance(p,pos)<1.44)
@@ -810,22 +873,16 @@ export class Reaches{
   }
  }
  damage(g,amount){
-  if(g.t-g.hit<.9)return
+  if(this.won||g.t-g.hit<.9)return
   g.hp-=amount
   g.hit=g.t
   g.event('damage')
   if(g.hp<=0){
    for(const f of this.foes){
     if(f.boss)f.hp=f.max
-    f.pos.copy(f.home)
-    if(f.route){
-     f.waypoint=1
-     f.direction=1
-     f.anchor=null
-     f.yaw=Math.atan2(f.route[1].x-f.pos.x,f.route[1].z-f.pos.z)
-    }
+    returnHome(f)
    }
-   this.travel(g,this.area,{temple:this.temple})
+   this.travel(g,this.area,{temple:this.temple,room:this.chamber})
    g.hp=g.energy=100
    g.event('info','Toto brought you back to the entrance',2)
    return true

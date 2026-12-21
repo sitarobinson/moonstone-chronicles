@@ -10,7 +10,7 @@ import {Notifications,type NotificationList} from './Notifications.tsx'
 
 type Controls=Actions & {
  drink:()=>void,camera:()=>void,restart:()=>void,
- panel:(name?:'map'|'journal'|'pause'|'controls')=>void
+ panel:(name?:'map'|'journal'|'pause'|'controls'|'inventory')=>void
 }
 type State=ReturnType<typeof hudState>
 
@@ -59,7 +59,11 @@ function HUD({state,controls,notices}:{state:State,controls:Controls,notices:Ref
   <Toolbar panel={controls.panel} camera={controls.camera}/>
   <div id="warning" className={regional?'temple':undefined} hidden={!warning}>{warning}</div>
   <Notifications ref={notices}/>
-  <ActionBar actions={controls} indoors={indoors} sleeping={sleeping} bombSeconds={bombSeconds} prompt={prompt} greeting={greeting}/>
+  {state.inventory&&<button id="openInventory" className="key" aria-keyshortcuts="I" onClick={()=>controls.panel('inventory')}>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5Q3 3 5 3H19Q21 3 21 5V9M6 13H18M6 19V22M18 19V22M3 19V14Q0 9 4 9Q7 9 7 13M17 13Q17 9 20 9Q24 9 21 14V19H3"/></svg>
+   <kbd>I</kbd> Furniture
+  </button>}
+  <ActionBar actions={controls} indoors={indoors} combat={!sleeping&&hp!==null} bombSeconds={bombSeconds} prompt={prompt} greeting={greeting}/>
   <Panels panel={controls.panel} restart={controls.restart}/>
  </>
 }

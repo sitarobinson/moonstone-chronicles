@@ -223,12 +223,12 @@ export function soundscape(character={}){
    const volume=.21*(1-d/17)**1.35
    play(name,volume,.96+.075*Math.random(),0,master,side*.72)
   },
-  score(id,level){
+  score(id,level,restored=false){
    if(!ctx)return
    music??=musicPlayer(ctx,master)
    if(level!==lastLevel)music.level(level)
    lastLevel=level
-   music.play(id)
+   music.play(id,restored)
   },
   ready(){
    if(!window.AudioContext)return
@@ -289,6 +289,12 @@ export function soundscape(character={}){
     if(type==='answer')play('glass',.21,pitch*2,.045)
     return
    }
+   if(type==='unlatch'){
+    play('clasp',.35,.61)
+    play('wing',.28,.53)
+    return
+   }
+   if(type==='gateStop')return play('landing',.29,.43)
    if(type==='toll')return play('bell',.95)
    if(type==='damage')return play('hurt',.78)
    if(type==='bell'){

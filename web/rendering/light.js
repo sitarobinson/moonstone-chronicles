@@ -111,7 +111,7 @@ export function light(scene,renderer,studio=false){
    last=null
    return
   }
-  const {night,gold}=state,inside=g.room>=0
+  const {night,gold}=state,inside=g.room>=0||g.laneRoom>=0
   scene.background=null
   sky.position.copy(cam.position)
   u.clock.value=g.t

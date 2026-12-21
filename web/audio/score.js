@@ -36,9 +36,20 @@ export const tracks=[
         5---8--- 6-----.. 7---5--- 3-----.. 4------- 2---4--- 5---2--- 1-----..
         1---3-5- 6---5--- 3-----.. 2------- ........ 4---3--- 2-----.. 1-----..`}
 ]
-const modes={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],phrygian:[0,1,3,5,7,8,10]}
-export function score(id){
- const {tune,chords,bpm,pulse,root,mode}=tracks[id]
+const modes={major:[0,2,4,5,7,9,11],mixolydian:[0,2,4,5,7,9,10],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],phrygian:[0,1,3,5,7,8,10]}
+// Keep each melody and meter. The recovered Moonstone changes the harmony
+// and gives the bass and plucked instruments a lighter, dancing response.
+const reprises=[
+ null,
+ {mode:'major',bpm:100,voice:'lute'},
+ {mode:'dorian',bpm:78,voice:'harp'},
+ {mode:'mixolydian',bpm:102,voice:'lute'},
+ {mode:'major',bpm:78,voice:'glass'}
+]
+export function score(id,restored=false){
+ const reprise=restored&&reprises[id]
+ const {tune,chords,pulse,root}=tracks[id]
+ const {mode,bpm}=reprise||tracks[id]
  const bars=tune.split(/\s+/),bass=chords.replaceAll(' ','')
  const unit=30/bpm,notes=[]
  const pitch=d=>root+modes[mode][(d+69)%7]+12*Math.floor((d-1)/7)
@@ -63,9 +74,16 @@ export function score(id){
   const b=c-14,chord=[b+7,b+9,b+11].map(d=>d>2?d-7:d)
   // Hold the tonic under Gloamwood’s half-step and let Cloudspire’s
   // open fifths leave space for the flute.
-  note('bass',0,id===2&&j<4?-13:b,pulse*.86,.65)
+  if(reprise&&j!==7){
+   const half=pulse/2
+   note('bass',0,b,half*.82,.61)
+   note('bass',half,b+4,half*.64,.4)
+   note(reprise.voice,1,c-5,1.35,.31,.36)
+   note(reprise.voice,half+1,c-(j%2?3:0),1.65,.29,.36)
+   if(j===3)note('harp',pulse-1,c+4,2,.28,-.21)
+  }else note('bass',0,!reprise&&id===2&&j<4?-13:b,pulse*.86,.65)
   const strings=id===4?[b+7,b+11]:chord
-  for(const [k,d] of strings.entries())note('strings',.04*k,d,pulse-.05,.28,k*.5-.5)
+  for(const [k,d] of strings.entries())note('strings',.04*k,d,pulse-.05,reprise?.21:.28,k*.5-.5)
   if(id===0){
    for(const [k,up] of [7,11,14,16,14,11].entries()){
     if(part!==1||k%2===0)note('harp',k,c+up-14,3,.38-.026*k,-.38)

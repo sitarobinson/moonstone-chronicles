@@ -18,11 +18,11 @@ function BombIcon(){
  </svg>
 }
 
-type Props={actions:Actions,indoors:boolean,sleeping:boolean,bombSeconds:number,prompt:string,greeting:boolean}
+type Props={actions:Actions,indoors:boolean,combat:boolean,bombSeconds:number,prompt:string,greeting:boolean}
 
-export const ActionBar=memo(function ActionBar({actions,indoors,sleeping,bombSeconds,prompt,greeting}:Props){
+export const ActionBar=memo(function ActionBar({actions,indoors,combat,bombSeconds,prompt,greeting}:Props){
  return <>
-  <div id="actions" hidden={indoors||sleeping}>
+  <div id="actions" hidden={indoors||!combat}>
    <button id="sword" aria-label="Sword" aria-keyshortcuts="F"
     onPointerDown={e=>{if(e.button===0&&actions.pressSword())e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerUp={actions.releaseSword} onPointerCancel={actions.releaseSword} onLostPointerCapture={actions.releaseSword}

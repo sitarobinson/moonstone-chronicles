@@ -1,3 +1,6 @@
+import {homecoming} from './story/homecoming.js'
+import {arrangeFurniture,cottagePoint} from './gameplay/furniture.js'
+import {furniture,saveHome,loadHome,favorTask} from './gameplay/lane.js'
 import {performancePanel} from './rendering/performance.ts'
 import {scene} from '../world.js'
 import {createMenus} from './ui/menus.tsx'
@@ -9,13 +12,13 @@ import {createHud} from './ui/components/HUD.tsx'
 import {createStoryScreen,mountInterlude} from './ui/components/StoryScreen.tsx'
 import {outfits} from './characters/wardrobe.js'
 import {conversation,replies} from './gameplay/neighbors.js'
-import {sites} from './gameplay/sites.js'
+import {sites,lane} from './gameplay/sites.js'
 import {createStage} from './scenes/stage.js'
 import {createEditor} from './ui/creator.js'
 import {loadCharacter,pigment} from './characters/character.js'
 import {studio} from './studio/studio.js'
 import {opening,moonstoneAnswer} from './story/prologue.js'
-import {bellSequence} from './story/bell.js'
+import {victorySequence} from './story/victory.js'
 import {createMap} from './ui/map.js'
 
 const $=id=>document.getElementById(id)
@@ -39,18 +42,22 @@ const ready=sounds.ready
 let speaker=null,fitting=null,response=null,interlude=null
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function event(type,msg,i){
+ if(type==='loot'||type==='homecoming')save()
  if(type==='monster')return sounds.monster(game,msg,i)
  if(type==='note'){
   sounds.event(type,i)
   return toast(msg,'note')
  }
- if(type==='answer'||type==='bell'&&game.reaches.area===0){
+ if(type==='homecoming'||type==='unseal'||type==='answer'||type==='gate'||type==='bell'&&game.reaches.area===0){
   stopInput()
   $('hud').hidden=true
-  $('interlude').hidden=false
-  $('interlude').style.setProperty('--fade',0)
-  const scene=type==='answer'?moonstoneAnswer:bellSequence
-  interlude={clip:scene(stage,sounds,game.t,$('interlude'),reduced.matches),msg,type}
+  const overlay=$('interlude')
+  overlay.hidden=false
+  overlay.style.setProperty('--fade',0)
+  const clip=type==='homecoming'?homecoming(stage,sounds,game,overlay,reduced.matches):
+   type==='answer'?moonstoneAnswer(stage,sounds,game.t,overlay,reduced.matches):
+   victorySequence(stage,sounds,game.t,overlay,reduced.matches,game.reaches.area,type==='unseal')
+  interlude={clip,msg,type}
   return
  }
  if(type==='talk'){
@@ -68,7 +75,18 @@ function event(type,msg,i){
 }
 const params=new URLSearchParams(location.search)
 const game=new Game(event,stage.flowers,!params.has('dragon'))
+let storage
+try{if(!params.size)storage=localStorage}catch{}
+const resumed=storage&&loadHome(game,storage)
+function save(){
+ if(storage&&(game.home.moved||game.home.readyAt)&&!saveHome(game,storage)){
+  storage=null
+  toast('Home progress lasts for this session. Storage is unavailable.',1)
+ }
+}
+window.addEventListener('pagehide',save)
 previewRegion(game,params)
+game.setClock(Date.now())
 stage.watchSky(game,stage.sky.bearing)
 let paused=false,focus=false,rightMouse=false
 const {draw:hud,reset:resetHud,toast}=createHud($('hud'),game,{
@@ -84,14 +102,14 @@ const {draw:hud,reset:resetHud,toast}=createHud($('hud'),game,{
  useSword:()=>{if(!paused)game.use()}
 })
 const menus=createMenus($('content'))
-mountInterlude($('interlude'),finishScene)
+mountInterlude($('interlude'),finishScene,()=>interlude?.clip.next?.())
 
 // Preview links go straight to their own scene. Storage may be disabled offline.
 const storyKey='moonstone.introSeen'
 let seen=false
 try{seen=localStorage.getItem(storyKey)==='1'}catch{}
 let intro=null
-if(params.has('intro')||params.has('creator')||(!params.size&&!seen)){
+if(params.has('intro')||params.has('creator')||(!params.size&&!resumed&&!seen)){
  const story=createStoryScreen($('story'),{
   begin(){ready();intro.start()},skip:finishIntro,next:()=>intro.next(),customize
  })
@@ -148,7 +166,6 @@ function finishScene(){
  stage.frame(game,0,focus)
  hud()
  if(!reduced.matches)canvas.animate([{opacity:0},{opacity:1}],{duration:360})
- if(type==='bell')sounds.event('note',0)
  toast(type==='bell'?msg+' · The first note from Father’s journal':msg,'note')
  last=performance.now()
 }
@@ -157,6 +174,7 @@ function restart(){
  focus=false
  resetHud()
  game.reset()
+ game.setClock(Date.now())
  stage.watchSky(game,stage.sky.select(stage.sky.mode,game.t))
  sounds.reset()
  panel()
@@ -210,25 +228,67 @@ function showShop(){
  hud()
  frameSpeaker()
 }
+function showFurniture(notice=''){
+ menus.furniture({items:furniture,placed:game.home.placed,notice,building:!!game.home.readyAt,owned:game.home.owned,coins:game.coins,
+  buy(id){
+   if(!game.buyFurniture(id))return
+   hud()
+   showFurniture(furniture[id].name+' added to inventory')
+  },
+  close:()=>panel()
+ })
+ frameSpeaker()
+}
+function showInventory(){
+ const {owned,placed,readyAt}=game.home
+ menus.inventory({owned,placed,inside:game.laneRoom===1,building:!!readyAt,
+  player:cottagePoint(game.pos),pet:cottagePoint(game.pet),
+  draw:(rect,id,pose)=>stage.floorPlan(rect,placed,id,pose),
+  restore:()=>stage.frame(game,0),
+  commit(id,pose){
+   if(!arrangeFurniture(game,id,pose))return false
+   save()
+   hud()
+   sounds.event('loot',8)
+   return true
+  },
+  close:()=>panel()
+ })
+}
 function talk(purchased){
- const [greeting,answer]=conversation(game,speaker)
+ let [greeting,answer]=conversation(game,speaker)
  const afterNap=speaker.room===4&&game.returnedFromRoom
  let question=speaker.question,farewell=replies.bye
- if(afterNap){
+ const favor=game.favor
+ const delivered=game.deliver(speaker)
+ if(delivered)hud()
+ if(speaker.room===4&&!afterNap){
+  if(game.roomKey)question=replies.upstairs
+  // Nell can handle a favor and a room booking in the same conversation.
+  if(!game.atStairs&&game.home.moved&&speaker.name===favor.name){
+   return say(delivered?favor.thanks:favor.request,'Ask about a room',()=>{
+    farewell=replies.decline
+    say(greeting,question)
+   })
+  }
+  farewell=replies.decline
+ }else if(delivered){
+  greeting=favor.thanks
+  question=undefined
+ }else if(speaker.local===0)question=game.reaches.won?'May I see the furniture?':'What are you working on?'
+ else if(afterNap){
   game.returnedFromRoom=false
   question=replies.nap
- }else if(speaker.room===4){
-  if(game.roomKey)question=replies.upstairs
-  farewell=replies.decline
- }
+ }else if(game.reaches.won)question=undefined
  if(speaker===game.neighbors[2]&&purchased)question=game.coins<potionPrice?undefined:replies.another
- function say(line,choice){
+ function say(line,choice,advance){
   menus.talk({title:speaker.name+' · '+speaker.role,line,question:choice,farewell,
-   ask:()=>respond(choice,ask),bye:()=>respond(farewell,()=>panel())})
+   ask:advance??(()=>respond(choice,ask)),bye:()=>respond(farewell,()=>panel())})
   sounds.speak(speaker.name,line)
   frameSpeaker()
  }
  function ask(){
+  if(speaker.local===0&&game.reaches.won)return showFurniture()
   if(speaker===game.neighbors[2])return panel('shop')
   if(speaker.room===3){
    fitting={outfit:game.outfit,totoOutfit:game.totoOutfit,match:game.match,back:false}
@@ -250,10 +310,15 @@ function showJournal(){
  const {hp,done,count}=game
  let task=r.active?r.task:done?(r.won?'Sunvale is safe':'Take the west trail · Firefly Marsh'):count<3?'Search cottages for sunstones':'Enter Temple of Dawn'
  if(game.room>=0)task=game.room===4?(game.upstairs?'Bedroom and bath':game.roomKey?'Your room is upstairs':'Check in at reception'):game.upstairs?'Living quarters · Find the stairs':'Explore the shop · Look for stairs'
- if(game.sleeping)task=hp<100?'Sleeping · Recovering health':'Sleeping · Fully rested'
+ if(game.sleeping)task=r.won?'Sleeping':hp<100?'Sleeping · Recovering health':'Sleeping · Fully rested'
  const place=game.room>=0?sites[game.room][3]+(game.room===4&&game.roomKey?' · Room key ✓':''):r.title
- menus.journal({place,task,progress:r.active?r.progress:'',entry:r.journalEntry,done,count,
-  visited:r.visited,found:r.found,bosses:r.bosses})
+ const building=game.home.readyAt>0,settled=building||game.home.moved
+ const entry=building?'Rowan is building our cottage on the west lane. Check back at 7 AM local time.':settled?'Our cottage is on the west lane. Grow moonflowers outside or visit Rowan at Cedar & Peg, opposite the bakery.':''
+ menus.journal({place:game.laneRoom>=0?[lane[game.laneRoom][3],game.residence].filter(Boolean).join(' · '):place,
+  task:building?'Cottage under construction':settled?favorTask(game):task,
+  progress:building?'Ready at 7 AM '+(new Date(game.clock).toDateString()===new Date(game.home.readyAt).toDateString()?'today':'tomorrow'):settled?'Reward · 4 coins and '+game.favor.reward:r.active?r.progress:'',
+  entry:entry||r.journalEntry,done,count,settled,
+  visited:r.visited,found:r.won?undefined:r.found,bosses:r.bosses})
 }
 function panel(type,purchased=false){
  response=null
@@ -294,8 +359,9 @@ function panel(type,purchased=false){
   return showShop()
  }
  if(speaker)return talk(purchased)
+ if(type==='inventory')return showInventory()
  if(type==='journal')return showJournal()
- if(type==='sky')return menus.sky({sky:stage.sky,indoors:game.room>=0||game.reaches.temple,
+ if(type==='sky')return menus.sky({sky:stage.sky,indoors:game.room>=0||game.laneRoom>=0||game.reaches.temple,
   select(mode,viewMoon=false){
    const sky=stage.sky,bearing=sky.select(mode,game.t)
    if(viewMoon){
@@ -307,21 +373,24 @@ function panel(type,purchased=false){
    else url.searchParams.set('sky',sky.mode)
    try{history.replaceState(history.state,'',url)}catch{}
   },close:()=>panel()})
- if(type==='controls')return menus.controls()
+ if(type==='controls')return menus.controls(game.reaches.won)
  menus.pause({muted:sounds.muted,resume:()=>panel(),customize,restart,
   sound:()=>{sounds.toggle();panel('pause')},
   sky:()=>panel('sky'),music:()=>panel('music'),controls:()=>panel('controls')})
 }
 window.onkeydown=e=>{
  const k=e.key.toLowerCase()
- if(editor.open||e.metaKey||e.ctrlKey||e.altKey)return
+ if(editor.open||$('inventory')||e.metaKey||e.ctrlKey||e.altKey)return
  if((k===' '||k==='enter')&&(e.target===$('customize')||e.target===$('editTraveler')))return
  if(listening&&e.target.matches('button,input')&&[' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))return
  if(k===' '||k.startsWith('arrow'))e.preventDefault()
  if(e.repeat)return
  ready()
  if(interlude){
-  if(k==='escape'||k===' '||k==='enter'){
+  if(interlude.clip.next&&['e',' ','enter'].includes(k)&&e.target!==$('skipScene')){
+   e.preventDefault()
+   interlude.clip.next()
+  }else if(k==='escape'||k===' '||k==='enter'){
    e.preventDefault()
    finishScene()
   }else if(k==='m')sounds.toggle()
@@ -357,8 +426,9 @@ window.onkeydown=e=>{
  if(response){if(k==='e')response();return}
  if(paused&&$('buy')&&k==='e')return $('buy').click()
  if(speaker?.sale)return
- if(speaker&&k==='e')return $($('ask').hidden?'bye':'ask').click()
+ if(speaker&&$('ask')&&k==='e')return $($('ask').hidden?'bye':'ask').click()
  if(paused)return
+ if(k==='i'&&!game.porchSeat&&!game.sleeping&&(game.home.moved||game.home.readyAt))return panel('inventory')
  if(k==='c'){focus=!focus;return}
  game.keys.add(k)
  if(k==='h')game.drink()
@@ -412,12 +482,12 @@ function frame(now){
  }
  const r=game.reaches
  const track=intro?0:listening?selection:r.musicTrack
- let mix=game.sleeping?.25:game.room>=0||r.temple?.58:1
+ let mix=game.sleeping?.25:game.room>=0||game.laneRoom>=0||r.temple?.58:1
  if(paused)mix=sounds.speaking?.22:.43
  if(listening)mix=1.5
  if(intro)mix=sounds.speaking?.29:.54
  if(interlude)mix=.24
- if(!intro||intro.started)sounds.score(track,document.hidden?0:volume*.01*mix)
+ if(!intro||intro.started)sounds.score(track,document.hidden?0:volume*.01*mix,r.won)
  if(intro){
   if(!document.hidden&&!intro.advance(dt))finishIntro()
   requestAnimationFrame(frame)
@@ -443,6 +513,7 @@ function frame(now){
  }
  if(atlas.open)atlas.draw()
  if(!paused){
+  game.setClock(Date.now())
   for(let remaining=dt;remaining>0&&!interlude;remaining-=1/90)game.tick(Math.min(1/90,remaining))
   sounds.tick(game,game.fire)
   const close=stage.frame(game,dt,focus||rightMouse)
@@ -454,7 +525,8 @@ function frame(now){
 stage.frame(game,0,false)
 hud()
 const visit=previewVillage(game,params,stage,hud)
-if(visit){
+if(params.has('inventory')&&game.home.moved)panel('inventory')
+else if(visit){
  if(visit.room===3&&params.has('fit')&&speaker){
   $('ask').click()
   response?.()
@@ -468,7 +540,8 @@ if(visit){
   fitting.back=params.has('back')
   showFitting()
  }
-}else if(params.has('map'))panel('map')
+}else if(!intro&&params.has('temple')&&params.has('opening')&&game.passage)event('unseal','Temple entrance open')
+else if(params.has('map'))panel('map')
 else if(params.has('music')&&!intro)panel('music')
 if(intro){
  intro.draw(0)

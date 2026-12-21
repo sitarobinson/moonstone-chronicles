@@ -9,13 +9,14 @@ import {crossings,bankRadius,deckWidth,seedBeds,growingBridge} from '../gameplay
 import {basin,forest,shores,lagoon,lilyPad,bromeliad,passRidges,undergrowth,ridge,mushroom,flower,crystal} from './wilderness.js'
 import {height} from '../gameplay/sites.js'
 import {borders} from '../rendering/trailCamera.js'
-import {hiddenStar} from './treasures.js'
+import {hiddenStar,createCoins} from './treasures.js'
 import {stairs,chamber as buildChamber,grille} from './dungeon.js'
 import {doorway} from './doorway.js'
 import {paint,bake,lamp,moon,fire,star} from './materials.js'
 import {moonstone} from './moonstone.js'
 import {createMonsters} from './encounters.js'
-import {origin,joinDistance,gate,trailOffsets,trailheads,boundary,blooms,altar,shrine,islands,summit,beacons,keeps,entrance,innerGate,stations} from '../gameplay/reaches.js'
+import {trailGate} from './trailGate.js'
+import {origin,joinDistance,gate,trailOffsets,trailheads,boundary,sanctuarySize,blooms,altar,shrine,islands,summit,beacons,keeps,entrance,innerGate,stations} from '../gameplay/reaches.js'
 
 const {PI,cos,sin}=Math
 const gold=0xffc45a,night=0x242043,stone=0x485884,ivory=0xffefc3
@@ -70,14 +71,16 @@ function sanctuary(parent,i,x,y,z){
  const [base,trim]=palettes[i],shine=lights[i]
  const roof=[0xb44832,0x302453,0x195356,0x36598b][i]
  const masonry=[0xffd99c,0x675694,0x569681,0xb6dafa][i]
- box(shell,base,0,2,-7.67,14,8,5.66)
+ const {width,depth}=sanctuarySize
+ box(shell,base,0,2,2.83-depth,width,8,5.66)
  building.userData.threshold=stairs(shell,i,-.06)
- box(shell,base,0,5,-.7,14,2,1.75)
+ // Let the lintel stand clear of the side walls in the view from the trail.
+ box(shell,base,0,5,-.7,14.04,2,1.75)
  for(const s of [-1,1]){
   box(shell,masonry,4.3*s,2,-.82,5.4,8,1.82)
   for(const h of [.26,4.93,5.83]){
-   box(shell,base,4.3*s,h,-5.1,5.5,.36,10.8)
-   box(shell,gold,4.3*s,h+.18,-5.1,5.6,.08,10.9)
+   box(shell,base,4.3*s,h,(.3-depth)/2,5.5,.36,depth+.3)
+   box(shell,gold,4.3*s,h+.18,(.3-depth)/2,5.6,.08,depth+.4)
   }
   for(const a of [2,6.55]){
    cyl(shell,base,a*s,2.5,0,.4,.46,5.1,10)
@@ -150,60 +153,19 @@ function sanctuary(parent,i,x,y,z){
  bake(shell)
  const doors=group(building)
  for(const s of [-1,1]){
-  box(doors,roof,s*.8,2,0,1.59,4,.22)
-  for(const a of [.09,1.47])box(doors,gold,s*a,2,.13,.1,4,.1)
+  const hinge=group(doors,s*1.6,0,0)
+  const panel=group(hinge,-s*1.6,0,0)
+  box(panel,roof,s*.8,2,0,1.59,4,.22)
+  for(const a of [.09,1.47])box(panel,gold,s*a,2,.13,.1,4,.1)
   for(const h of [.27,1,3,3.76]){
-   box(doors,base,s*.79,h,.14,1.37,.17,.12)
-   for(let j=1;j<=4;j++)orb(doors,gold,s*j*.31,h,.21,.06)
+   box(panel,base,s*.79,h,.14,1.37,.17,.12)
+   for(let j=1;j<=4;j++)orb(panel,gold,s*j*.31,h,.21,.06)
   }
-  ring(doors,gold,s*.52,1.95,.23,.21,.052)
-  orb(doors,shine,s*.52,2.18,.21,.095)
+  ring(panel,gold,s*.52,1.95,.23,.21,.052)
+  orb(panel,shine,s*.52,2.18,.21,.095)
+  bake(hinge)
  }
- bake(doors)
  return {building,doors}
-}
-
-function arch(parent,x,y,z){
- const g=group(parent,x,y,z)
- for(const s of [-1,1]){
-  for(let j=0;j<7;j++)box(g,j%2?stone:night,s*2,.32+j*.62,0,.86,.61,.96)
-  for(const h of [.22,3.96])box(g,gold,s*2,h,0,1.05,.18,1.15)
-  orb(g,moon,s*2,4.72,0,.38,.75,.38,true)
- }
- bake(g)
- const bars=group(g)
- for(let i=-3;i<=3;i++)box(bars,gold,i*.44,2,0,.09,4,.12)
- for(const h of [.5,3.4])box(bars,night,0,h,0,3.4,.18,.19)
- bake(bars)
- return bars
-}
-
-// A short lantern-lined deck shows where the path continues beyond the wall.
-function trailGate(parent,i){
- const v=trailheads[i]
- if(!v)return
- const x=v.x-(i?origin:0),deck=group(parent,x,v.y,v.z)
- for(let j=0;j<16;j++){
-  const z=-.45*j
-  box(deck,j%2?0x975746:0x78483e,0,-.07,z,3.26,.21,.44)
-  for(const s of [-1,1]){
-   box(deck,gold,s*1.34,.042,z,.075,.016,.075)
-   if(j%5===2){
-    cyl(deck,night,s*1.58,.48,z,.112,.15,1.25,8)
-    cyl(deck,gold,s*1.58,1.08,z,.16,.16,.13,8)
-    orb(deck,i===2?moon:star,s*1.58,1.36,z,.15,.26,.15,true)
-   }
-  }
- }
- for(const s of [-1,1]){
-  box(deck,night,s*1.58,.76,-3.45,.14,.15,6.9)
-  for(let j=0;j<4;j++){
-   const z=-1.7-j*1.48
-   orb(deck,crossings[i].turf,s*(3.9+.3*sin(j)),.2,z,2.01,1.45+.63*cos(j),1.55)
-  }
- }
- bake(deck)
- return arch(parent,x,v.y,v.z)
 }
 
 const palettes=[
@@ -264,22 +226,17 @@ function* crossingScene(p,i,time){
    }
   }
  }
- for(const [x,z] of road.banks){
-  yield
-  for(let j=0;j<4;j++){
-   const a=PI*(.25+j*.5)+(random()-.5)*.18
-   const X=x+4.63*sin(a),Z=z+4.63*cos(a)
-   const size=.73+.52*random()
-   if(i===0){
-    mushroom(g,X,-.05,Z,size*1.41,j%2?0x9566dc:0xd74693,moon)
-    for(const s of [-1,1])mushroom(g,X+s*.57,-.05,Z-s*.28,size*(.62+s*.15),0x4f81cd,moon)
-   }else if(i===1){
-    bromeliad(g,X,-.05,Z,size*1.31,a)
-    flower(g,X-.31,.42,Z+.27,size*.74,false)
-   }else{
-    crystal(g,X,-.08,Z,size*1.55)
-    for(const s of [-1,1])orb(g,0xe6f4ff,X+s*.35,-.12,Z-s*.25,.52,.42,.61)
-   }
+ for(const {x:X,z:Z,size,angle:a,j} of road.plants){
+  if(!j)yield
+  if(i===0){
+   mushroom(g,X,-.05,Z,size*1.41,j%2?0x9566dc:0xd74693,moon)
+   for(const s of [-1,1])mushroom(g,X+s*.57,-.05,Z-s*.28,size*(.62+s*.15),0x4f81cd,moon)
+  }else if(i===1){
+   bromeliad(g,X,-.05,Z,size*1.31,a)
+   flower(g,X-.31,.42,Z+.27,size*.74,false)
+  }else{
+   crystal(g,X,-.08,Z,size*1.55)
+   for(const s of [-1,1])orb(g,0xe6f4ff,X+s*.35,-.12,Z-s*.25,.52,.42,.61)
   }
  }
  if(snow)passRidges(g)
@@ -371,7 +328,7 @@ function* garden(p,i,time,puppy,patrolCenters){
  yield
  yield* forest([g,shortcut],i,moon,bake)
  const trees=[...g.userData.trees,...shortcut.userData.trees]
- return {...sanctuary(p,i,0,mountain?14:0,entrance.z),shortcut,trees,bars:trailGate(p,i)}
+ return {...sanctuary(p,i,0,mountain?14:0,entrance.z),shortcut,trees,openGate:trailGate(p,i)}
 }
 
 function temple(p,i,chamber){
@@ -462,7 +419,7 @@ export function createIslands(scene,village=group(scene),renderer){
  const throughDoor=doorway(renderer,createMonsters)
  villageWall(village)
  const dawn=sanctuary(village,0,...gate)
- dawn.bars=trailGate(village,0)
+ dawn.openGate=trailGate(village,0)
  const root=group(scene)
  root.visible=false
  const vegetation=new MeshStandardMaterial({vertexColors:true,side:DoubleSide})
@@ -491,6 +448,7 @@ export function createIslands(scene,village=group(scene),renderer){
  const time={value:0},puppy={value:new Vector3()}
  const patrolCenters={value:[]}
  const flowers=blooms.map(v=>orb(root,moon,v.x-origin,1.1,v.z,.42,.66,.42,true))
+ const coins=createCoins(scene)
  const treasures=keeps.map((v,i)=>{
   const y=i===3?summit(v.z):i===0?height(v.x,v.z):0
   const item=group(scene,v.x,y+1.12,v.z)
@@ -549,10 +507,12 @@ export function createIslands(scene,village=group(scene),renderer){
    if(g.pos.z>=-1)return {kind:'region',area:area+1}
    if(area)return {kind:'region',area}
   }else if(r.temple){
+   if(r.chamber>0&&(r.returning||g.pos.z>2&&Math.cos(g.yaw)<0))
+    return {kind:'temple',area,room:r.chamber-1}
    if(r.onward)return {kind:'temple',area,room:r.chamber+1}
   }else if(g.pos.z<4){
    if(g.passage&&Math.abs(g.pos.x-(area?entrance.x:gate.x))<8)
-    return {kind:'temple',area,room:r.trial.room}
+    return {kind:'temple',area,room:0}
    if(r.trailOpen)return {kind:'trail',area}
   }else if(area)return {kind:'trail',area:area-1}
  }
@@ -573,8 +533,9 @@ export function createIslands(scene,village=group(scene),renderer){
    else patrolCenters.value[j].set(1000,1000)
   })
   root.visible=r.active
+  coins(g,camera)
   treasures.forEach((m,j)=>{
-   m.visible=!r.road&&!r.temple&&i===j&&!r.found[j]
+   m.visible=!r.won&&!r.road&&!r.temple&&i===j&&!r.found[j]
    if(!m.visible)return
    // Keep the silhouette readable from the walking camera and local map.
    m.quaternion.copy(camera.quaternion)
@@ -588,8 +549,10 @@ export function createIslands(scene,village=group(scene),renderer){
   if((r.trail||sunvale)&&!camera.isOrthographicCamera){
    // Keep the visible radius centred on the party as the camera pulls back.
    const depth=camera.position.distanceTo(g.pos)
-   mist.near=depth+1
-   mist.far=depth+15
+   // Let the first bank come into focus as the gate swings aside.
+   const opening=story?.gateOpen??0
+   mist.near=depth+1+4*opening
+   mist.far=depth+15+6*opening
    if(sunvale){
     mist.far+=95*MathUtils.smoothstep(g.pos.distanceTo(r.trailhead),2,15)
    }
@@ -617,14 +580,14 @@ export function createIslands(scene,village=group(scene),renderer){
     const previous=i?sheet(i,false,-1,null):null
     if(previous)show(previous,-shift.x,-shift.y,-shift.z)
     const exterior=previous?previous.userData:dawn
-    exterior.bars.visible=false
+    exterior.openGate(1)
     exterior.doors.visible=false
     if(previous){
      exterior.shortcut.visible=false
      exterior.building.visible=true
     }
    }
-  }else if(walking){
+  }else if(walking||story?.gateOpen!==undefined){
    if(i&&g.pos.z>5){
     const behind=sheet(i-1,false,-1,true)
     show(behind,0,0,joinDistance)
@@ -664,13 +627,15 @@ export function createIslands(scene,village=group(scene),renderer){
     lotus.rotation.y=r.sprouted[j]?0:t*.35
     lotus.scale.setScalar(r.sprouted[j]?.55:1)
    })
-   drop.visible=!r.rested[i]
+   drop.visible=!r.won&&!r.rested[i]
    drop.position.y=1.51+.24*sin(3*t)
    drop.rotation.y=t
   }else if(!r.temple){
    const exterior=r.active?current.userData:dawn
-   exterior.doors.visible=!route
-   if(exterior.bars)exterior.bars.visible=!r.trailOpen
+   const opening=story?.templeOpen??(route?1:0)
+   exterior.doors.visible=true
+   for(const leaf of exterior.doors.children)leaf.rotation.y=-Math.sign(leaf.position.x)*opening*Math.PI/2
+   exterior.openGate?.(story?.gateOpen??(r.trailOpen?1:0))
    if(r.active){
     exterior.shortcut.visible=!r.ready
     exterior.building.visible=camera.position.z>entrance.z

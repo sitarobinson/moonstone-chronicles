@@ -13,10 +13,12 @@ function warningText(game){
 
 // Only discrete values belong in React. Camera and animation time change every frame.
 export function hudState(game){
- const {hp,coins,potions,sleeping,t,room,reaches}=game
+ const {hp,coins,potions,t,room,reaches}=game
+ const sleeping=game.sleeping||!!game.porchSeat
  return {
-  hp,coins,potions,sleeping,indoors:room>=0,title:reaches.title,
-  canDrink:hp<100&&game.potionReady<=t,
+  hp:reaches.won?null:hp,coins,potions:reaches.won?0:potions,sleeping,indoors:!!game.porchSeat||room>=0||game.laneRoom>=0,title:reaches.title,
+  inventory:!sleeping&&(game.home.moved||game.home.readyAt>0),
+  canDrink:!reaches.won&&hp<100&&game.potionReady<=t,
   bombSeconds:Math.max(0,Math.ceil(game.bombReady-t)),
   prompt:game.prompt,greeting:!!game.neighbor,
   warning:warningText(game),regional:reaches.active

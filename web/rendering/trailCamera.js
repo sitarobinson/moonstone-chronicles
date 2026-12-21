@@ -7,7 +7,7 @@ export const borders=islands.map((_,area)=>[-1,1].flatMap(side=>[
  [side*7.12,22.87,7.12,2.42],
  ...(area&&trailheads[area]&&Math.sign(trailheads[area].x-origin)===side?
   [[side*9.5,-23.8,4,3.3],[side*19.5,-23.8,6,3.3]]:[[side*15,-23.8,15,3.3]]),
- [side*12.34,25.5,20.68,2.94]
+ [side*12.34,23.25,20.68,1.65]
 ]))
 
 export function trailClearance(area,ready,x,z,yaw,reach){

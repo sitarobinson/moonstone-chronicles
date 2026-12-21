@@ -1,6 +1,6 @@
 import {MathUtils,MeshStandardMaterial,Vector3} from 'three'
 import {group,orb,box,limb,pi,cos,sin} from '../../../world.js'
-import {fruitTrees,harvestCycle} from '../../gameplay/neighbors.js'
+import {fruitTrees,fruitBushes,harvestCycle,produceCounter,treeSide} from '../../gameplay/neighbors.js'
 import {turntable} from './display.js'
 import {batch} from '../../rendering/batch.js'
 import {ground} from '../../../game.js'
@@ -32,10 +32,11 @@ function produce(p,x,y,z,kind){
 }
 function tree(p,x,z,kind){
  const crown=group(p,x,ground(x,z),z)
- limb(crown,bark,[0,-.25,0],[.12,2.92,0],.326,.128,14)
+ // The picking bough stays within Bram's reach. Lift the rest above passing heads.
+ limb(crown,bark,[0,-.25,0],[.12,3.66,0],.326,.128,14)
  for(let j=0;j<10;j++){
-  const a=j*2.4,u=sin(a),v=cos(a),h=2.84+j*.124
-  limb(crown,bark,[.07,1.58+j*.106,0],[u,h,v],.129,.048)
+  const a=j*2.4,u=sin(a),v=cos(a),h=3.8+j*.1
+  limb(crown,bark,[.07,2.41+j*.086,0],[u,h,v],.129,.048)
   orb(crown,j%2?0x438634:0x629e31,u*.88,h,v*.88,1.046,.712,.927)
   for(let k=0;k<12;k++){
    const angle=a+1.62*sin(k*6.85)
@@ -45,7 +46,7 @@ function tree(p,x,z,kind){
    if(k%5===0)produce(b,0,-.318,.018,kind)
   }
  }
- orb(crown,0x88af35,0,4.09,0,1.44,.935,1.39)
+ orb(crown,0x88af35,0,4.9,0,1.44,.935,1.39)
 }
 function crate(g){
  box(g,bark,0,0,0,.89,.051,.617)
@@ -62,7 +63,7 @@ export function orchard(scene,studio=false){
  const trees=group(scene)
  if(!studio)fruitTrees.forEach(([x,z],kind)=>tree(trees,x,z,kind))
  const crops=fruitTrees.map(([x,z],row)=>{
-  const side=z>15?1:-1,a=x+side*.27,b=z-side*1.57
+  const side=treeSide(z),a=x+side*.27,b=z-side*1.57
   const branch=group(scene,a,ground(a,b),b)
   branch.rotation.y=side===1?pi:0
   // Keep only the low apple bough beside Bram in the studio.
@@ -82,7 +83,7 @@ export function orchard(scene,studio=false){
    return fruit
   })
  })
- if(!studio)for(const [x,z] of [[3.42,20.55],[5.03,20.62],[7.17,19.97],[5.52,9.84],[6.94,10.24]]){
+ if(!studio)for(const [x,z] of fruitBushes){
   const bush=group(trees,x,ground(x,z),z)
   for(let j=0;j<8;j++){
    const a=j*2.4
@@ -91,9 +92,10 @@ export function orchard(scene,studio=false){
   }
  }
  bake(trees)
- const counter=group(scene,12.96,ground(12.96,15)+.861,15)
+ const [cx,cz]=produceCounter
+ const counter=group(scene,cx,ground(cx,cz)+.861,cz)
  counter.visible=!studio
- counter.rotation.y=1.5*pi
+ counter.rotation.y=pi/2
  const delivery=group(counter)
  delivery.name='Delivered fruit'
  crate(delivery)
@@ -197,7 +199,7 @@ export function orchard(scene,studio=false){
     if(t>=start&&t<start+3.3){
      free=0
      grip.copy(stock.position)
-     grip.x+=.103-(resident.z-15)
+     grip.x+=.103+(resident.z-cz)
      grip.y+=.861
      grip.z-=.614
      grip.lerp(target.set(.421,1.24,-.382),1-ease(start,start+.36)+ease(start+2.91,start+3.3))

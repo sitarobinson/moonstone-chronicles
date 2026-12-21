@@ -546,8 +546,15 @@ export function ridge(p,i,[cx,cz,w,d],random,light,bake,outer=false){
      else mushroomModel(node,color,light)
      return bake(node)
     }
-    plants.place('cap'+color,fungi,x,y-.04,z,h,x*7+z)
-    if(j%2===0)plants.place('cap'+color,fungi,x+.29,surface(x+.29,z).y-.02,z,h*.46,(x+.29)*7+z)
+    // Keep both caps over the solid ridge, clear of the walking lane.
+    const plantCap=(u,size)=>{
+     const margin=size*.58
+     const X=MathUtils.clamp(u,cx-w/2+margin,cx+w/2-margin)
+     const Z=MathUtils.clamp(z,cz-d/2+margin,cz+d/2-margin)
+     plants.place('cap'+color,fungi,X,surface(X,Z).y-.04,Z,size,X*7+Z)
+    }
+    plantCap(x,h)
+    if(j%2===0)plantCap(x+.29,h*.46)
    }
    if(!night&&j%3===0)plants.place('flower',far=>{
     const node=new Group()

@@ -3,7 +3,9 @@
 import {monsters,sampleMonster} from './monsterStudio.js'
 import {Game,ground} from '../../game.js'
 import {MathUtils,Vector3} from 'three'
-import {neighbors,delivery,tendGarden,harvest} from '../gameplay/neighbors.js'
+import {villageCast} from '../characters/villagers/villagers.js'
+import {residents} from '../characters/villagers/residents.js'
+import {delivery,tendGarden,harvest} from '../gameplay/neighbors.js'
 import {soundscape} from '../../sound.js'
 import {touchdown,circuit,warningLead,breathLength,pulseTravel} from '../gameplay/patrol.js'
 
@@ -73,7 +75,7 @@ const portraits={
 }
 
 const $=id=>document.getElementById(id)
-const actors={heroine:'Heroine',toto:'Toto',dragon:'Dragon',monsters:'Monsters',shopkeepers:'Shopkeepers'}
+const actors={heroine:'Heroine',toto:'Toto',dragon:'Dragon',monsters:'Monsters',shopkeepers:'Villagers'}
 // Numeric offsets use the same work cycles as the village. Always rebuild
 // the worker's route at that time, including a seek from another clip.
 const jobs={
@@ -84,13 +86,17 @@ const jobs={
  Innkeeper:[['Check in',4.19,0]],
  Grocer:[['Pick apples',11.2,0],['Carry crate',3.3,13]]
 }
-export const shopkeepers=neighbors.map(({name,role})=>({
- id:name.toLowerCase(),name,group:role,clips:[['Idle',4.1],['Greeting',3,'greet'],...jobs[role]]
+export const shopkeepers=villageCast.map(({person:{name,role}})=>({
+ id:name.toLowerCase(),name,group:role,clips:[['Idle',4.1],['Greeting',3,'greet'],...(jobs[role]??[])]
 }))
 const collections={monsters,shopkeepers}
 function sampleShopkeeper(g,shop,action,time,close){
  g.reset()
- const person=g.neighbors[shop]
+ const member=villageCast[shop]
+ const person=member.local===undefined?g.neighbors[member.shop]:g.locals[member.local]
+ // The day and night clerks share the same desk and simulation slot.
+ if(person.name!==member.person.name)Object.assign(person,member.person)
+ const size=residents[person.name]?.size??1
  const working=typeof action==='number'
  g.t=time+(working?action:0)
  if(working){
@@ -103,10 +109,10 @@ function sampleShopkeeper(g,shop,action,time,close){
  }
  const {x,z}=person,y=ground(x,z)
  g.pos.set(x,y,z+6)
- const target=new Vector3(x,y+(close?1.93:working?1.34:1.43),z)
+ const target=new Vector3(x,y+size*(close?1.93:working?1.34:1.43),z)
  const picking=person.role==='Grocer'&&working&&action===0
  if(!close&&picking)target.x-=.33
- return {target,shop,action,height:close?1.02:working?1.86:1.72,width:close?.99:picking?1.62:1.31}
+ return {target,shop,action,height:size*(close?1.02:working?1.86:1.72),width:size*(close?.99:picking?1.62:1.31)}
 }
 const takes={
  heroine:clips.slice(0,9),
@@ -173,7 +179,7 @@ export function studio(stage,canvas,character){
  const mode=new URLSearchParams(location.search).get('studio')
  const selected=monsters.findIndex(m=>m.id===mode)
  const keeper=shopkeepers.findIndex(m=>m.id===mode)
- const actor=selected>=0||mode==='monsters'?'monsters':keeper>=0||mode==='shopkeepers'?'shopkeepers':
+ const actor=selected>=0||mode==='monsters'?'monsters':keeper>=0||mode==='villagers'||mode==='shopkeepers'?'shopkeepers':
   mode==='sniff'||mode==='toto'?'toto':mode==='dragon'?'dragon':'heroine'
  const key='moonstone.studio.'+mode
  const sounds=soundscape(character),slider=$('playhead')

@@ -55,9 +55,11 @@ export function createStoryScreen(overlay:HTMLElement,controls:Controls){
  }
 }
 
-export function mountInterlude(element:HTMLElement,skip:()=>void){
+export function mountInterlude(element:HTMLElement,skip:()=>void,next:()=>void){
  screen(element)(<>
+  <span id="trailTitle" hidden aria-live="polite"/>
   <span id="echoLine" hidden aria-live="polite"/>
+  <button id="advanceScene" hidden onClick={next}>Next ›</button>
   <button id="skipScene" aria-keyshortcuts="Escape" onClick={skip}>Skip</button>
  </>)
 }

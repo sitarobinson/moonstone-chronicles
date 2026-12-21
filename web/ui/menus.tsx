@@ -1,4 +1,5 @@
 import {Fragment,useState} from 'react'
+import {Inventory,type InventoryProps} from './components/Inventory.tsx'
 import {SkyPanel,type SkyProps} from './components/SkyPanel.tsx'
 import {Choice,screen} from './shared.tsx'
 import {roster} from '../gameplay/regions.ts'
@@ -68,6 +69,19 @@ function Tailor(props:Fitting){
  </>
 }
 
+type Furniture={building:boolean,notice:string,placed:unknown[],items:{name:string,price:number}[],owned:boolean[],coins:number,buy:Select,close:Action}
+function Furnishings({building,items,owned,placed,notice,coins,buy,close}:Furniture){
+ return <>
+  <h2>Cedar &amp; Peg</h2>
+  <p aria-live="polite">{coins} coins · {notice||(building?'Store furniture until move-in':'Decorate at home with I')}</p>
+  <div id="choices">
+   {items.map(({name,price},i)=><button key={name} className="key" disabled={owned[i]||coins<price}
+    data-buy={i} onClick={()=>buy(i)}>{name} · {owned[i]?(placed[i]?'At home':'In inventory'):price+' coins'}</button>)}
+   <button className="key" onClick={close}>See you later!</button>
+  </div>
+ </>
+}
+
 type Shop={coins:number,potions:number,price:number,buy:Action,leave:Action}
 function Apothecary({coins,potions,price,buy,leave}:Shop){
  const poor=coins<price
@@ -94,29 +108,30 @@ function Conversation({title,line,question,farewell,ask,bye}:Talk){
  </>
 }
 
-type JournalPage={place:string,task:string,progress:string,entry:string,done:boolean,count:number,
- visited:boolean[],found:boolean[],bosses:{hp:number}[]}
-function Journal({place,task,progress,entry,done,count,visited,found,bosses}:JournalPage){
+type JournalPage={settled:boolean,place:string,task:string,progress:string,entry:string,done:boolean,count:number,
+ visited:boolean[],found?:boolean[],bosses:{hp:number}[]}
+function Journal({settled,place,task,progress,entry,done,count,visited,found,bosses}:JournalPage){
  return <>
   <h2>{place}</h2><p>{task}{progress&&<><br/>{progress}</>}</p>
-  <h2>Father’s journal</h2><p>{entry}</p><h3>The four temples</h3>
+  <h2>{settled?'Life in Sunvale':'Father’s journal'}</h2><p>{entry}</p><h3>The four temples</h3>
   {!done&&<p>Search the six cottages for three Sunstones. Enter the northern temple and defeat {roster[0].guardian} to ring the Sunvale bell.</p>}
-  <p>Leave cleared temples through the south doorway. Follow the compass to the next trail. Check the local map for paths you’ve walked.</p>
+  {!settled&&<p>Leave cleared temples through the south doorway. Follow the compass to the next trail. Check the local map for paths you’ve walked.</p>}
   {roster.map(({name,temple,guardian,clue,rival},i)=>visited[i]&&<Fragment key={name}>
    <h3>{i+1} · {name}</h3><p className="entry">{temple}<span>{bosses[i].hp?guardian:'Cleared ✓'}</span></p>
-   <p>{i===0&&<>Sunstone chests • {count} / 3. </>}{clue}</p><p>{rival} · Hidden star {found[i]?'★':'☆'}</p>
+   <p>{i===0&&<>Sunstone chests • {count} / 3. </>}{clue}</p><p>{rival}{found&&<> · Hidden star {found[i]?'★':'☆'}</>}</p>
   </Fragment>)}
-  <p>Face an enemy and tap F to strike within 10 m. Hold F to spin and hit nearby enemies on all sides. Press B to use a Star Bomb against visible enemies within 5 m. Dodge red zones. The center of a ring is safe. Move diagonally to escape crossing lanes.</p>
-  <h3>Village shops</h3><p>Look for three sunstone chests downstairs. Visit the Weaver to try on outfits with Toto.</p>
+  {!settled&&<p>Face an enemy and tap F to strike within 10 m. Hold F to spin and hit nearby enemies on all sides. Press B to use a Star Bomb against visible enemies within 5 m. Dodge red zones. The center of a ring is safe. Move diagonally to escape crossing lanes.</p>}
+  {settled?<p>Shops open from 7 AM to 9 PM. Amberlight Lodge stays open all night.</p>:<><h3>Village shops</h3><p>Look for three sunstone chests downstairs. Visit the Weaver to try on outfits with Toto.</p></>}
  </>
 }
 
-function Controls(){
+function Controls({peaceful}:{peaceful:boolean}){
  return <>
   <h2>Controls</h2>
-  <p>WASD or Arrow Keys to move<br/>A/D to step sideways · ← → to turn<br/>Shift to run · Space to jump · Drag to look<br/>E to interact · F for Sword<br/>B for Star Bomb · H for red potion<br/>C or hold right click for a close-up<br/>V for maps · Select another visited region to fast travel · J for quests<br/>Y for local sky · M for sound · Esc to pause · R to restart</p>
+  <p>WASD or Arrow Keys to move<br/>A/D to step sideways · ← → to turn<br/>Shift to run · Space to jump · Drag to look<br/>E to interact{!peaceful&&<> · F for Sword<br/>B for Star Bomb · H for red potion</>}<br/>C or hold right click for a close-up<br/>V for maps · Select another visited region to fast travel · J for quests<br/>Y for local sky · M for sound · Esc to pause · R to restart</p>
   <p>On touchscreens, drag on the left to walk and on the right to look. Tap an action to use it.</p>
-  <p>Tap F or Sword to strike the nearest visible enemy ahead within 10 m. Hold to spin and hit nearby enemies on all sides. Touching a monster costs half a heart. The sword grants 3 seconds of protection once every 5 seconds. A Star Bomb hits all visible enemies within 5 m. Buy red potions at Wildmint Apothecary.</p>
+  {peaceful&&<p>After the feast, press I for furniture inventory. Inside your cottage, select a piece, tap or drag to move, press Q to rotate and E to place. Esc cancels the move.</p>}
+  {!peaceful&&<p>Tap F or Sword to strike the nearest visible enemy ahead within 10 m. Hold to spin and hit nearby enemies on all sides. Touching a monster costs half a heart. The sword grants 3 seconds of protection once every 5 seconds. A Star Bomb hits all visible enemies within 5 m. Buy red potions at Wildmint Apothecary.</p>}
  </>
 }
 
@@ -125,11 +140,13 @@ export function createMenus(element:HTMLElement){
  return {
   clear:()=>render(null),
   pause:(props:Pause)=>render(<PauseMenu {...props}/>),
-  controls:()=>render(<Controls/>),
+  controls:(peaceful=false)=>render(<Controls peaceful={peaceful}/>),
   sky:(props:SkyProps)=>render(<SkyPanel {...props}/>),
   music:(props:Album)=>render(<Music {...props}/>),
   journal:(props:JournalPage)=>render(<Journal {...props}/>),
   tailor:(props:Fitting)=>render(<Tailor {...props}/>),
+  inventory:(props:InventoryProps)=>render(<Inventory {...props}/>),
+  furniture:(props:Furniture)=>render(<Furnishings {...props}/>),
   shop:(props:Shop)=>render(<Apothecary {...props}/>),
   talk:(props:Talk)=>render(<Conversation {...props}/>),
   handoff:(line:string)=>render(<p id="reply">{line}</p>),

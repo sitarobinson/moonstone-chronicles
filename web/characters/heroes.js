@@ -792,16 +792,32 @@ function makeArm(arm,s,skin,style){
 }
 
 function regalia(){
+ const belt=group(body)
  // A gold-edged leather frog hangs from the front of the sash.
  for(const s of [-1,1]){
   const x=.157+.054*s
   const path=[[x,1.146,-.21+.032*s],[x+.046,1.072,-.295+.016*s],
    [.29+.064*s,.954,-.382],[.411+.046*s,.826,-.39]]
-  sweep(body,path,.042,0xa5a5a5).material=gearFinish
-  sweep(body,path.map(([a,b,c])=>[a+.027*s,b,c-.026]),.009,gold)
-  oval(body,shine,x+.006,1.135,-.25+.032*s,.024,.023,.013)
+  sweep(belt,path,.042,0xa5a5a5).material=gearFinish
+  sweep(belt,path.map(([a,b,c])=>[a+.027*s,b,c-.026]),.009,gold)
+  oval(belt,shine,x+.006,1.135,-.25+.032*s,.024,.023,.013)
  }
- const sheath=group(body)
+ const {sheath,wand}=frostblade(body)
+ const crystals=group(wand)
+ crystals.visible=false
+ for(let i=0;i<9;i++){
+  const a=i*2*pi/9
+  const star=group(crystals,.145*cos(a),.098*sin(4*a),.135*sin(a))
+  star.rotation.z=.43*cos(3*a)
+  orb(star,0xabf5ff,0,0,0,.014,.054,.014).material=sparkle
+  orb(star,0xffffff,0,0,0,.036,.009,.009).material=sparkle
+ }
+ return {belt,sheath,wand,crystals}
+}
+
+// The cottage displays the same blade and dyed scabbard as the traveler wears.
+export function frostblade(parent){
+ const sheath=group(parent)
  sheath.name='Frostblade sheath'
  loft(sheath,[[.088,.134,.078,brass],[.095,.135,.079,shine],[.105,.133,.078,gold]],36).material=metal
  loft(sheath,[[.105,.133,.078,0xdadada],[.179,.13,.076,0xbcbcbc]],36).material=gearFinish
@@ -824,7 +840,7 @@ function regalia(){
   orb(sheath,shine,0,.41,.064*s,.016,.034,.009)
   orb(sheath,gold,0,.5,.064*s,.012,.023,.009)
  }
- const wand=group(body)
+ const wand=group(parent)
  wand.name='Frostblade'
  loft(wand,[[-.336,.038,.038,brass],[-.315,.051,.051,shine],[-.286,.046,.046,gold]]).material=metal
  loft(wand,[[-.286,.046,.046,0xefefef],[.125,.041,.041,0x999999]],32).material=gearFinish
@@ -847,16 +863,7 @@ function regalia(){
  }
  badge(wand,0,.155,-.041,.047)
  badge(wand,0,.155,.041,.047,true)
- const crystals=group(wand)
- crystals.visible=false
- for(let i=0;i<9;i++){
-  const a=i*2*pi/9
-  const star=group(crystals,.145*cos(a),.098*sin(4*a),.135*sin(a))
-  star.rotation.z=.43*cos(3*a)
-  orb(star,0xabf5ff,0,0,0,.014,.054,.014).material=sparkle
-  orb(star,0xffffff,0,0,0,.036,.009,.009).material=sparkle
- }
- return {sheath,wand,crystals}
+ return {sheath,wand}
 }
 function limbs(design,skin){
  const prop=regalia(),gloves=[]

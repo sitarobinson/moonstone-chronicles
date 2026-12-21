@@ -67,12 +67,13 @@ function patch(root,cols,lines,mat){
  root.add(mesh)
  return mesh
 }
-function skin(root,tone=0xffe8d3,{customSkin,male,shape:{rows,contour,noseY}}){
+function skin(root,tone=0xffe8d3,{customSkin,male,freckles,shape:{rows,contour,noseY}}){
  const material=new MeshStandardMaterial({vertexColors:true,roughness:.69,emissive:0x9b705b})
  // Scale the warm fill with the complexion, including in dim interiors.
  const tint=new Color(tone),warm=new Color(0xf89876),shadow=new Color(0xb45850)
  const glow=customSkin?tint.r:1
  if(customSkin)material.emissive.multiply(tint)
+ if(freckles)material.defines={FRECKLES:1}
  material.onBeforeCompile=shader=>{
   shader.uniforms.blushScale={value:(.21+.79*glow)*(male?.72:1)}
   shader.vertexShader='varying vec2 cheekUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -85,6 +86,11 @@ function skin(root,tone=0xffe8d3,{customSkin,male,shape:{rows,contour,noseY}}){
    float edge=max(.036,fwidth(radius));
    float blush=1.-smoothstep(.12,1.67+edge,radius);
    outgoingLight=mix(outgoingLight,vec3(1.12,.14,.19)*blushScale,.46*blush*blushScale);
+   #ifdef FRECKLES
+    vec2 p=cheekUV*vec2(1.8,1.);
+    float spot=min(length(p-vec2(-.58,-.45)),min(length(p-vec2(.11,-.79)),length(p-vec2(.75,-.27))));
+    outgoingLight*=.57+.43*smoothstep(.075,.148+edge,spot);
+   #endif
    #include <opaque_fragment>
   `)
  }

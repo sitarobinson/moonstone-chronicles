@@ -64,6 +64,12 @@
  position:absolute;inset:0;z-index:8;
  background:linear-gradient(#120b24aa,transparent 16% 84%,#120b24aa),rgba(18,11,36,var(--fade,0));
 }
+#trailTitle{
+ position:absolute;bottom:7%;left:0;width:100%;text-align:center;color:#fff1c9;
+ font:bold clamp(22px,min(4vh,6vw),40px) Georgia,serif;letter-spacing:.05em;
+ text-shadow:0 2px 4px #120b24,0 0 14px #120b24;
+}
+#trailTitle::before,#trailTitle::after{content:"✦";margin:0 .85em;font-size:.58em;color:var(--gold);vertical-align:middle}
 #echoLine{
  position:absolute;bottom:6%;left:5%;width:90%;text-align:center;color:#ffefd0;
  text-shadow:0 2px 4px #11092a,0 0 12px #100820;font:clamp(17px,3.1vh,29px)/1.33 Georgia,serif;
@@ -73,7 +79,14 @@
  content:"Traveler";display:block;margin-bottom:.6em;color:var(--gold);font:bold .65em system-ui;
  letter-spacing:.21em;text-transform:uppercase;
 }
-#skipScene{
+#advanceScene,#skipScene{
  position:absolute;top:3%;right:3%;border-radius:24px;padding:9px 16px;color:var(--gold);
  background:#19142bcc;border:1px solid #f4ce8277;
 }
+
+#echoLine[data-speaker]{
+ box-sizing:border-box;bottom:4%;background:linear-gradient(90deg,transparent,#160c2adb 18% 82%,transparent);
+ padding:.65em 11%;font-size:clamp(16px,2.75vh,26px)
+}
+#echoLine[data-speaker]::before{content:attr(data-speaker);margin-bottom:.3em}
+#advanceScene{right:auto;left:3%}

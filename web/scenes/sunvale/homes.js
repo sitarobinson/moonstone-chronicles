@@ -1,3 +1,5 @@
+import {orangePot} from '../../gameplay/porch.js'
+import {ranchDepth} from '../../gameplay/sites.js'
 import {mannequin} from '../../characters/wardrobe.js'
 import {Color,Group,LatheGeometry,MeshBasicMaterial,TorusGeometry,Vector2} from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -149,10 +151,26 @@ function interiors(g,id,c){
  }
  for(let j=-2;j<=2;j++)bevel(g,dark,j*1.51,3.72,0,.148,.219,6.14)
 }
-export function cottage(id){
- const [x,z,angle,name,c]=sites[id],root=new Group()
+export {bevel,ring,vessel,bouquet,books,table}
+export function entryDoor(id,c,depth=3){
+ const door=new Group()
+ door.name='door'+id
+ door.position.set(-.89,0,depth)
+ for(let i=0;i<8;i++)bevel(door,shade(c,.9+.075*sin(i)),.111+i*.222,1.5,0,.222,2.98,.13,.022)
+ for(let s of [-1,1]){
+  for(let y of [.405,2.59])bevel(door,iron,.502,y,s*.071,.96,.122,.048)
+  orb(door,amber,1.49,1.255,s*.134,.113)
+  ring(door,amber,.88,2.09,.082*s,.299,.036)
+  orb(door,amber,.88,2.09,.09*s,.17,.239,.035,true)
+ }
+ doorDetails(door,c)
+ return door
+}
+
+export function cottage(id,lot){
+ const [x,z,angle,name,c]=lot??sites[id],root=new Group()
  root.name='home'+id
- root.scale.x=sites[id][5]??1
+ root.scale.x=lot?1:sites[id][5]??1
  root.position.set(x,floor(x,z),z);root.rotation.y=angle
  const g=group(root)
  const plaster=[0xffdb9f,0xffefd2,0xf2dec1][id%3]
@@ -176,19 +194,15 @@ export function cottage(id){
   lintel(g,sign)
  }
  box(g,plaster,0,3.5,3,1.81,1,.19)
- street(g,id,c,plaster)
- const door=new Group()
- door.name='door'+id
- door.position.set(-.89,0,3)
- for(let i=0;i<8;i++)bevel(door,shade(c,.9+.075*sin(i)),.111+i*.222,1.5,0,.222,2.98,.13,.022)
- for(let s of [-1,1]){
-  for(let y of [.405,2.59])bevel(door,iron,.502,y,s*.071,.96,.122,.048)
-  orb(door,amber,1.49,1.255,s*.134,.113)
-  ring(door,amber,.88,2.09,.082*s,.299,.036)
-  orb(door,amber,.88,2.09,.09*s,.17,.239,.035,true)
+ street(g,id,c,plaster,!!lot)
+ const door=entryDoor(id,c)
+ if(!lot){interiors(g,id,c);dressing(g,id,c)}
+ else if(lot[3]==='Cedar & Peg'){
+  table(g,0,.02,2.54,.86)
+  for(let j=0;j<5;j++)bevel(g,j%2?pine:oak,-.81,.98+.059*j,0,.68,.054,.39)
+  for(let j=0;j<6;j++)box(g,j%2?pine:oak,-1.14+j*.32,1.51,-2.78,.29,3+.31*sin(j),.16)
+  for(const t of [-.86,.86])limb(g,amber,[t,2.1,-2.65],[-t,1.4,-2.65],.053)
  }
- doorDetails(door,c)
- interiors(g,id,c);dressing(g,id,c)
  return {root,door}
 }
 
@@ -214,8 +228,8 @@ function wheatField(p){
  }
 }
 
-function painting(g,id,c){
- const p=group(g,-.03,2.34,-2.858)
+export function painting(g,id,c,x=-.03,y=2.34,z=-2.858){
+ const p=group(g,x,y,z)
  const sky=[0xffb370,0x8cbcc9,0x203a66,0xd98771,0x355284,0xf2cc81][id]
  const mountains=[0x79425a,0x2e6263,0x44527a,0x715369,0x376a76,0x779144][id]
  bevel(p,dark,0,0,0,1.79,1.46,.121)
@@ -725,4 +739,88 @@ export function loft(id){
  bevel(g,c,2.49,.675,.338,1.594,.216,1.793,.095).userData.fabric=true
  for(let i=-2;i<=2;i++)box(g,amber,2.49+i*.242,.785,1,.145,.014,.145).rotation.y=.785
  return root
+}
+
+// The showroom and the player's home use the same pieces and footprints.
+const showroom=[[-2.63,.52],[2.32,-2.54],[-2.47,-1.71],[2.28,.72]]
+export function furnishing(parent,id,spot,purple=0x71468d){
+ const [x,z]=spot??showroom[id],g=group(parent,x,0,z),teal=0x17717a
+ if(id===0){
+  const seat=g
+  seat.rotation.y=spot?-pi/2:1.23
+  for(const s of [-1,1]){
+   for(const j of [-1,1])cyl(seat,oak,s*.53,.24,j*.51,.078,.061,.48)
+   bevel(seat,teal,s*.622,.635,0,.22,.61,1.33,.108).userData.fabric=true
+   orb(seat,amber,s*.622,.74,.66,.044)
+  }
+  bevel(seat,dark,0,.395,0,1.42,.21,1.21)
+  bevel(seat,0x5fb1aa,0,.58,.04,1.19,.26,1.16,.112).userData.fabric=true
+  bevel(seat,teal,0,1.13,-.52,1.36,1.34,.31,.15).userData.fabric=true
+  for(const s of [-1,0,1])orb(seat,amber,s*.34,1.41,-.36,.042)
+  bevel(seat,cream,.02,1.04,-.21,.75,.61,.25,.115).rotation.z=.15
+ }else if(id===1){
+  const shelf=g
+  box(shelf,dark,0,1.42,-.28,1.95,2.84,.11)
+  for(const s of [-1,1])bevel(shelf,oak,s*.93,1.42,0,.126,2.84,.69)
+  for(let j=0;j<5;j++){
+   const y=.17+.659*j
+   bevel(shelf,pine,0,y,0,2.04,.11,.74)
+   box(shelf,amber,0,y,.376,2,.018,.012)
+   if(j<4)books(shelf,j%2?-.14:-.81,y+.07,.07)
+   if(j<4)vessel(shelf,j%2?-.54:.56,y+.07,.07,j%2?teal:cream,.49)
+  }
+ }else if(id===2){
+  const bed=g
+  bevel(bed,oak,0,.36,0,1.93,.58,2.22)
+  bevel(bed,pine,0,.92,-1.03,1.97,1.49,.15)
+  for(const s of [-1,1]){
+   cyl(bed,dark,s*.91,.92,-1.05,.08,.09,1.84)
+   orb(bed,amber,s*.91,1.89,-1.05,.122)
+  }
+  bevel(bed,cream,0,.751,0,1.86,.39,2.15,.16).userData.fabric=true
+  bevel(bed,cream,0,1.026,-.679,1.29,.22,.53,.107).userData.fabric=true
+  bevel(bed,purple,0,.925,.328,1.98,.219,1.57,.091).userData.fabric=true
+  for(const s of [-1,1])box(bed,amber,s*.768,1.039,.32,.047,.01,1.38)
+  for(let j=0;j<4;j++)box(bed,amber,0,1.038,.324,.088,.012,.827).rotation.y=j*pi/4
+ }else{
+  table(g,0,0,1.26,1.1)
+  bouquet(g,.23,.945,-.07,0xe47384)
+  for(const s of [-1,1]){
+   cyl(g,cream,-.32,.957,s*.25,.164,.151,.039)
+   cyl(g,teal,-.32,1.071,s*.25,.107,.074,.205)
+   cyl(g,oak,-.32,1.177,s*.25,.092,.092,.005)
+  }
+ }
+}
+
+export function houseGift(g,id){
+ if(id===0)for(const s of [-1,1]){
+  const x=s*3.36
+  limb(g,iron,[x,2.82,5.07],[x,2.82,5.53],.04)
+  cyl(g,amber,x,2.43,5.49,.04,.06,.75)
+  orb(g,0xffdb68,x,2.04,5.49,.21,.36,.21).userData.litGlass=true
+  for(const y of [1.736,2.337])cyl(g,dark,x,y,5.49,.19,.19,.08)
+ }else if(id===1)for(const s of [-1,1]){
+  const x=s*4.96
+  bevel(g,0x17717a,x,.93,5.55,1.68,.38,.34)
+  for(let j=-3;j<=3;j++)orb(g,j%2?0xfd88ad:cream,x+.213*j,1.19+.06*sin(j),5.58,.16,.18,.15)
+ }else if(id===2){
+  bevel(g,0x84517e,0,.024,2.41,2.42,.036,2.83)
+  for(let j=0;j<8;j++)box(g,amber,0,.044,2.41,.056,.006,1.5).rotation.y=j*pi/8
+ }else if(id===3){
+  bevel(g,oak,2.6,1.18,4.59,1.82,.154,.55)
+  for(let j=-2;j<=2;j++)orb(g,0xcd6935,2.6+j*.292,1.29,4.58,.142,.089,.142)
+ }else if(id===4){
+  const tree=group(g,orangePot[0],0,ranchDepth+orangePot[1])
+  vessel(tree,0,0,0,0xae603b,.81)
+  cyl(tree,oak,0,1.19,0,.08,.12,1.6)
+  for(let j=0;j<12;j++){
+   const x=.48*cos(j*2.4),z=.48*sin(j*2.4),y=2.04+.51*sin(j)
+   orb(tree,j%2?fern:0x78ae5a,x,y,z,.57,.56,.63)
+   orb(tree,0xff9932,1.99*x,y-.13,1.99*z,.147)
+  }
+ }else{
+  orb(g,0x398286,1.45,.145,4,.61,.18,.51)
+  orb(g,cream,1.45,.238,4,.48,.12,.407)
+ }
 }

@@ -1,8 +1,9 @@
 import {
- CatmullRomCurve3,Color,LatheGeometry,MathUtils,MeshStandardMaterial,
- SphereGeometry,TorusGeometry,TubeGeometry,Vector2,Vector3
+ CatmullRomCurve3,Color,MathUtils,MeshStandardMaterial,
+ TorusGeometry,TubeGeometry,Vector3
 } from 'three'
 import {group,mesh,cyl,limb,box} from '../../../world.js'
+import {locals,nightClerk} from '../../gameplay/lane.js'
 import {neighbors,beds} from '../../gameplay/neighbors.js'
 import {ground} from '../../../game.js'
 import {bakery,recipe} from './bakery.js'
@@ -14,11 +15,12 @@ import {orchard,pickingPose} from './harvest.js'
 import {partyDress,bow} from '../wardrobe.js'
 import {batch} from '../../rendering/batch.js'
 import {hairFinish,hairLocks,sidePart} from '../hair.js'
+import {puff,tailored} from './details.js'
+import {residents} from './residents.js'
 import {worktable} from './display.js'
 
 const {sin,cos,PI}=Math
 const cream=0xffedcc,gold=0xffbc36,boot=0x582d38
-const sphere=new SphereGeometry(1,22,16)
 const finish=new MeshStandardMaterial({vertexColors:true,roughness:.47})
 const colors=[
  [0xac382a,0xffaf44,0x88331d,0xffdbb8],
@@ -31,11 +33,6 @@ const colors=[
 const workwear={
  Mapmaker:{fabric:0x293451,leather:0x743d31,collar:cream,satchel:true},
  Grocer:{fabric:0x345344,leather:0x854428,collar:0xfff6d8,shirt:cream,rolled:true}
-}
-function puff(p,c,x,y,z,w,h=w,d=w){
- const m=mesh(p,sphere,c,x,y,z)
- m.scale.set(w,h,d)
- return m
 }
 function flower(parent,x,y,z){
  const bud=group(parent,x,y,z)
@@ -232,10 +229,6 @@ function reception(root,left,right,studio=false){
  }
 }
 
-function tailored(parent,color,profile,depth=1){
- const curve=profile.map(p=>new Vector2(...p))
- mesh(parent,new LatheGeometry(curve,24),color).scale.z=depth
-}
 // Each trouser leg follows its own hip pivot, with a fold above the boot.
 function trouserLeg(leg,{fabric,leather}){
  tailored(leg,fabric,[[.092,-.38],[.114,-.33],[.141,-.319],[.154,-.297],[.14,-.267],
@@ -305,26 +298,36 @@ function dress(torso,i,coat,accent){
  else flower(torso,0,1,-.39)
 }
 
-function villager(scene,person,i,harvest,fixtures=scene,character){
+// Simulation slots select jobs and schedules. Appearance is independent of those slots.
+export const villageCast=[
+ ...neighbors.map((person,shop)=>({person,shop})),
+ ...locals.map((person,local)=>({person,local})),
+ {person:{...neighbors[4],...nightClerk},shop:4}
+]
+
+function villager(scene,{person,shop:i,local},harvest,fixtures=scene,character){
  const studio=fixtures!==scene
  const {x,z}=person
- const [coat,accent,hair,skin]=colors[i]
- const outfit=workwear[person.role]
- // The weaver's double skirt flares farther than the other dresses.
- const restWidth=outfit?.46:i===3?.617:.521
+ const design=residents[person.name]
+ const palette=design?.palette??colors[i]
+ const [coat,accent,hair,skin]=palette
+ const outfit=design?.pants??workwear[person.role]
+ const restWidth=design?.rest??(outfit?.46:i===3?.617:.521)
  const {root,torso,head,legs,knees,bindArm}=createVillagerRig({bendsKnees:i===2,restWidth,satchel:outfit?.satchel})
  scene.add(root)
  root.position.set(x,ground(x,z),z)
  root.name=person.name
- root.scale.setScalar([.87,.96,.91,.9,.96,1][i])
- head.scale.setScalar([1.34,1.23,1.29,1.33,1.28,1.22][i])
+ root.scale.setScalar(design?.size??[.87,.96,.91,.9,.96,1][i])
+ head.scale.setScalar(design?.head??[1.34,1.23,1.29,1.33,1.28,1.22][i])
  const locks=group(head)
- hairstyle(head,locks,i,hair,accent,coat)
+ if(design)design.style(head,locks,palette)
+ else hairstyle(head,locks,i,hair,accent,coat)
  for(const [index,leg] of legs.entries()){
   const s=index?1:-1
   puff(head,skin,s*.37,-.116,-.042,.059,.084,.054)
-  if(!outfit)puff(head,gold,s*.389,-.194,-.083,.031,.047,.031)
-  if(outfit)trouserLeg(leg,outfit)
+  if(!outfit&&!design?.boots)puff(head,gold,s*.389,-.194,-.083,.031,.047,.031)
+  if(design?.boots)design.boots(leg)
+  else if(outfit)trouserLeg(leg,outfit)
   else{
    if(knees[index]){
     const {shin,thigh}=knees[index]
@@ -338,42 +341,51 @@ function villager(scene,person,i,harvest,fixtures=scene,character){
   }
   if(!knees[index])batch(leg,()=>finish)
  }
- if(outfit)workShirt(torso,colors[i],outfit)
+ if(design)design.clothes(torso,palette)
+ else if(outfit)workShirt(torso,palette,outfit)
  else dress(torso,i,coat,accent)
  batch(head,part=>part.parent===locks?hairFinish:finish)
  batch(torso,()=>finish)
- const hands=[-1,1].map(s=>bindArm(s,arm(root,s,colors[i],outfit)))
+ const hands=[-1,1].map(s=>bindArm(s,arm(root,s,palette,design?design.sleeves:outfit)))
  const tools=i===0?group(fixtures,x,ground(x,z),z):group(root)
  if(i===0){
   tools.scale.copy(root.scale)
   tools.rotation.y=PI
   tools.visible=false
  }
- const work=[bakery,cartography,brewing.bind(null,fixtures,character),sewing,reception,harvest][i](tools,...hands,studio)
- const eyeColor=new Color([0xff971a,0x448aff,0x34dc52,0xba62ed,0x24c2bd,0x885631][i])
+ const work=local!==undefined?null:[bakery,cartography,brewing.bind(null,fixtures,character),sewing,reception,harvest][i](tools,...hands,studio)
+ const eyeColor=new Color(design?.iris??[0xff971a,0x448aff,0x34dc52,0xba62ed,0x24c2bd,0x885631][i])
  const face=createFace(head,1,skin,eyeColor,{
-  older:person.name==='Lio',
-  male:person.name==='Lio'||person.name==='Bram'
+  older:design?.older??(i===1),freckles:design?.freckles,
+  male:!!outfit
  })
  let posed=false
  return (g,cam,talking,action)=>{
-  const resident=g.neighbors[i]
+  const resident=g.gathering&&person.name==='June'?g.june:local===undefined?g.neighbors[i]:g.locals?.[local]
+  const party=resident?.celebrate
+  const offDuty=(!studio&&i===4?resident?.name!==person.name:g.closed)
+  if(i===2&&resident)work.tools(resident,offDuty)
+  const inFront=g.porchSeat&&resident?.house===g.porchSeat.seat.house
+  if(!resident||offDuty||g.gathering&&!party||inFront){
+   root.visible=tools.visible=false
+   return
+  }
   const gift=resident.gift
   const sale=resident.sale
   const {x,z,walk=0,turn:heading=0}=sale?.position??resident
   const dx=g.pos.x-x,dz=g.pos.z-z,d=Math.hypot(dx,dz)
   const chat=studio?typeof action!=='number':talking===resident&&!sale
-  const speaking=studio?action==='greet':chat
-  const t=g.t+(studio?0:i*1.72)-(resident.delay??0)
+  const speaking=party?resident.speaking:studio?action==='greet':chat
+  const t=g.t+(studio?0:(i??neighbors.length+local)*1.72)-(resident.delay??0)
   root.visible=!g.upstairs&&!g.reaches.active&&(!talking||talking===resident)
   if(i===0)tools.visible=root.visible
   if(!root.visible)return
   const step=chat||!walk?0:walk*sin((i===0?t:sale?.trip??resident.time)*10)
   legs[0].rotation.x=.47*step
   legs[1].rotation.x=-.47*step
-  root.position.set(x,ground(x,z)+.042*step*step,z)
+  root.position.set(x,(resident.y??ground(x,z))+.042*step*step,z)
   const yaw=Math.atan2(dx,dz)
-  let bearing=i===0?recipe(t).turn+heading:i===1?(gift?-PI/2:2.34):heading
+  let bearing=party||!work?heading:i===0?recipe(t).turn+heading:i===1?(gift?-PI/2:2.34):heading
   if(sale){
    const angle=Math.atan2(cam.position.x-x,cam.position.z-z)-bearing
    bearing+=sale.present*Math.atan2(sin(angle),cos(angle))
@@ -382,11 +394,11 @@ function villager(scene,person,i,harvest,fixtures=scene,character){
   const attention=1-MathUtils.smoothstep(d,2,4.6)
   if(chat)bearing=studio?0:Math.atan2(cam.position.x-x,cam.position.z-z)
   root.rotation.y=PI+bearing
-  tools.visible=i===0&&!studio||!chat&&!gift
+  tools.visible=!!work&&!party&&(i===0&&!studio||!chat&&!gift)
   const breath=.019*sin(t*2.6)
   torso.scale.y=1+breath*.65
   head.position.set(0,2+breath,0)
-  const pose=i===2&&!chat?gardenPose(resident.time,sale,resident.slot):null
+  const pose=i===2&&!chat&&!party?gardenPose(resident.time,sale,resident.slot,resident.packing):null
   if(i===2){
    const bend=pose?.bend??0,angle=1.07*bend
    for(const {shin,thigh} of knees){
@@ -403,7 +415,7 @@ function villager(scene,person,i,harvest,fixtures=scene,character){
   }else if(i===5){
    // Rock forward around the boot tips and turn the picking shoulder
    // toward the bough. The tree, fruit and crate stay in their own frame.
-   const reach=chat?0:pickingPose(resident.time),tilt=.178*reach
+   const reach=chat||party||!work?0:pickingPose(resident.time),tilt=.178*reach
    const hip=.715*cos(tilt)+.24*sin(tilt),forward=.24*(cos(tilt)-1)-.715*sin(tilt)
    for(const leg of legs){
     leg.position.y=hip
@@ -415,42 +427,46 @@ function villager(scene,person,i,harvest,fixtures=scene,character){
    torso.position.y+=hip
    torso.position.z+=forward
    torso.updateMatrix()
-   torso.userData.fixedReach=!chat
+   torso.userData.fixedReach=!chat&&!party&&!!work
    head.position.applyQuaternion(torso.quaternion).add(torso.position)
   }
-  const nod=gift?-.14*gift.offer:i===0?work(t,root.rotation.y-PI,chat,root):chat?0:work(t,resident,pose)
+  const nod=gift?-.14*gift.offer:party||!work?.045*sin(t*2):i===0?work(t,root.rotation.y-PI,chat,root):chat?0:work(t,resident,pose)
   if(gift){
    for(const [j,hand] of hands.entries()){
     hand(0,0,0,{anchor:gift.grips[j],hold:gift.offer,relax:1})
    }
-  }else if(chat){
+  }else if(resident.seated){
+   for(const leg of legs)leg.rotation.x=1.24
+   hands.forEach((hand,j)=>hand(j?.37:-.37,1.08+.04*sin(t*3+j),-.51))
+  }else if(chat||party||!work){
    for(const hand of hands)hand()
   }
   const glance=(sale?0:attention)*(1-(pose?.bend??0))
   head.rotation.set(nod*(1-.54*glance)+.03*sin(t*2.3),
-   chat?0:MathUtils.clamp(turn,-.78,.78)*glance+.072*sin(t*1.37),
+   party?resident.glance??0:chat?0:MathUtils.clamp(turn,-.78,.78)*glance+.072*sin(t*1.37),
    speaking?.085:.043*sin(t*1.8),'YXZ')
   if(gift){
    head.rotation.y=.41+.08*sin(t*2)
    head.rotation.x-=.14*gift.nod
   }
-  if(d>12&&posed)return
+  if(d>12&&posed&&!party)return
   posed=true
   face({shut:speaking?0:Math.max(0,1-Math.abs(t%4.1-2)*12),smirk:0,curious:.24,resolve:0,
-   alarm:0,hurt:0,joy:speaking?.61:.22,lookX:0,lookY:nod,smile:gift?.09:studio&&!speaking?.28:.77,
-   part:gift||chat||sale?resident.mouth??0:.07,width:.066})
+   alarm:0,hurt:0,joy:speaking?.61:.22,lookX:0,lookY:nod,smile:gift?.09:studio&&!speaking?.28:design?.smile??.77,
+   part:party||gift||chat||sale?resident.mouth??0:.07,width:design?.width??.066})
   return bearing
  }
 }
 
-// Keep each worker and their freestanding props in a single preview group.
+// Keep each villager and any freestanding work props in a single preview group.
 export function createShopPreview(scene){
  const cast=new Map()
  return (g,{shop,action})=>{
   if(!cast.has(shop)){
    const set=group(scene),fixtures=group(set)
-   const harvest=shop===5?orchard(fixtures,true):null
-   const pose=villager(set,neighbors[shop],shop,harvest,fixtures)
+   const member=villageCast[shop]
+   const harvest=member.shop===5?orchard(fixtures,true):null
+   const pose=villager(set,member,harvest,fixtures)
    cast.set(shop,{set,pose,fixtures})
   }
   for(const [i,{set}] of cast)set.visible=i===shop
@@ -471,7 +487,10 @@ export function createVillagers(scene,character){
   }
  }
  batch(gardenBeds,()=>finish)
- const harvest=orchard(scene)
- const cast=neighbors.map((person,i)=>villager(scene,person,i,harvest,scene,character))
- return (g,cam,talking)=>cast.forEach(update=>update(g,cam,talking))
+ const trees=group(scene),harvest=orchard(trees)
+ const cast=villageCast.map(member=>villager(scene,member,harvest,scene,character))
+ return (g,cam,talking)=>{
+  trees.visible=!g.gathering
+  cast.forEach(update=>update(g,cam,talking))
+ }
 }

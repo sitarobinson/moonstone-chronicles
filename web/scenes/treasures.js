@@ -1,7 +1,9 @@
+import {coinCount} from '../gameplay/coins.js'
 import {
- Color,ExtrudeGeometry,Float32BufferAttribute,Group,MathUtils,Mesh,MeshBasicMaterial,
+ Color,CylinderGeometry,OctahedronGeometry,ExtrudeGeometry,Float32BufferAttribute,Group,MathUtils,Mesh,MeshBasicMaterial,
  MeshStandardMaterial,Shape,TorusGeometry,Vector2
 } from 'three'
+import {pickupDuration} from '../gameplay/sites.js'
 import {group,mesh,box,orb,pi,sin,cos} from '../../world.js'
 
 // Separate hinge and pickup nodes. Use an arched slatted lid fitted around
@@ -66,7 +68,7 @@ export function chest(add,i){
 
 // Use simulation time so the stone and the camera pause together.
 const {smoothstep}=MathUtils
-export const pickupDuration=1.24
+export {pickupDuration}
 export const stoneLift=t=>smoothstep(t,0,.63)+.12*smoothstep(t,.93,pickupDuration)
 
 export function poseSunstone(sun,t){
@@ -113,4 +115,37 @@ export function hiddenStar(){
   orb(star,shine,x,y,.16,size*.78,size*.21,.012,true)
  }
  return star
+}
+
+// Reuse the same models as the player changes regions. Only the active
+// region supplies positions, so overlapping maps never share collectibles.
+export function createCoins(scene){
+ const coin=new Group()
+ coin.name='Loose coin'
+ const gold=new MeshStandardMaterial({color:0xffb925,metalness:.4,roughness:.32})
+ const shine=new MeshBasicMaterial({color:0xffe189})
+ const rim=new Mesh(new CylinderGeometry(.217,.217,.072,32),gold)
+ rim.rotation.x=pi/2
+ coin.add(rim)
+ const band=new TorusGeometry(.184,.017,8,32),gem=new OctahedronGeometry(.131)
+ for(const side of [-1,1]){
+  const border=new Mesh(band,shine),star=new Mesh(gem,shine)
+  border.position.z=side*.039
+  star.position.z=side*.043
+  star.scale.set(.7,1,.34)
+  coin.add(star,border)
+ }
+ const models=Array.from({length:coinCount},()=>coin.clone())
+ scene.add(...models)
+ return (g,camera)=>{
+  const spots=g.pickups
+  models.forEach((model,i)=>{
+   const p=spots[i]
+   model.visible=!!p&&!p.taken&&!g.upstairs&&(!camera.isOrthographicCamera||g.reaches.discovered(p))
+   if(!model.visible)return
+   model.position.copy(p)
+   model.position.y+=.62+.09*sin(g.t*2+i)
+   model.rotation.y=g.t*1.9+i
+  })
+ }
 }

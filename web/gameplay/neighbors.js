@@ -1,8 +1,15 @@
-import {world} from './sites.js'
+import {neighborLine,favors} from './lane.js'
+import {world,sites} from './sites.js'
 const [bakerX,bakerZ]=world(0,2.1,.6)
 const [weaverX,weaverZ]=world(3,1.33,.26)
 const [hostX,hostZ]=world(4,-1.96,-2.26)
 const [mapX,mapZ]=world(2,-1.2,.15)
+// Offsets in the grocer's own frame, shared with the picking rig and camera.
+export const fruitTrees=[[-4.72,4.06],[-4.72,6.32],[3.1,5.47]].map(([u,v])=>world(5,u,v))
+export const fruitBushes=[[0,-.71,.34],[0,.77,.76],[1,.57,.72],[2,-.89,-.18],[2,.76,-.37]]
+ .map(([i,dx,dz])=>[fruitTrees[i][0]+dx,fruitTrees[i][1]+dz])
+export const produceCounter=world(5,0,-1.96)
+export const treeSide=z=>Math.sign(z-sites[5][1])
 // Keep the walking lanes through the square and in front of each door open.
 export const neighbors=[
  {name:'Pip',role:'Baker',delay:0,room:0,x:bakerX,z:bakerZ,question:'What did Toto find?',
@@ -25,7 +32,7 @@ export const neighbors=[
  {name:'Nell',role:'Innkeeper',room:4,x:hostX,z:hostZ,turn:1.33,question:'Yes, check us in.',
   hello:'Would you like the room upstairs? I’ve made up a little bed for Toto beside yours.',
   later:'Your room is ready. Shall I take you and Toto upstairs again?'},
- {name:'Bram',role:'Grocer',x:6.53,z:18.15,time:0,room:-1,turn:0,question:'What’s in season?',
+ {name:'Bram',role:'Grocer',x:fruitTrees[0][0]+.27,z:fruitTrees[0][1]-1.57,time:0,room:-1,turn:0,question:'What’s in season?',
   hello:'Apples, oranges and pears, all picked right outside the shop!',
   tip:'There’s a chest by the scale at the grocery. The path to the left of the door leads right to it.',
   later:'These trees are full of fruit again. I can barely keep up!',
@@ -36,11 +43,23 @@ export const replies={
  another:'I’d like another, please.',buy:'I’ll take one.',leave:'Maybe later.',bye:'See you later!'
 }
 export function conversation(g,person){
- if(person.room===4&&g.returnedFromRoom)return ['Hope you enjoyed your nap!', 'I’m glad! I could hear Toto snoring all the way down here.']
- if(person.room===4)return [g.roomKey?person.later:person.hello]
+ if(person.local===0&&g.home?.readyAt)return ['I’m still working on your cottage. Want me to set a few pieces aside for you?']
+ if(person.local===0)return g.reaches.won?['The cottage keys are yours! What would make it feel like home?']:
+  ['Welcome to Cedar & Peg! I’m Rowan. I make everything here, right down to the little brass handles.',
+   'Once the Moonstone is safe, come back and see me about a place of your own.']
+ if(person.local!==undefined)return [neighborLine(person,g.home.moved)]
+ if(person.room===4){
+  if(g.returnedFromRoom)return ['Hope you enjoyed your nap!',person.name==='June'?
+   'I’m glad! Toto slept right through the clock striking the hour.':'I’m glad! I could hear Toto snoring all the way down here.']
+  return [g.roomKey?person.later:person.hello]
+ }
+ if(g.reaches.won){
+  const favor=favors.find(f=>f.name===person.name)
+  if(g.home?.moved&&favor&&g.favor===favor)return [favor.request]
+  if(favor)return [favor.chat]
+ }
  if(person.room===3)return [person.hello]
  const {hello,tip,later,advice}=person
- if(g.reaches.won)return ['The Moonstone is home! We saved two seats at the feast for you and Toto.',hello]
  if(g.done)return [later,advice]
  if(g.count===3)return ['All three sunstones! Look for the copper dome at the north wall. The doors should be open now.',tip]
  return [hello,tip]
@@ -104,6 +123,15 @@ export function tendGarden(time,slot=3){
  return {time,x,z,room:x>8?1:-1,walk,turn,pour:0}
 }
 
+// Carry the can down the same path as the herbs, then set it down
+// beside the workbench. Keep the brewing clock paused during this trip.
+export const canStoredAt=12.2
+export function bringCanInside(seconds){
+ const packing=Math.min(13,seconds)
+ const {x,z,turn,walk,room}=tendGarden(28+Math.min(11,packing))
+ return {x,z,turn,walk:packing>=11?0:walk,room,pour:0,packing}
+}
+
 // Walk around the end of the counter, along the aisle and up to the shelves.
 // Reverse the same path empty-handed after setting the loaf down.
 export const bakeCycle=58
@@ -124,7 +152,6 @@ export function delivery(time){
 }
 
 // Six fruits per crate. Turn into the grocery aisle before crossing the sill.
-export const fruitTrees=[[6.26,19.72],[3.88,19.72],[6.18,10.48]]
 export const harvestCycle=58
 export const orchardCycle=harvestCycle*fruitTrees.length
 export function harvest(time){
@@ -137,11 +164,11 @@ export function harvest(time){
  const shop=ramp(16.3,21.8)-ramp(47.8,52.65)
  const row=Math.floor(time/harvestCycle)%fruitTrees.length
  const [a,b]=fruitTrees[t<45?row:(row+1)%fruitTrees.length]
- const side=b>15?1:-1
+ const side=treeSide(b),[cx,cz]=sites[5]
  const turn=Math.PI*(side===1?
-  ramp(12.1,13)-.5*ramp(15.78,16.65)+ramp(46.9,47.8)+.5*ramp(52.65,53.4):
-  1-ramp(12.1,13)+.5*ramp(15.78,16.65)+ramp(46.9,47.8)-.5*ramp(52.65,53.4))
- const x=12.31-(12.31-a-side*.27)*(1-shop)
- const z=15+(b-side*1.57-15)*(1-lane)+.33*(ramp(23,24)-ramp(44,45))
- return {time,x,z,turn,room:x>8?5:-1,walk:Math.sin(Math.PI*lane)+Math.sin(Math.PI*shop)}
+  -ramp(12.1,13)+.5*ramp(15.78,16.65)+ramp(46.9,47.8)-.5*ramp(52.65,53.4):
+  1-ramp(12.1,13)-.5*ramp(15.78,16.65)+ramp(46.9,47.8)+.5*ramp(52.65,53.4))
+ const x=(a+side*.27)*(1-shop)+(cx-1.31)*shop
+ const z=cz+(b-side*1.57-cz)*(1-lane)-.33*(ramp(23,24)-ramp(44,45))
+ return {time,x,z,turn,room:x<cx+3?5:-1,walk:Math.sin(Math.PI*lane)+Math.sin(Math.PI*shop)}
 }

@@ -12,12 +12,24 @@ import {armGesture} from './gesture.js'
 import {wardrobe} from './wardrobe.js'
 import {batch} from '../rendering/batch.js'
 import {world,sites} from '../gameplay/sites.js'
+import {rockAngle,rockRadius,restTime} from '../gameplay/porch.js'
 import {ground} from '../../game.js'
 
 const {sin,cos,abs,max}=Math
 function turn(node,to,speed){
  const delta=to-node.rotation.y
  node.rotation.y+=Math.atan2(sin(delta),cos(delta))*speed
+}
+// Carry the sitter with the rocking seat. Both rigs face local -Z, the chair +Z.
+const rider=new Vector3()
+function ride(node,seat,t,mix,height,forward,facing){
+ const {x,y,z,yaw,phase}=seat
+ const a=rockAngle(t,phase)
+ const d=rockRadius*(a-sin(a))+forward*cos(a)+height*sin(a)
+ const h=.007+rockRadius*(1-cos(a))+height*cos(a)-forward*sin(a)
+ node.position.lerp(rider.set(x+d*sin(yaw),y+h,z+d*cos(yaw)),mix)
+ node.rotation.set(-a*mix,facing,0,'YXZ')
+ turn(node,yaw+Math.PI,mix)
 }
 function footprint(scene,rx,rz){
  const geometry=new PlaneGeometry(2*rx,2*rz,6,6)
@@ -55,22 +67,26 @@ function cloth(){
   if(!mesh.isMesh)continue
   const geo=mesh.geometry,p=geo.attributes.position
   if(geo.boundingSphere.center.y-geo.boundingSphere.radius>.96)continue
-  const sway=[],lift=[]
+  const sway=[],lift=[],lap=[]
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
    const w=MathUtils.smoothstep(1.07-y,0,.84)
    sway.push((.044+.048*z)*w,-.056*x*w,-.048*x*w)
    lift.push(x*.084*w,w*(.031-.051*z+.012*cos(8*x)),.06*w*(1+z))
+   // Gather the hem forward over the raised knees, clear of the seat back.
+   const fold=MathUtils.clamp((1.06-y)/.96,0,1)
+   lap.push(-.12*x*fold,(.595+.115*z)*fold,(-.54-.45*z)*fold)
   }
   geo.morphTargetsRelative=true
-  geo.morphAttributes.position=[sway,lift].map(a=>new Float32BufferAttribute(a,3))
+  geo.morphAttributes.position=[sway,lift,lap].map(a=>new Float32BufferAttribute(a,3))
   mesh.updateMorphTargets()
   skirts.push(mesh)
  }
- return (sway,lift)=>{
+ return (sway,lift,sit)=>{
   for(const m of skirts){
    m.morphTargetInfluences[0]=sway
    m.morphTargetInfluences[1]=lift
+   m.morphTargetInfluences[2]=sit
   }
  }
 }
@@ -128,7 +144,7 @@ function buildRig(design){
   })
   expression.dispose()
  }
- return {ringlets,waves,drops,dog,gesturePose,iris,wand:gesture.prop.wand,expression,skirt,change,dispose}
+ return {ringlets,waves,drops,dog,gesturePose,iris,gear:gesture.prop,expression,skirt,change,dispose}
 }
 
 export function createCast(scene,design=original){
@@ -150,18 +166,20 @@ export function createCast(scene,design=original){
  let previousSpin=0,seated=0
  return cast
  function cast(g,dt,first){
-  const {ringlets,waves,drops,dog,gesturePose,wand,expression,skirt,change}=rig
+  const {ringlets,waves,drops,dog,gesturePose,gear,expression,skirt,change}=rig
   change(g)
   const {t,stride}=g,wake=t===0||!dt
   const pose=acting(g)
   const {walk,run,foot,air,landing,sway,twist,pitch,bob,breath,checkIn,joy,alarm,hurt,swish}=pose
+  const rest=g.porchSeat,elapsed=rest?restTime(g):0
+  const sit=MathUtils.smoothstep(elapsed,.04,.61)
   hero.visible=!first
-  hero.scale.setScalar(g.sleeping?.81:1)
+  hero.scale.setScalar(g.sleeping?.81:1-.1*sit)
   hero.rotation.x=0
   hero.position.copy(g.pos)
   hero.rotation.y-=previousSpin
   turn(hero,g.face,wake?1:1-Math.exp(-18*dt))
-  const lag=Math.sin(hero.rotation.y-g.face)
+  const lag=rest?0:Math.sin(hero.rotation.y-g.face)
   previousSpin=g.spin?.angle??0
   hero.rotation.y+=previousSpin
   // The model origin is at the feet. Counter the rotation below the waist.
@@ -193,8 +211,29 @@ export function createCast(scene,design=original){
     pose.face.smile=.17+.22*nod
    }
   }
+  if(rest){
+   ride(hero,rest.seat,t,sit,.728-.81*hero.scale.y,.215,g.face)
+   hero.position.y+=.17*sin(sit*Math.PI)
+   for(const leg of legs)leg.rotation.x=1.22*sit
+   pose.sit=sit
+   pose.face.smile=.65
+   const glance=.5+.5*cos(1.25*elapsed)
+   const side=Math.sign((rest.seat.z-rest.other.z)*sin(rest.seat.yaw))
+   pose.turn=side*(.065+.26*glance)
+   pose.nod=-.04-.16*glance
+   pose.face.lookX=-side*.32*glance
+   pose.face.lookY=-.32*glance
+  }
+  if(g.feasting){
+   for(const leg of legs)leg.rotation.x=1.24
+   pose.face.smile=.82
+   pose.face.part=g.mouth
+   pose.nod=g.nod
+   pose.turn=0
+  }
   gesturePose(pose,t)
-  trail(previousSpin,wand)
+  gear.belt.visible=gear.sheath.visible=gear.wand.visible=!g.reaches.won&&!rest
+  trail(previousSpin,gear.wand)
   head.rotation.set(pose.nod,pose.turn-.32*lag,pose.tilt,'YXZ')
   head.position.z=g.sleeping?-.12:0
   waves.scale.setScalar(headScale)
@@ -230,10 +269,17 @@ export function createCast(scene,design=original){
    }
   }
   expression(pose.face)
-  skirt(-.74*walk*sin(stride-.86)-.4*lag-.17*breath,air+.64*landing+.76*run+.32*walk)
-  shade(g.pos,g.jump,!first&&!g.sleeping,g)
+  skirt(-.74*walk*sin(stride-.86)-.4*lag-.17*breath,air+.64*landing+.76*run+.32*walk,sit)
+  shade(g.pos,g.jump,!first&&!g.sleeping&&!rest,g)
 
   const puppy=puppyPose(g,checkIn)
+  if(g.feasting)puppy.sit=1
+  const hop=MathUtils.clamp((elapsed-.38)/.61,0,1)
+  if(rest){
+   puppy.sit=MathUtils.smoothstep(elapsed,.87,1.15)
+   puppy.pace=1-MathUtils.smoothstep(elapsed,.28,.51)
+   puppy.excited=false
+  }
   // Ease out of a sit as Toto starts following. A studio seek samples
   // the pose directly so playing backward never carries over a stance.
   seated=wake||g.petResting?puppy.sit:MathUtils.damp(seated,puppy.sit,16,dt)
@@ -241,9 +287,22 @@ export function createCast(scene,design=original){
   const {pace,excited,woof,pant,tracking,sniff,inhale,lift,sweep}=puppy
   dog?.animate(puppy)
   toto.position.copy(g.pet)
+  toto.rotation.x=0
   turn(toto,g.petYaw,wake?1:1-Math.exp(-14*dt))
   const bounce=excited?.38*abs(sin(t*9)):.075*pace*(1-.63*tracking)*abs(sin(puppy.stride))
   toto.position.y+=bounce
+  if(rest){
+   // Trot to the open side of the other chair, spring up and tuck the paws.
+   const {x,y,z,yaw}=rest.other
+   const approach=MathUtils.smoothstep(elapsed,0,.38)
+   const launch=rider.set(x+1.58*sin(yaw),y,z+1.58*cos(yaw))
+   const bearing=Math.atan2(g.pet.x-launch.x,g.pet.z-launch.z)
+   const heading=bearing+Math.atan2(sin(yaw-bearing),cos(yaw-bearing))*approach
+   toto.position.lerp(launch,approach)
+   ride(toto,rest.other,t,hop,.712,.08,heading)
+   toto.position.y+=2.84*hop*(1-hop)
+   toto.rotation.x+=.32*sin(2*Math.PI*hop)
+  }
   // A play bow drops his chest while his back paws stay planted. Moving
   // the head forward keeps the little nose ahead of the front paws.
   companionBody.position.set(.07*sweep,.009*sin(t*4)+.03*woof-.045*tracking+.019*lift-.036*seated,-.074*tracking-.04*seated)
@@ -256,7 +315,7 @@ export function createCast(scene,design=original){
    p.position.z=(hind?.31-.349*seated:-.16-.083*tracking-.134*seated)+.115*pace*cos(phase)
    p.rotation.set(hind?1.24*seated:0,hind?-.32*side*seated:0,0,'YXZ')
    const {x,z}=p.position
-   const slope=g.groundAt(g.pet.x+x*dz+z*dx,g.pet.z+z*dz-x*dx)-g.pet.y
+   const slope=rest?0:g.groundAt(g.pet.x+x*dz+z*dx,g.pet.z+z*dz-x*dx)-g.pet.y
    p.position.y=.15-(hind?.036:0)*seated+MathUtils.clamp(slope,-.075,.075)+.108*pace*max(0,sin(phase))
   })
   wag.position.set(-.218*seated,.437-.17*seated,.394-.091*seated)
@@ -289,6 +348,6 @@ export function createCast(scene,design=original){
    // downhill trails so he can't tuck his head into his front paws.
    muzzle.position.y+=tracking*MathUtils.clamp(goal-nose.y,-.064,.128)
   }
-  pawShade(g.pet,bounce,toto.visible,g)
+  pawShade(g.pet,bounce,toto.visible&&!rest,g)
  }
 }

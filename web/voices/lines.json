@@ -21,7 +21,11 @@
     "See you later!",
     "I’ll take one.",
     "Maybe later.",
-    "Toto, listen! It’s singing back. The Moonstone’s here!"
+    "Toto, listen! It’s singing back. The Moonstone’s here!",
+    "Here you are. The paw prints are Toto’s. He found a few shortcuts.",
+    "Yes! We’d love to live here. Draw us a little garden too, won’t you?",
+    "May I see the furniture?",
+    "What are you working on?"
   ],
   "Lio": [
     "Wait… I know that journal.",
@@ -35,7 +39,13 @@
     "Walk a little way down each fork. Your local map remembers the paths you’ve seen, even after you turn back.",
     "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
     "The Moonstone is home! We saved two seats at the feast for you and Toto.",
-    "We appreciate your help. It’s a crazy time we’re living in."
+    "We appreciate your help. It’s a crazy time we’re living in.",
+    "May I see our map? I’ve been itching to find out where that last path went.",
+    "All four regions, in your own hand. Thank you. Your father would have loved those paw prints.",
+    "There’s room for a cottage by the west wall. Shall I draw it on the map?",
+    "Could you bring me a lantern seed from a friend in Gloamwood? I’ll light your porch.",
+    "There we are. Now you’ll always find your way home.",
+    "Your map hangs beside your father’s. I left the paw prints in."
   ],
   "Pip": [
     "Oh, those ears! Toto can hear a honey loaf coming out of the oven from three streets away.",
@@ -43,7 +53,12 @@
     "When the bell rang, every loaf in my oven rose at once. I’ve been giving bread away all morning.",
     "Look for the spring off the wooden walkways in the marsh. A sip will put you right as rain.",
     "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
-    "The Moonstone is home! We saved two seats at the feast for you and Toto."
+    "The Moonstone is home! We saved two seats at the feast for you and Toto.",
+    "Toto! I saved you the heel of the very first honey loaf.",
+    "Let’s feast! Bram, our grocer, made supper for the whole village!",
+    "Will you ask a friend in Gloamwood for a moonberry? I have a new tart recipe.",
+    "I left a tray of tarts at your cottage. Tell me what you think!",
+    "I can tell when Toto’s coming. I hear those little feet on the steps."
   ],
   "Fern": [
     "Toto has a knack for finding wildmint. He has a knack for rolling in it, too.",
@@ -56,16 +71,30 @@
     "Let me get one from the shelf.",
     "Here you go!",
     "Thank you for your purchase. Best of luck out there!",
-    "A red potion costs three coins and restores two and a quarter hearts."
+    "A red potion costs three coins and restores two and a quarter hearts.",
+    "A little creature brought me wildmint this morning. It put the whole sprig in my hand.",
+    "Ask a friend in the Orchid Wilds for a cutting. I’ll plant it by your windows.",
+    "Those orchids love the morning sun. Watch for them by your windows!",
+    "That little sprig of wildmint has taken over my garden."
   ],
   "Mira": [
-    "I saved a little fabric from each dress. Shall we make Toto a matching cape?"
+    "I saved a little fabric from each dress. Shall we make Toto a matching cape?",
+    "Look at that cape, Toto. How did you get snow in the lining?",
+    "I’ll stitch the curtains. Welcome home, neighbor!",
+    "The creatures in Cloudspire spin the softest snow silk. Bring some and I’ll weave you a rug.",
+    "A soft new rug for two pairs of tired feet. Well, three if we count Toto’s.",
+    "Toto keeps falling asleep in my basket of yarn."
   ],
   "Nell": [
     "Would you like the room upstairs? I’ve made up a little bed for Toto beside yours.",
     "Hope you enjoyed your nap!",
     "I’m glad! I could hear Toto snoring all the way down here.",
-    "Your room is ready. Shall I take you and Toto upstairs again?"
+    "Your room is ready. Shall I take you and Toto upstairs again?",
+    "Welcome home, you two! We heard the bell all the way up in the attic.",
+    "You came for one night. I keep hoping you’ll stay. How would you like to live here?",
+    "Could you bring a tuft of cloud fluff back from a friend in Cloudspire? It’s for Toto.",
+    "Go on, Toto. Try out your new cushion at home!",
+    "I still put two extra plates on the table out of habit."
   ],
   "Bram": [
     "Apples, oranges and pears, all picked right outside the shop!",
@@ -73,9 +102,46 @@
     "These trees are full of fruit again. I can barely keep up!",
     "Fern sells red potions at Wildmint. I always carry one on a long trip.",
     "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
-    "The Moonstone is home! We saved two seats at the feast for you and Toto."
+    "The Moonstone is home! We saved two seats at the feast for you and Toto.",
+    "I hope you brought an appetite. I’ve been peeling apples since dawn!",
+    "Pass the apple pie down this way. And mind the little nose under the table!",
+    "I’d love to grow sunfruit here. Could you ask a friend in the Orchid Wilds for a pip?",
+    "Your very own sunfruit tree! I’ll be over in time for the first crop.",
+    "I’ve started keeping a basket of apples by the door for travelers."
   ],
   "Father": [
     "“As long as the Moonstone shines, even the loneliest road has a friend.”"
+  ],
+  "June": [
+    "Welcome to Amberlight Lodge. I’m June. Shall I show you and Toto upstairs?",
+    "I’ve kept the little lamp on for you. Ready to go upstairs?",
+    "Hope you enjoyed your nap!",
+    "I’m glad! Toto slept right through the clock striking the hour.",
+    "Nell’s gone upstairs. I’ll keep the lamp burning until morning."
+  ],
+  "Rowan": [
+    "Welcome to Cedar & Peg! I’m Rowan. I make everything here, right down to the little brass handles.",
+    "Once the Moonstone is safe, come back and see me about a place of your own.",
+    "The cottage keys are yours! What would make it feel like home?",
+    "I’ll have that delivered to your cottage straight away.",
+    "The shelves are up, and the roof is sound. Now we just need someone to call it home.",
+    "I’ll start on your cottage tonight. Stay at the lodge, and I’ll have it ready by seven tomorrow morning!",
+    "I’m still working on your cottage. Want me to set a few pieces aside for you?",
+    "I’ll put that in your cottage before you move in."
+  ],
+  "Ivy": [
+    "I’m Ivy. My daughter Kit and I live in the green cottage. She picked out both windows in the roof.",
+    "Kit wants to grow moonflowers like yours. I promised her a little patch of our garden.",
+    "We’ve got room on our lane. How do you feel about neighbors who sing while they garden?"
+  ],
+  "Kit": [
+    "I’m Kit! Mum and I live in the green house. See that red wagon? I built it with Rowan!",
+    "Mum says Toto can come play any time. I’ll give him a ride in my wagon!",
+    "Can Toto come over to play tomorrow?"
+  ],
+  "Otis": [
+    "Just me in the red cottage. I used to travel too. Then I planted a pear tree and stayed to see it flower.",
+    "Living on my own suits me, but I’m glad you and Toto moved in just down the lane.",
+    "I planted that pear tree the year I moved here. It’s big enough for two hammocks now."
   ]
 }

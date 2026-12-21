@@ -1,7 +1,8 @@
+import {coinRoutes} from '../web/gameplay/coins.js'
 import assert from 'node:assert/strict'
 import {Box3,Raycaster,PerspectiveCamera,Scene,Vector3,Quaternion} from 'three'
 import {Game,potionPrice,coinSites,chests,destination,grove,lampSites,ground,room} from '../game.js'
-import {totoBed,clockSite,stairCorners,sites,world,chestHomes} from '../web/gameplay/sites.js'
+import {totoBed,clockSite,stairCorners,sites,world,lotPoint,chestHomes} from '../web/gameplay/sites.js'
 import {tracks,score} from '../web/audio/score.js'
 import {renderTrack} from '../web/audio/music.js'
 import {samples,soundscape} from '../sound.js'
@@ -27,9 +28,10 @@ import {clips as takes,sample,studioSample,studioClips,shopkeepers} from '../web
 import {monsters} from '../web/studio/monsterStudio.js'
 import {createMonsters} from '../web/scenes/encounters.js'
 import {positionAt,touchdown,liftoff,circuit,warningLead,breathLength,pulseTravel} from '../web/gameplay/patrol.js'
-import {neighbors,beds,conversation,potionSlot,shelfSize,harvestCycle,orchardCycle,gardenCycle,harvest} from '../web/gameplay/neighbors.js'
+import {fruitTrees,fruitBushes,neighbors,beds,conversation,produceCounter,potionSlot,shelfSize,harvestCycle,orchardCycle,gardenCycle,harvest} from '../web/gameplay/neighbors.js'
 import {mistwing} from '../web/characters/monsters/mistwing.js'
-import {createVillagers,createShopPreview} from '../web/characters/villagers/villagers.js'
+import {locals,nightClerk,laneRoom} from '../web/gameplay/lane.js'
+import {createVillagers,createShopPreview,villageCast} from '../web/characters/villagers/villagers.js'
 import {recipe} from '../web/characters/villagers/bakery.js'
 import {worldChart} from '../web/ui/worldMap.js'
 import {mapView} from '../web/ui/map.js'
@@ -231,7 +233,9 @@ function moveTo(g,x,z){
  const chats=[],hero=new Game((type,person)=>{if(type==='talk')chats.push(person)})
  const scene=new Scene(),render=createVillagers(scene),camera=new PerspectiveCamera()
  for(const [i,person] of hero.neighbors.entries()){
-  const [x,z]=[world(0,0,.6),world(2,0,.6),[4.5,3.4],world(3,0,.88),world(4,-1.15,-.41),[4.8,18.45]][i]
+  // Talk from the aisle. The former approach is inside the low fruit bough.
+  if(i===5)assert.ok(hero.solid(person.x+1.75,person.z+.3))
+  const [x,z]=[world(0,0,.6),world(2,0,.6),[4.5,3.4],world(3,0,.88),world(4,-1.15,-.41),[person.x+1.75,person.z-.91]][i]
   moveTo(hero,x,z)
   assert.ok(!hero.solid(x,z))
   assert.equal(hero.prompt,'Talk to '+person.name)
@@ -297,8 +301,19 @@ function moveTo(g,x,z){
    if(eye)irises.add(eye.value.getHex())
   })
  }
- assert.equal(irises.size,6)
- for(const {name} of neighbors)checkHair(scene.getObjectByName(name))
+ assert.equal(irises.size,villageCast.length)
+ // Compare the actual lock geometry. Recoloring another character still
+ // leaves an identical silhouette.
+ const styles=[]
+ for(const {person} of villageCast){
+  const head=scene.getObjectByName(person.name).getObjectByName('Head')
+  checkHair(head)
+  const hair=head.children.find(part=>part.material===hairFinish)
+  const points=hair.geometry.attributes.position.array
+  assert.ok(!styles.some(other=>points.length===other.length&&points.every((v,j)=>v===other[j])),
+   'Distinct hair for '+person.name)
+  styles.push(points)
+ }
  // Check the plume against both lens rims in head space through a full pause.
  const lio=scene.getObjectByName('Lio'),head=lio.getObjectByName('Head')
  checkHand(lio.getObjectByName('Left hand'))
@@ -390,7 +405,7 @@ function moveTo(g,x,z){
    if(i===22*60){
     assert.equal(crate.visible,true)
     assert.equal(stock.visible,false)
-    at(crate.getWorldPosition(new Vector3()),[12.96,15],.042)
+    at(crate.getWorldPosition(new Vector3()),produceCounter,.042)
    }
    if(i===51*60){
     const angle=scene.getObjectByName('Produce stand').rotation.y
@@ -400,7 +415,7 @@ function moveTo(g,x,z){
    if(i===23*60){
     assert.equal(crate.visible,false)
     assert.equal(stock.visible,true)
-    at(stock.getWorldPosition(new Vector3()),[12.96,15])
+    at(stock.getWorldPosition(new Vector3()),produceCounter)
    }
   }
  }
@@ -609,7 +624,35 @@ let lampClearance=Infinity
   const x=horizon.getX(j)-start.x,z=horizon.getZ(j)-trailOffsets[0].z
   assert.ok(Math.abs(x)>20||z< -24||z>landing.z)
  }
+ const rockers=scene.getObjectsByProperty('name','Porch rocking chair')
+ assert.equal(rockers.length,6)
+ const resident=new Game()
+ resident.home.moved=true
+ village(resident,camera)
+ const tilts=rockers.map(o=>o.rotation.x)
+ resident.t=.8
+ village(resident,camera)
+ rockers.forEach((o,j)=>{
+  assert.notEqual(o.rotation.x,tilts[j])
+  const box=new Box3().setFromObject(o,true)
+  assert.ok(Math.abs(box.min.y-o.parent.getWorldPosition(new Vector3()).y)<.015,'Runner touches the deck')
+ })
+ const light=scene.getObjectByName('Interior lamp')
+ resident.setClock(new Date(2026,11,20,22).getTime())
+ moveTo(resident,...lotPoint(1,4,7))
+ village(resident,camera,resident.clock,1)
+ assert.ok(light.intensity>0&&laneRoom(light.position.x,light.position.z)===1)
+ moveTo(resident,...lotPoint(1,4,2))
+ village(resident,camera,resident.clock,0)
+ const daylight=light.intensity
+ village(resident,camera,resident.clock,1)
+ assert.ok(light.intensity>daylight,'Nighttime fill reaches the kitchen')
+ moveTo(resident,...lotPoint(2,4,7))
+ village(resident,camera,resident.clock,1)
+ assert.equal(light.intensity,0,'A sleeping household stays dark')
+ village(g,camera)
  const lanterns=scene.getObjectsByProperty('name','Street lantern')
+ assert.ok(lampSites.some(([x,z])=>x<0&&z>sites[0][1]+3&&z<sites[5][1]-3))
  assert.equal(lanterns.length,lampSites.length)
  for(const lamp of lanterns){
   const {x,z}=lamp.position
@@ -1041,7 +1084,7 @@ let lampClearance=Infinity
  assert.ok(labels('heroine').includes('Ouch!')&&!labels('toto').includes('Ouch!'))
  assert.ok(labels('dragon').includes('Land')&&!labels('toto').includes('Land'))
  const cast=new Scene(),perform=createShopPreview(cast)
- assert.deepEqual(shopkeepers.map(p=>p.name),neighbors.map(p=>p.name))
+ assert.deepEqual(shopkeepers.map(p=>p.name),[...neighbors,...locals,nightClerk].map(p=>p.name))
  for(const [shop,person] of shopkeepers.entries()){
   function pose(index,time){
    const shot=studioSample(g,{actor:'shopkeepers',shop,index,time})
@@ -1049,7 +1092,7 @@ let lampClearance=Infinity
    cast.updateMatrixWorld()
    const actors=[]
    cast.traverseVisible(m=>{
-    if(neighbors.some(n=>n.name===m.name))actors.push(m.name)
+    if(shopkeepers.some(n=>n.name===m.name))actors.push(m.name)
     assert.ok(m.matrixWorld.elements.every(Number.isFinite),person.name)
    })
    assert.deepEqual(actors,[person.name])
@@ -1057,10 +1100,13 @@ let lampClearance=Infinity
   }
   const idle=pose(0,.5)
   const head=cast.getObjectByName(person.name).getObjectByName('Head')
-  checkEyes(head,person.name==='Bram'||person.name==='Lio')
+  checkEyes(head,['Bram','Lio','Otis','Rowan'].includes(person.name))
   checkHair(head)
   pose(1,.85)
-  assert.ok(g.neighbors[shop].mouth>0)
+  const member=villageCast[shop]
+  const speaker=member.local===undefined?g.neighbors[member.shop]:g.locals[member.local]
+  assert.equal(speaker.name,person.name)
+  assert.ok(speaker.mouth>0)
   for(const [index,[,duration]] of studioClips('shopkeepers',shop).entries()){
    if(index>=2)pose(index,duration*.5)
   }
@@ -1169,7 +1215,7 @@ console.log('Passed gate-to-shop walking routes for all '+sites.length+' cottage
 for(const [i,[x,z,,name]] of sites.entries()){
  for(const miss of [-1,1]){
   const hero=new Game()
-  walk(hero,(20-z+miss)/4.9,'arrowup')
+  walk(hero,(Math.abs(20-z)+miss)/4.9,z>20?'arrowdown':'arrowup')
   walk(hero,.75+miss*.06,x>0?'arrowright':'arrowleft')
   walk(hero,3.3,'arrowup')
   assert.equal(hero.room,i,name)
@@ -1192,7 +1238,13 @@ const g=new Game((...args)=>events.push(args))
 assert.equal(g.room,-1)
 assert.ok(!g.fire&&!g.warning)
 assert.equal(g.objective,null)
-for(const [x,z] of [...grove,...lampSites,[clockSite.x,clockSite.z],[24,0],[0,30],[0,-25]])assert.ok(g.solid(x,z))
+for(const [x,z] of [...grove,...fruitTrees]){
+ for(const step of [-1,1]){
+  assert.ok(g.solid(x+step*1.18,z)&&g.solid(x,z+step*1.18),'Tree clearance at '+[x,z])
+ }
+}
+for(const [x,z] of fruitBushes)assert.ok(g.solid(x,z))
+for(const [x,z] of [...grove,...lampSites,[clockSite.x,clockSite.z],[boundary.side+1,0],[0,boundary.south+1],[0,-25]])assert.ok(g.solid(x,z))
 for(let i=0;i<sites.length;i++){
  const [,,yaw,name]=sites[i]
  const door=world(i,0,3)
@@ -1243,7 +1295,7 @@ console.log('Passed all door round trips, Toto following, furniture collisions a
   assert.ok(hero.solid(x,boundary.north))
   assert.ok(hero.solid(x,boundary.south))
  }
- for(let z=-22;z<=29;z+=.1)for(const side of [-1,1])assert.ok(hero.solid(side*boundary.side,z))
+ for(let z=-22;z<=boundary.south;z+=.1)for(const side of [-1,1])assert.ok(hero.solid(side*boundary.side,z))
  moveTo(hero,gate.x,gate.z+2)
  hero.leap(10)
  walk(hero,.7,'w','shift')
@@ -1261,6 +1313,15 @@ console.log('Passed all door round trips, Toto following, furniture collisions a
  assert.ok(hero.solid(origin,entrance.z))
  hero.reaches.lit=3
  assert.ok(!hero.solid(origin,entrance.z))
+}
+
+function backtrack(hero){
+ for(const room of [2,1,0]){
+  assert.equal(hero.reaches.chamber,room)
+  assert.equal(hero.objective,door)
+  go(hero,door)
+ }
+ assert.ok(!hero.reaches.temple)
 }
 
 function faceTarget(hero,target){
@@ -1406,6 +1467,11 @@ function quest(run){
  run.yaw=Math.PI
  assert.equal(run.prompt,'')
  walk(run,.21,'arrowup')
+ assert.equal(run.reaches.chamber,1)
+ assert.equal(run.objective,door)
+ go(run,door)
+ assert.equal(run.reaches.chamber,0)
+ go(run,door)
  walkToTrail(run)
  assert.equal(run.reaches.road,crossings[0])
  assert.equal(run.objective,farBank)
@@ -1446,7 +1512,7 @@ g.touchF=.3
 g.touchR=.9
 g.reset()
 assert.ok(g.pickups.every(p=>!p.taken))
-assert.deepEqual({...g,pickups:null},{...new Game(g.event),pickups:null})
+assert.deepEqual({...g,coinGroups:null},{...new Game(g.event),coinGroups:null})
 console.log('Passed chest progression, bell, post-quest exploration, independent games and full restart')
 
 // Verify a continuous walking route to each discovery while the gate and
@@ -1471,7 +1537,8 @@ for(let area=0;area<4;area++){
   else hero.resetPosition()
  }
  const targets=[[keeps[0]],blooms,r.wisps.map(f=>f.pos),beacons][area]
- const pending=new Set([...targets,keeps[area]])
+ const coins=area?coinRoutes[area].flat().map(([x,z])=>({x:origin+x,z})):[]
+ const pending=new Set([...targets,keeps[area],...coins])
  const queue=[[hero.pos.x,hero.pos.z]],seen=new Set()
  for(let k=0;k<queue.length&&pending.size;k++){
   const [x,z]=queue[k]
@@ -1548,7 +1615,7 @@ function crossRoad(hero,index,back=false){
  assert.ok(r.rested[index])
  assert.ok(r.discovered(farBank)&&r.discovered(landing))
  if(index===1)assert.ok(!hero.solid(origin+6,-18))
- walk(hero,back?2.1:.65,back?'s':'w')
+ walk(hero,back?(landing.z-18)/4.9+.12:.65,back?'s':'w')
  assert.ok(!r.road&&!r.temple)
  assert.equal(r.area,back?index:index+1)
  assert.equal(r.musicTrack,r.area+1)
@@ -1562,7 +1629,7 @@ for(const index of crossings.keys())for(const north of [false,true]){
  const from=north?index+1:index
  assert.equal(r.musicTrack,from+1)
  hero.yaw=0
- walk(hero,north?.65:2.1,north?'w':'s')
+ walk(hero,north?.65:(landing.z-18)/4.9+.12,north?'w':'s')
  assert.ok(!r.road)
  assert.equal(r.area,from)
  assert.equal(r.musicTrack,from+1)
@@ -1933,8 +2000,7 @@ for(const area of [2,3]){
 // Face the target, then keep swinging without renewing protection.
 {
  const hero=new Game(),r=hero.reaches
- r.trials[1].room=2
- r.travel(hero,1,{temple:true})
+ r.travel(hero,1,{temple:true,room:2})
  moveTo(hero,shrine,0)
  hero.face=Math.PI
  assert.ok(hero.use())
@@ -1957,8 +2023,7 @@ for(const area of [2,3]){
 }
 {
  const hero=new Game(),r=hero.reaches
- r.trials[0].room=1
- r.travel(hero,0,{temple:true})
+ r.travel(hero,0,{temple:true,room:1})
  moveTo(hero,shrine-2,-2)
  hero.face=-Math.PI/2
  assert.ok(hero.use())
@@ -1968,8 +2033,7 @@ for(const area of [2,3]){
 // released halfway through. It cannot repeatedly damage the same foe.
 {
  const hero=new Game(),r=hero.reaches
- r.trials[0].room=1
- r.travel(hero,0,{temple:true})
+ r.travel(hero,0,{temple:true,room:1})
  moveTo(hero,shrine,0)
  for(const [i,foe] of r.foes.entries()){
   foe.pos.set(shrine+(i?2:-2),0,0)
@@ -1993,8 +2057,7 @@ for(const area of [2,3]){
 // Sword and bomb share the same progression and can hit the same target safely.
 {
  const hero=new Game(),r=hero.reaches
- r.trials[0].room=1
- r.travel(hero,0,{temple:true})
+ r.travel(hero,0,{temple:true,room:1})
  assert.equal(hero.bomb(),false)
  moveTo(hero,shrine,-2)
  faceTarget(hero,r.foes[0].pos)
@@ -2144,7 +2207,7 @@ function approachAltar(hero){
  assert.equal(hero.objective,door)
  approachAltar(hero)
  assert.ok(!r.won,'The stolen Moonstone must be absent from the Lantern Crypt')
- go(hero,door)
+ backtrack(hero)
  walkToTrail(hero)
  crossRoad(hero,1)
  assert.equal(r.area,2)
@@ -2159,7 +2222,7 @@ function approachAltar(hero){
  assert.ok(r.ready)
  go(hero,entrance)
  victory(hero)
- go(hero,door)
+ backtrack(hero)
  walkToTrail(hero)
  crossRoad(hero,2)
  assert.equal(r.area,3)
@@ -2175,7 +2238,7 @@ function approachAltar(hero){
  assert.equal(hero.objective,altar)
  approachAltar(hero)
  assert.ok(r.won)
- go(hero,door)
+ backtrack(hero)
  for(let i=3;i>0;i--){
   assert.equal(r.area,i)
   moveTo(hero,origin,exit.z-1)
@@ -2369,13 +2432,17 @@ console.log('Passed dragon timing, dodging, revival, movement, sword, potions an
 // Render every arrangement and check for broken bars, clipping, silence
 // and discontinuities at the boundary between loops.
 assert.equal(tracks.length,5)
-for(const [id,track] of tracks.entries()){
+for(const [id,track] of tracks.entries())for(const restored of [false,true]){
  const bars=track.tune.split(/\s+/)
  assert.equal(bars.length,track.chords.replaceAll(' ','').length)
  assert.ok(bars.every(b=>b.length===track.pulse),track.title)
- const {notes,seconds}=score(id)
+ const {notes,seconds}=score(id,restored)
+ if(restored){
+  if(!id){assert.deepEqual(score(id),{notes,seconds});continue}
+  assert.ok(seconds<score(id).seconds)
+ }
  assert.ok(notes.every(n=>Number.isFinite(n.midi)&&n.time>=0&&n.time<seconds))
- const {left,right,rate}=await renderTrack(id)
+ const {left,right,rate}=await renderTrack(id,undefined,restored)
  assert.equal(left.length,Math.round(seconds*rate))
  for(const channel of [left,right]){
   let peak=0,sum=0
@@ -2384,7 +2451,7 @@ for(const [id,track] of tracks.entries()){
   assert.ok(Math.abs(channel[0]-channel.at(-1))<.045,track.title)
  }
 }
-console.log('Passed five stereo scores, phrase lengths, audio levels and loop joins')
+console.log('Passed five stereo scores and four reprises, phrase lengths, audio levels and loop joins')
 const clips=samples()
 for(const [name,data] of Object.entries(clips)){
  let peak=0
@@ -2526,8 +2593,9 @@ console.log('Passed sample levels, roar and fire timing, companion calls and mut
  g.reset()
  assert.ok(!g.roaming&&!g.petStride&&!g.sniff&&!g.tracking)
  // Recall around a trunk, with the player sprinting directly away.
- moveTo(g,-8,21.5)
- g.pet.set(-8,ground(-8,24.5),24.5)
+ const [x,z]=grove.find(([x,z])=>x>20&&z>26)
+ moveTo(g,x,z-1.5)
+ g.pet.set(x,ground(x,z+1.5),z+1.5)
  for(let i=0;i<40;i++){
   const previous=g.pet.clone()
   walk(g,1/60,'w','shift')

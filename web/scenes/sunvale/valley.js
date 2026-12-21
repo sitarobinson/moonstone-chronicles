@@ -2,7 +2,8 @@
 // planting, and changing grades at the six houses share a single datum.
 import {BufferGeometry,CatmullRomCurve3,Color,Float32BufferAttribute,Vector3} from 'three'
 import {mesh,limb} from '../../../world.js'
-import {height,grove} from '../../gameplay/sites.js'
+import {height,grove,lane,ranchWidth,ranchDepth} from '../../gameplay/sites.js'
+import {porchAt} from '../../gameplay/porch.js'
 import {trailheads} from '../../gameplay/reaches.js'
 
 const bridge=trailheads[0],pavingEnd=bridge.z+.24
@@ -51,10 +52,10 @@ function earth(parent,distance){
  for(let j=-q/2;j<=q/2;j++)for(let i=-q/2;i<=q/2;i++){
   // Finer samples near the doors, looser spacing on the distant slopes.
   const axis=a=>a*.23+Math.sign(a)*max(abs(a)-104,0)**2*.02
-  const x=axis(i),z=axis(j),v=noise(x*.3,z*.3),fleck=noise(x*2,z*2)
+  const x=axis(i)*1.27,z=axis(j)*1.21,v=noise(x*.3,z*.3),fleck=noise(x*2,z*2)
   const path=distance(x,z)+.32*(fleck-.5)+.36*(v-.5)
   const field=hue(0x3b8051,0xa6bf49,v*.8+.22*fleck)
-  field.lerp(new Color(0x437372),smooth((Math.hypot(x,z)-23)/18))
+  field.lerp(new Color(0x437372),smooth((Math.hypot(x,z)-33)/18))
   const c=hue(0xb0794d,0xe0b172,v*.5+fleck*.36)
   c.lerp(field,smooth((path+.32)*1.45))
   for(const [a,b] of grove){
@@ -76,9 +77,9 @@ function earth(parent,distance){
 function paving(parent,distance,clear){
  const rock=new Batch(),random=stream(78235)
  const seed=(i,j)=>[i+.76*(hash(i,j)-.5),j+.81*(hash(i+114,j+73)-.5)]
- for(let i=-43;i<=43;i++)for(let j=-68;j<79;j++){
+ for(let i=-55;i<=55;i++)for(let j=-68;j<85;j++){
   const [u,v]=seed(i,j),x=u*.61,z=v*.42,d=distance(x,z),r=random()
-  if(d>.07-.3*random()||!clear(x,z,-.18)||abs(x)>21||abs(z)>27)continue
+  if(d>.07-.3*random()||!clear(x,z,-.18)||abs(x)>32||z>34||z< -24)continue
   if(r<.04+smooth(d+1)*.39)continue
   // Clip the whole stone, including its bevel, at the first plank.
   const edge=abs(x-bridge.x)<2.5?max(-2,(pavingEnd-z)/.42):-2
@@ -113,7 +114,7 @@ function paving(parent,distance,clear){
 export function plant(parent,distance,clear,flowers){
  const r=stream(97255),field=new Batch()
  function blade(x,y,z,h,w,a,lean,c,sway){
-  if(!parent)return
+  if(!parent||porchAt(x,z)>0)return
   const dx=cos(a),dz=sin(a)
   const root=tint(c,.34),mid=tint(c,.86),tip=c.clone().lerp(new Color(0xffe879),.22)
   const k=field.v(x-w*dz,y,z+w*dx,root,0,[-.32*dz,.91,.32*dx])
@@ -125,6 +126,11 @@ export function plant(parent,distance,clear,flowers){
  }
  function flower(x,z,h,id){
   const y=height(x,z)-.03,s=.52+r()*.43,l=.18*h,Y=y+h
+  // Sample the whole blossom before clipping so the rest of the meadow
+  // and Toto's studio route keep the same seed.
+  const a=r()*tau,f=.075+.079*r(),count=id===0?8:5
+  const bends=Array.from({length:count},()=>.16+r()*.27)
+  if(porchAt(x,z)>0)return
   const up=[0,1,0]
   let k=field.v(x-.011,y,z,0x316242,0,up)
   field.v(x+.011,y,z,0x316242,0,up)
@@ -132,14 +138,13 @@ export function plant(parent,distance,clear,flowers){
   field.v(x+l-.009,Y,z,0x94b947,s,up)
   field.quad(k,k+1,k+2,k+3)
   x+=l
-  const a=r()*tau,f=.075+.079*r(),t=[0xfff4dc,0xff6142,0xa089ff,0xffd03c,0xfffdf3,0x669aff][id]
+  const t=[0xfff4dc,0xff6142,0xa089ff,0xffd03c,0xfffdf3,0x669aff][id]
   const dark=hue(t,0xb2283e,.46)
-  const count=id===0?8:5
   // Keep the center of each blossom available for Toto's nose.
   flowers?.push({x,y:Y+.024,z})
   const center=field.v(x,Y+.024,z,0xffdc47,s,up)
   for(let j=0;j<count;j++){
-   const q=a+tau*j/count,dx=cos(q)*f,dz=sin(q)*f,b=.16+r()*.27
+   const q=a+tau*j/count,dx=cos(q)*f,dz=sin(q)*f,b=bends[j]
    const normal=[-.4*cos(q),.91,-.4*sin(q)]
    k=field.v(x+.2*dx,Y,z+.2*dz,dark,s,normal)
    field.v(x+.83*dx+.38*dz,Y+b*f-.43*dz,z+.83*dz-.38*dx,t,s,normal)
@@ -149,9 +154,9 @@ export function plant(parent,distance,clear,flowers){
    field.f.push(center,j===count-1?center+1:k+4,k)
   }
  }
- for(let i=0;i<39000;i++){
-  const x=r()*50-25,z=r()*52-25,d=distance(x,z)
-  if(z< -22||d<.02+r()*.17||!clear(x,z)||abs(x)>17&&r()<.52)continue
+ for(let i=0;i<44000;i++){
+  const x=r()*68-34,z=r()*60-25,d=distance(x,z)
+  if(z< -22||d<.02+r()*.17||!clear(x,z)||abs(x)>30&&r()<.52)continue
   const patch=noise(x*.49,z*.49),h=(.13+.32*r())*(.7+.7*patch)*(.68+.39*smooth(d))
   const color=hue(0x409353,0xbdd746,.47*noise(x*.3,z*.3)+.52*r())
   const y=height(x,z)-.059
@@ -179,6 +184,8 @@ export function plant(parent,distance,clear,flowers){
    if(clear(X,Z,.38)&&distance(X,Z)>.16)flower(X,Z,.384+.31*r(),[0,2,3,4,5,0][i%6])
   }
  }
+ // A daisy on the south verge gives Toto a short first visit from spawn.
+ flower(3.54,19.08,.36,0)
  if(parent)field.finish(parent)
 }
 
@@ -230,7 +237,13 @@ function orchard(parent){
  const r=stream(18823),wood=new Batch(),foliage=new Batch()
  for(const [index,[x,z]] of grove.entries()){
   const y=height(x,z),s=.92+.23*r(),a=r()*tau
-  const b=a+PI*.8,X=x+.47*sin(b),Z=z+.47*cos(b)
+  // Prune spreading branches in the narrow gardens between the ranches.
+  let spread=1
+  for(const [a,b] of lane.slice(1)){
+   const gap=Math.hypot(max(0,abs(x-a)-ranchDepth),max(0,abs(z-b)-ranchWidth))
+   spread=min(spread,max(.34,(gap-.24)/5.35))
+  }
+  const b=a+PI*.8,X=x+.32*sin(b),Z=z+.32*cos(b)
   const palette=index%5===0||index===3?[0xc44c79,0xff99ae,0xffefd7]:
    index%3===0?[0x905233,0xe6882b,0xffd557]:[0x12564c,0x72ad37,0xf2dd5c]
   bough(wood,[[x,y-.36,z],[x+.18*sin(a),y+.54,z+.18*cos(a)],[X,y+2.25,Z],[x,y+3.4,z],[x+.31,y+5.77*s,z+.71]],.56,.13,15)
@@ -239,13 +252,13 @@ function orchard(parent){
    bough(wood,[[x,y+.66,z],[x+.39*u,y+.21,z+.39*v],[x+u, height(x+u,z+v)-.08,z+v]],.208,.04,6)
   }
   for(let j=0;j<13;j++){
-   const ang=j*2.399+a,u=cos(ang),v=sin(ang),h=(3.94+j*.229+r()*.65)*s,D=(2.05+1.13*r())*Math.sqrt(1-j/13)
+   const ang=j*2.399+a,u=cos(ang),v=sin(ang),h=(4.54+j*.195+r()*.65)*s,D=spread*(2.05+1.13*r())*Math.sqrt(1-j/13)
    const U=x+u*D,V=z+v*D
-   bough(wood,[[X,y+1.72+j*.184,Z],[x+u*.53*D,y+.73*h,z+v*.53*D],[U,y+h-.24,V]],.186,.054)
+   bough(wood,[[X,y+2.48+j*.153,Z],[x+u*.53*D,y+.8*h,z+v*.53*D],[U,y+h-.24,V]],.186,.054)
    for(let k=0;k<3;k++){
-    const f=.68*k-.62
+    const f=spread*(.68*k-.62)
     const dx=U+v*f+u*r()*.46,dz=V-u*f+v*r()*.46,dy=y+h+r()*.54-.21*k
-    crown(foliage,r,dx,dy,dz,.85+r()*.54,palette)
+    crown(foliage,r,dx,dy,dz,(.85+r()*.54)*spread,palette)
    }
   }
  }
@@ -277,7 +290,7 @@ function highlands(parent,clear){
  }
  for(let i=0;i<690;i++){
   const x=r()*94-47,z=r()*94-47
-  if(z< -22&&abs(x)<36||abs(x)<23&&abs(z)<34||!clear(x,z,3))continue
+  if(z< -22&&abs(x)<36||abs(x)<36&&abs(z)<37||!clear(x,z,3))continue
   const h=3.5+r()**2*10,y=height(x,z)-.48
   const c=hue(0x164947,0x457c63,r())
   const n=14

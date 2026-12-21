@@ -11,7 +11,10 @@ const guilds=[
  {ridge:6.76,bow:1.21,roof:0x365482,trim:0x2f4263,bloom:0xee852a},
  {ridge:7.28,bow:1.74,roof:0xad3553,trim:0x83304b,bloom:0xffdc46},
  {ridge:6.58,bow:1.17,roof:0x96432b,trim:0x633829,bloom:0xd84b46},
- {ridge:6.86,bow:1.53,roof:0x768135,trim:0x3f672e,bloom:0xff617b}
+ {ridge:6.86,bow:1.53,roof:0x768135,trim:0x3f672e,bloom:0xff617b},
+ {ridge:6.42,bow:1.26,roof:0x9159a5,trim:0x552c68,bloom:0xffb039},
+ {ridge:6.46,bow:1.28,roof:0x308673,trim:0x174941,bloom:0xfc8baa},
+ {ridge:6.37,bow:1.25,roof:0xbb5532,trim:0x713124,bloom:0xffcd51}
 ]
 const tint=(color,value)=>new Color(color).multiplyScalar(value).getHex()
 
@@ -488,7 +491,8 @@ function rooftop(g,id,c){
   }
  }
 }
-export function street(g,id,c,plaster){
+export {roof,gable,foundation,entrance,chimney,brace,ivy,flower,hoop}
+export function street(g,id,c,plaster,carpenter=false){
  roof(g,id)
  for(const front of [false,true]){
   gable(g,id,plaster,front)
@@ -533,5 +537,5 @@ export function street(g,id,c,plaster){
  }
  entrance(g,id,c)
  chimney(g,id)
- rooftop(g,id,c)
+ if(!carpenter)rooftop(g,id,c)
 }

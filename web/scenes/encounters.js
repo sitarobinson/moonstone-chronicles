@@ -37,13 +37,17 @@ export function createMonsters(root){
   for(const m of embers)m.visible=false
   for(const m of wisps)m.visible=false
   for(const m of templeCast.values())m.visible=false
-  r.foes.forEach((f,j)=>{
+  r.creatures.forEach((f,j)=>{
    if(f.route){
     const models=f.roller?rollers:f.flying?flyers:f.fire?embers:splashers
     const m=models[f.index]??=f.roller?bramblecap(root,bake,moon):f.flying?mistwing(root,bake):splasher(root,bake,f.fire)
     m.visible=f.hp>0
     if(m.visible){
      m.position.set(f.pos.x-offset,f.pos.y,f.pos.z)
+     if(f.greeting!=null){
+      const age=t-f.greeting
+      if(age<1)m.position.y+=.17*Math.abs(sin(2*PI*age))*(1-.55*age)
+     }
      m.userData.pose(f,g)
     }
     return
@@ -55,7 +59,7 @@ export function createMonsters(root){
    m.position.set(f.pos.x-offset,lift+(r.temple?.17:.21)*sin(t*3+j),f.pos.z)
    m.rotation.y=Math.atan2(g.pos.x-f.pos.x,g.pos.z-f.pos.z)
    m.rotation.z=.085*sin(t*4+j)
-   m.userData.pose?.(t,r.strike?1-(r.strike.at-t)/flashTime:0,t-f.hit)
+   m.userData.pose?.(t,r.strike?1-(r.strike.at-t)/flashTime:0,t-f.hit,f.mood)
    m.scale.setScalar((f.boss?guardianScale:elite?1.23:.79)*(1-.27*Math.max(0,1-(t-f.hit)*4)))
   })
   const s=r.strike

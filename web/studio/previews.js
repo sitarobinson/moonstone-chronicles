@@ -1,20 +1,49 @@
+import {seatSide,chairs} from '../gameplay/porch.js'
+import {restoreFurniture} from '../gameplay/furniture.js'
+import {settleWorld} from '../gameplay/lane.js'
 import {MathUtils} from 'three'
 import {gate,entrance,temples} from '../gameplay/reaches.js'
-import {orchardCycle,gardenCycle,shelfTime,shelfSize} from '../gameplay/neighbors.js'
-import {sites,world,stairCorners} from '../gameplay/sites.js'
+import {treeSide,orchardCycle,gardenCycle,shelfTime,shelfSize} from '../gameplay/neighbors.js'
+import {sites,lane,lotPoint,world,stairCorners} from '../gameplay/sites.js'
 
 export function previewRegion(game,params){
  // Optional walk-up preview. Restart always returns to ordinary play.
+ const night=params.has('night')
+ // Staged daytime visits need an open shop. The lodge and player home
+ // stay accessible around the clock, including their sleep previews.
+ const daytimeShop=params.has('shop')&&Number(params.get('shop'))!==5
+ if(night||daytimeShop||['day','meet','brew','harvest','delivery','homecoming','house','lane'].some(key=>params.has(key))){
+  const now=Date.now(),time=new Date(now)
+  game.previewOffset=(params.has('closing')?time.setHours(20,59,36,0):time.setHours(night?22:12,0,0,0))-now
+ }
+ if(params.has('homecoming')||params.has('home')||params.has('building')||params.has('restored')){
+  settleWorld(game)
+  game.home.moved=!params.has('homecoming')&&!params.has('building')
+  if(params.has('building')){
+   game.setClock(Date.now())
+   game.startCottage()
+  }
+  if(params.has('furnished')||params.has('inventory'))game.home.owned.fill(true)
+  if(params.has('furnished'))game.home.placed=restoreFurniture(game.home.owned)
+  game.coins=25
+ }
  const crossing=params.has('crossing')
  const region=params.has('region')
- const preview=region?Number(params.get('region'))-1:crossing?Number(params.get('crossing')):params.has('bell')?0:Number(params.get('temple'))-1
+ const victory=params.has('victory')||params.has('bell')
+ const preview=region?Number(params.get('region'))-1:
+  crossing?Number(params.get('crossing')):
+  params.has('bell')?0:Number(params.get(victory?'victory':'temple'))-1
  if(Number.isInteger(preview)&&preview>=(crossing?1:0)&&preview<temples.length){
   const r=game.reaches
   game.count=3
   game.opened.fill(true)
   game.collected.fill(true)
   game.lid.fill(1)
-  game.done=preview>0
+  game.done=preview>0||r.won
+  for(let j=0;j<preview+(victory?1:0);j++){
+   r.trials[j].lights.fill(true)
+   for(const foe of r.trials[j].guards)foe.hp=0
+  }
   for(let j=0;j<preview;j++){
    r.bosses[j].hp=0
    r.visited[j]=r.crossed[j]=true
@@ -48,10 +77,9 @@ export function previewRegion(game,params){
     r.survey(game.pos)
    }
   }else if(crossing)r.travel(game,preview-1,{road:true})
-  else if(params.has('bell')){
-   r.trial.room=2
-   r.boss.hp=1
-   r.travel(game,0,{temple:true})
+  else if(victory){
+   r.bosses[preview].hp=1
+   r.travel(game,preview,{temple:true,room:2})
   }
   else{
    if(preview)r.travel(game,preview,{north:true})
@@ -89,9 +117,46 @@ export function previewRegion(game,params){
 }
 
 export function previewVillage(game,params,stage,hud){
- const meet=game.neighbors.find(person=>person.name.toLowerCase()===params.get('meet'))
+ const meet=[...game.neighbors,...game.locals].find(person=>person.name.toLowerCase()===params.get('meet'))
  const shop=Number(params.get('shop'))-1
- if(params.has('brew')&&!game.reaches.active){
+ if(params.has('lane')&&!game.reaches.active){
+  const side=params.get('lane')
+  const x=side==='east'?19:side==='west'?-19:0,z=x?20:14
+  game.pos.set(x,game.groundAt(x,z),z)
+  game.pet.copy(game.pos)
+  game.pet.x+=1.4
+  game.yaw=x?Math.sign(x)*.2:Math.PI
+  game.face=-game.yaw
+  game.pitch=x?.12:-.08
+  stage.frame(game,0)
+  hud()
+ }else if(!game.reaches.active&&(params.has('house')||shop===6||(shop<0&&!meet&&(params.has('home')||params.has('building'))))){
+  const i=shop===6?0:params.has('house')?params.get('house')==='otis'?3:2:1
+  const views=new Map([
+   ['porch',[2.04*seatSide(i),11,.38*seatSide(i)]],
+   ['living',[-.69,.51,-2.106]],['kitchen',[1.08,1.92,1.63]],['bedroom',[-4.41,-.26,-.23]],
+   ['bath',[-1.45,-.5,0]],['laundry',[1.45,-.75,0]],['kit',[4.48,-.24,.27]]
+  ])
+  const sit=i&&!params.has('building')&&params.has('sit')
+  const index=params.get('sit')==='2'?1:0
+  const [u,v,yaw]=sit?[chairs[index][0]*seatSide(i),8.16,0]:!i?[0,1.31,0]:params.has('building')?[0,11.83,0]:
+   views.get(params.get('room'))??(params.has('inside')?[0,3.98,0]:[0,11.83,0])
+  const [x,z]=lotPoint(i,u,v)
+  game.pos.set(x,game.groundAt(x,z),z)
+  game.pet.copy(game.pos)
+  game.pet.z+=1.1
+  game.yaw=yaw-lane[i][2]
+  game.pitch=i&&v>5&&params.get('room')!=='porch'?-.09:.105
+  game.face=-game.yaw
+  if(!i||v>3&&v<5)game.laneDoors[i]=1
+  if(sit){
+   game.pet.z=lotPoint(i,chairs[1-index][0]*seatSide(i),v)[1]
+   game.pet.y=game.groundAt(game.pet.x,game.pet.z)
+   game.interact()
+  }
+  stage.frame(game,0)
+  hud()
+ }else if(params.has('brew')&&!game.reaches.active){
   const fern=game.neighbors[2]
   fern.time=MathUtils.clamp(Number(params.get('brew'))||0,0,gardenCycle)
   const shelf=params.has('shelf'),pot=params.has('cauldron')
@@ -116,7 +181,7 @@ export function previewVillage(game,params,stage,hud){
   grocer.time=MathUtils.clamp(Number(params.get('harvest'))||0,0,orchardCycle)
   game.tick(0)
   const indoors=grocer.room===5
-  const x=indoors?12.45:grocer.x-2.36,z=indoors?13.16:grocer.z+(grocer.z>15?.72:-.72)
+  const [x,z]=indoors?world(5,-1.84,-1.45):[grocer.x+2.36,grocer.z+treeSide(grocer.z)*.72]
   game.pos.set(x,game.groundAt(x,z),z)
   game.pet.copy(game.pos)
   game.pet.z+=.81
@@ -171,8 +236,9 @@ export function previewVillage(game,params,stage,hud){
   stage.frame(game,0)
   hud()
  }else if(meet&&!game.reaches.active){
-  const x=meet.room===4?-11.75:meet.room===3?9.84:meet.room===0?meet.x-.38:meet.x-Math.sign(meet.x)*1.8
-  const z=meet.room===4?-5.57:meet.room===3?-7.08:meet.z+(meet.room===0?2.41:meet.room===2?-1.2:1.04)
+  if(meet.local===0)game.laneDoors[0]=1
+  const x=meet.local===0?meet.x-2:meet.room===4?-11.75:meet.room===3?9.84:meet.room===0?meet.x-.38:meet.x-Math.sign(meet.x)*1.8
+  const z=meet.local===0?meet.z:meet.room===4?-5.57:meet.room===3?-7.08:meet.z+(meet.room===0?2.41:meet.room===2?-1.2:1.04)
   game.pos.set(x,game.groundAt(x,z),z)
   game.pet.copy(game.pos)
   game.pet.z+=1.4

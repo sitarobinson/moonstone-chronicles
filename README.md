@@ -23,7 +23,7 @@ Choose **Customize character** before **Begin story**, or open [the character cr
 
 In **Gear**, choose silk, leather or armored gloves. **Match outfit** keeps the sword grip, sheath, boots and cuffs in sync with your outfit, including changes at Mira’s shop. Pick a swatch to give the gear its own color.
 
-**Reset to default** keeps Hero or Heroine selected and restores the original colors, clothes and companion. **Save character** remembers your choices in this browser’s local storage. Use **Esc → Customize character** to edit them during play. Reloading or pressing **R** starts a new adventure with your saved character. Quest progress lasts for the current session.
+**Reset to default** keeps Hero or Heroine selected and restores the original colors, clothes and companion. **Save character** remembers your choices in this browser’s local storage. Use **Esc → Customize character** to edit them during play. Press **R** to start a fresh adventure with your saved character. Before you settle in Sunvale, quest progress lasts for the current session. After the welcome feast, reloading the regular game resumes your home life in this browser. Preview links use temporary progress.
 
 Open **Esc → Music player** to [listen to all five tracks](http://127.0.0.1:5173/?music) and adjust music separately from sound effects. The game synthesizes the score locally. The introduction and Sunvale conversations have captions and offline voices.
 
@@ -68,7 +68,7 @@ Select any screenshot to open it at full resolution. These pictures come from th
 
 ## Controls
 
-Search the six cottages for three hidden sunstone chests. Press **E** to open a chest, then **E** again to take the sunstone inside. The compass points to the northern gatehouse once you have all three. Defeating Sunplume automatically rings the Sunvale Bell and ends the village attacks. Leave the temple and follow the compass west to the Firefly Marsh trail. All six cottages open as you approach. Walk inside with Toto to explore in first person. Click or press a key to enable browser sound.
+Search the six original shops for three hidden sunstone chests. Press **E** to open a chest, then **E** again to take the sunstone inside. The compass points to the northern gatehouse once you have all three. Defeating Sunplume automatically rings the Sunvale Bell and ends the village attacks. Leave the temple and follow the compass west to the Firefly Marsh trail. Shop doors open as you approach during business hours. Walk inside with Toto to explore in first person. Click or press a key to enable browser sound.
 
 | Control | Action |
 | --- | --- |
@@ -94,15 +94,25 @@ Try [sunrise in Sunvale](http://127.0.0.1:5173/?region=1&sky=sunrise), [night in
 
 ## Life in Sunvale
 
-Meet [Pip in the bakery](http://127.0.0.1:5173/?meet=pip&work), [Lio in the Mapmaker’s cottage](http://127.0.0.1:5173/?meet=lio&work) and [Fern in the apothecary garden](http://127.0.0.1:5173/?meet=fern&work). Press **E** near them to talk, ask a question and say “See you later.” Pip scores the dough between 20 and 23 seconds, then carries the baked loaf to the bread shelves. [Watch the delivery](http://127.0.0.1:5173/?delivery) starting at 40 seconds. A new batch starts every 58 seconds. The clocktower stands near the northwest wall.
+Behind the shops, visit [Ivy and Kit on the east lane](http://127.0.0.1:5173/?house=ivy) or [Otis on the west lane](http://127.0.0.1:5173/?house=otis&room=living). Each cottage has a [covered porch with two rocking chairs](http://127.0.0.1:5173/?home&room=porch&day). Approach either chair and press **E** to [sit with Toto](http://127.0.0.1:5173/?home&sit=1&day). Toto jumps onto the other chair. Press **E** again or move to get up. Their single-story homes have furnished kitchens, sitting areas, bathrooms and laundry rooms. Ivy and Kit each have a bedroom. Otis uses his spare room as a study. The neighbors welcome visitors from 7 AM to 9 PM.
+
+Sunvale Grocery and its orchard are just south of Honeycomb Bakery. [Rowan’s furniture shop, Cedar & Peg](http://127.0.0.1:5173/?shop=7), is across the street from the bakery.
+
+Shops close at **9 PM** and reopen at **7 AM**. Amberlight Lodge stays open. [June](http://127.0.0.1:5173/?night&meet=june) takes over for Nell at night. In regular play the village follows your device’s local time. Press **E** by the upstairs bed to lie down and **E** again to get up. Resting gradually restores hearts during the adventure and keeps the clock running normally.
+
+Meet [Pip in the bakery](http://127.0.0.1:5173/?meet=pip&work), [Lio in the Mapmaker’s cottage](http://127.0.0.1:5173/?meet=lio&work) and [Fern in the apothecary garden](http://127.0.0.1:5173/?meet=fern&work). Press **E** near them to talk, ask a question and say “See you later.” Pip scores the dough between 20 and 23 seconds, then carries the baked loaf to the bread shelves. [Watch the delivery](http://127.0.0.1:5173/?delivery) starting at 40 seconds. A new batch starts every 58 seconds. The [bell tower](http://127.0.0.1:5173/?lane=south) stands at the south end of the shopping street, opposite the Temple of Dawn.
 
 [Mira the weaver](http://127.0.0.1:5173/?meet=mira) offers free fittings. Choose **Try on outfits**, use the arrow keys or swatches to preview dresses, and select **Back** to inspect the curls. Turn off **Match Toto** to [pick his cape separately](http://127.0.0.1:5173/?meet=mira&fit=1&toto=2). Use ← and → for the dress and ↑ and ↓ for Toto. Choose **Collar** to leave off the cape. Press **E** to wear the outfit for this adventure or **Esc** to cancel.
 
-[Check in with Nell](http://127.0.0.1:5173/?meet=nell) at Amberlight Lodge. Without a key, using the stairs opens the same conversation. Accept to go up to [your room](http://127.0.0.1:5173/?shop=5&upstairs). Press **E** by the bed to [lie down with Toto](http://127.0.0.1:5173/?shop=5&upstairs&sleep) and recover one heart every four seconds. Press **E** again to get up or walk to wake both of you. Keep the room key until you restart the adventure. [Watch Bram](http://127.0.0.1:5173/?harvest) pick apples, oranges and pears on separate trips. He turns toward each new tree and cleans and sorts each delivery inside Sunvale Grocery. Once the trees are picked, he keeps working inside until you leave the area.
+[Check in with Nell](http://127.0.0.1:5173/?meet=nell) at Amberlight Lodge. Without a key, using the stairs opens the same conversation. Accept to go up to [your room](http://127.0.0.1:5173/?shop=5&upstairs). Press **E** by the bed to [lie down with Toto](http://127.0.0.1:5173/?shop=5&upstairs&sleep) and recover one heart every four seconds. Press **E** again to get up or walk to wake both of you. You can still [stay at the lodge after moving in](http://127.0.0.1:5173/?home&shop=5). Your room key works for repeat visits during the same session.
 
-Fern [gathers wildmint](http://127.0.0.1:5173/?brew=24) after watering, then [grinds herbs and bottles a potion](http://127.0.0.1:5173/?brew=41). Watch the [simmering cauldron](http://127.0.0.1:5173/?brew=41&cauldron) or [Fern stocking the rotating shelf](http://127.0.0.1:5173/?brew=50&shelf). Press **E** to talk to Fern in the shop or garden, then choose to buy [red potions](http://127.0.0.1:5173/?brew=41&buy) for three coins each. Each restores 2¼ hearts. You start with six coins and no potions. Walk over loose coins to collect them. Five appear in different spots each adventure and stay collected.
+[Watch Bram](http://127.0.0.1:5173/?harvest) pick apples, oranges and pears on separate trips. He turns toward each new tree and cleans and sorts each delivery inside Sunvale Grocery. Once the trees are picked, he keeps working inside until you leave the area.
 
-Each shop has a furnished loft. Approach the first step and press **E** or tap the prompt to change floors with Toto. The bakery and lodge have stairs at the back right, the apothecary and weaver at the back left, and the mapmaker and grocery at the front right, relative to the entrance. Sunstone chests stay downstairs. Use `?shop=1` through `?shop=6` to preview the shops or add `&upstairs` to see a loft.
+Fern [gathers wildmint](http://127.0.0.1:5173/?brew=24) after watering, then [grinds herbs and bottles a potion](http://127.0.0.1:5173/?brew=41). Watch the [simmering cauldron](http://127.0.0.1:5173/?brew=41&cauldron) or [Fern stocking the rotating shelf](http://127.0.0.1:5173/?brew=50&shelf). Press **E** to talk to Fern in the shop or garden, then choose to buy [red potions](http://127.0.0.1:5173/?brew=41&buy) for three coins each. Each restores 2¼ hearts. You start with six coins and no potions. Before the shop closes at 9 PM, [Fern carries her watering can inside](http://127.0.0.1:5173/?brew=70&closing) and sets it beside the workbench.
+
+Walk over loose coins to collect them. Each adventure scatters five in Sunvale and four each in Gloamwood, Orchid Wilds and Cloudspire. They stay collected when you travel away and return.
+
+The original six businesses each have a furnished loft. Approach the first step and press **E** or tap the prompt to change floors with Toto. The bakery and lodge have stairs at the back right, the apothecary and weaver at the back left, and the mapmaker and grocery at the front right, relative to the entrance. Sunstone chests stay downstairs. Use `?shop=1` through `?shop=6` to preview the shops or add `&upstairs` to see a loft.
 
 The dragon patrol is off by default. [Enable the dragon](http://127.0.0.1:5173/?dragon) for a session and it circles back every 34 seconds. When the fire warning appears, leave the ring or press **F** to drive it back. The heroine draws her sword automatically and returns it to the sheath at her side when the danger passes.
 
@@ -112,15 +122,27 @@ The [world map](http://127.0.0.1:5173/?map) pauses play and shows all four regio
 
 On a touchscreen, drag on the left to walk and on the right to look. Tap Sword to slash, hold to spin or tap Star Bomb. Tap the red potion count to heal. You cannot use items while sleeping.
 
+### After the Moonstone
+
+Claim the Moonstone in the Sky Temple to hear brighter arrangements of the regional music and meet the [friendly creatures](http://127.0.0.1:5173/?region=2&restored&bramble). Return to Sunvale for the [welcome feast](http://127.0.0.1:5173/?homecoming). Press **E** to advance a line or **Esc** to skip. Once the Moonstone is safe, hearts, healing pickups and combat controls disappear. You can still sprint and jump.
+
+Rowan starts [building on the west lane](http://127.0.0.1:5173/?building) after the feast. The cottage is ready at **7 AM the following morning**. You can close the game while you wait. [Sleeping at Amberlight Lodge](http://127.0.0.1:5173/?building&shop=5&upstairs&sleep) leaves the move-in date unchanged. [Your new home](http://127.0.0.1:5173/?home&inside) starts empty except for the Frostblade and its scabbard on the living-room wall. They stay on display.
+
+- Buy furniture from Rowan during construction or after moving in. Press **I** or tap **Furniture** to see what you own. Inside your cottage, select a piece and tap or drag it on the floor plan. Use the arrow keys for small adjustments, **Q** to rotate and **E** to place. **Esc** cancels a move. Select a placed piece to move it again or **Pack away** to return it to storage.
+- [Try decorating with all ten pieces](http://127.0.0.1:5173/?home&inside&inventory) or [visit a furnished cottage](http://127.0.0.1:5173/?home&furnished&room=kitchen). Preview links leave your regular save untouched.
+- Press **J** for a favor. Visit a friendly creature in the named region, press **E** nearby and bring the gift back to the villager. Each delivery earns four coins. The first six also add decorations.
+- Visit [Rowan’s showroom](http://127.0.0.1:5173/?shop=7&restored) during the day to furnish the cottage.
+- Press **E** at the garden bed to plant moonflowers, then again to water them. Harvest after 35 seconds for two coins.
+
 ## The four temples
 
 ![The temple rivals and guardians, from Sunvale to Cloudspire](Previews/TempleCast.png)
 
-[See the rivals and guardians](Previews/TempleCast.png) or preview a temple by appending `?temple=1` through `?temple=4` to the game URL. Add `&inside` to start in its first chamber. These previews unlock the selected entrance for the current run. **R** restores normal play.
+[See the rivals and guardians](Previews/TempleCast.png) or preview a temple by appending `?temple=1` through `?temple=4` to the game URL. Add `&opening` to watch the doors swing open or `&inside` to start in its first chamber. These previews unlock the selected entrance for the current run. **R** restores normal play.
 
-Once the north grille opens, look up the stairs to see the next chamber. The south arch looks back outside. Try [the open stairs](http://127.0.0.1:5173/?temple=1&inside&stairs), [a guardian doorway](http://127.0.0.1:5173/?temple=3&inside&stairs&guardian) or [the exit to Gloamwood](http://127.0.0.1:5173/?temple=2&inside&exit).
+Once the north grille opens, look up the stairs to see the next chamber. The south arch leads back one room and exits from the first chamber. [Revisit a cleared temple](http://127.0.0.1:5173/?temple=2&inside&restored) to walk all three rooms with solved puzzles and defeated enemies. Try [the open stairs](http://127.0.0.1:5173/?temple=1&inside&stairs), [a guardian doorway](http://127.0.0.1:5173/?temple=3&inside&stairs&guardian) or [the exit to Gloamwood](http://127.0.0.1:5173/?temple=2&inside&exit).
 
-In the [Sunplume victory preview](http://127.0.0.1:5173/?bell), press **F** to land the last hit. The camera cuts to the Sunvale bell for three tolls, then returns to your party. Press **Esc** or select **Skip** to return early.
+Preview the last hit against [Sunplume](http://127.0.0.1:5173/?bell), [Nightglass](http://127.0.0.1:5173/?victory=2) or [Mossfang](http://127.0.0.1:5173/?victory=3). Press **F** to defeat the guardian and watch the next trail gate swing open. In Sunvale, the bell tolls three times first. Press **Esc** or select **Skip** to return to the chamber early. The gate stays open.
 
 Each temple stays locked until you explore its region. Use **V** to scout routes and **J** for clues. Beyond Sunvale, the local map fills in as you walk. The compass can point to the entrance once you have discovered it and finished the regional task. In the three regions beyond Sunvale a shortcut also opens through the central barrier. Each region hides an optional gold star that restores health.
 
@@ -131,7 +153,7 @@ Each temple stays locked until you explore its region. Use **V** to scout routes
 | Orchid Wilds | Hunt the Orchid Wisps at two jungle ruins. Get a clear line of sight. | Use **E** to draw fresh water for each dry orchid and water it. | Dewbell casts pollen rings from her roots. | Dodge Mossfang’s crossing lanes diagonally. |
 | Cloudspire | Find both ridge beacons and light them with **E**. | Jump with **Space** and land on each chime pad. | Rimeclad alternates crossing lanes and rings. | The Aurora Lynx uses all three patterns. Check the altar after the battle. |
 
-Touching a living monster costs half a heart. You have 0.9 seconds after a hit to move clear before you can take damage again. Walk through open doorways to change rooms. **F** targets the nearest visible enemy in front of you within 10 metres. Move off red markings, jump as they fill or use the sword for temporary protection. The centre of a ring is safe. Defeat sends you back to the current room or region entrance. Restarting or reloading clears the adventure.
+Touching a living monster costs half a heart. You have 0.9 seconds after a hit to move clear before you can take damage again. Walk through open doorways to change rooms. **F** targets the nearest visible enemy in front of you within 10 metres. Move off red markings, jump as they fill or use the sword for temporary protection. The centre of a ring is safe. Defeat sends you back to the current room or region entrance. Press **R** to start over for this session.
 
 ## Between temples
 
@@ -151,7 +173,7 @@ Temples stay open for revisits. Choose Sunvale on the world map to go straight h
 
 ## Character studio
 
-Open the [studio](http://127.0.0.1:5173/?studio) to preview the game models on a plain background. Pick a character and press a number key to loop one of their clips. In **Monsters** and **Shopkeepers**, use the name menu or left and right arrows to change characters.
+Open the [studio](http://127.0.0.1:5173/?studio) to preview the game models on a plain background. Pick a character and press a number key to loop one of their clips. In **Monsters** and **Villagers**, use the name menu or left and right arrows to change characters.
 
 | Character | Try this |
 | --- | --- |
@@ -159,10 +181,11 @@ Open the [studio](http://127.0.0.1:5173/?studio) to preview the game models on a
 | [Toto](http://127.0.0.1:5173/?studio=toto) · **T** | Watch [Sniff](http://127.0.0.1:5173/?studio=sniff) or switch between Stand, Sit and Woof or Meow. |
 | [Dragon](http://127.0.0.1:5173/?studio=dragon) · **D** | Select Roll, Loop or Land. In Flight, **Fly back** skips to the return pass. |
 | [Monsters](http://127.0.0.1:5173/?studio=monsters) · **B** | Inspect roaming monsters, [temple rivals](http://127.0.0.1:5173/?studio=flick-flare) and [guardians](http://127.0.0.1:5173/?studio=sunplume). Scrub an attack to see its windup. |
-| [Shopkeepers](http://127.0.0.1:5173/?studio=shopkeepers) · **S** | Watch [Pip](http://127.0.0.1:5173/?studio=pip) roll dough, [Fern](http://127.0.0.1:5173/?studio=fern) fill a bottle or [Bram](http://127.0.0.1:5173/?studio=bram) pick apples. |
+| [Villagers](http://127.0.0.1:5173/?studio=villagers) · **S** | Watch [Pip](http://127.0.0.1:5173/?studio=pip) roll dough, [Fern](http://127.0.0.1:5173/?studio=fern) fill a bottle or [Bram](http://127.0.0.1:5173/?studio=bram) pick apples. |
 
+- Meet [Ivy](http://127.0.0.1:5173/?studio=ivy), [Kit](http://127.0.0.1:5173/?studio=kit), [Otis](http://127.0.0.1:5173/?studio=otis), [Rowan](http://127.0.0.1:5173/?studio=rowan) and [June](http://127.0.0.1:5173/?studio=june). Use **1** for Idle or **2** for Greeting.
 - Press **Space** to pause or resume. Drag the timeline to inspect a pose. Click the speed button for half or quarter speed.
-- Drag to rotate and scroll to zoom. **Reset view** or **R** restores the clip’s angle and zoom. For the heroine and shopkeepers, use **Camera** or **C** to switch between **Face** and **Full body**.
+- Drag to rotate and scroll to zoom. **Reset view** or **R** restores the clip’s angle and zoom. For the traveler and villagers, use **Camera** or **C** to switch between **Face** and **Full body**.
 - Press **M** to enable studio sound or **H** to hide the controls. The studio remembers your view and playback position across live reloads in the same tab.
 
 ## Development

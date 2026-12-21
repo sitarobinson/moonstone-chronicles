@@ -123,6 +123,7 @@ export function armGesture({gloves,prop}){
   rest.lerp(wand.position,grip)
   rest.x+=.072*sin(PI*grip)
   if(pose.gift)body.updateWorldMatrix(true,false)
+  if(pose.sit)rest.lerp(ready.set(.54,1.096,-.448),pose.sit)
   right(rest,grip,slide,relax*(1-close),grip,raise,wand.quaternion,pose.gift)
 
   rest.set(-.434-.108*air-.183*joy-.092*walk+.077*draw,
@@ -131,6 +132,7 @@ export function armGesture({gloves,prop}){
   rest.lerp(ready.set(-width,hang,depth-reachBack),relaxed)
   const lowerGrip=axis.set(0,-.216,0).applyQuaternion(wand.quaternion).add(wand.position)
   rest.lerp(lowerGrip,support)
+  if(pose.sit)rest.lerp(ready.set(-.54,1.096,-.448),pose.sit)
   left(rest,lerp(.26+.45*draw+.21*walk,1,support),.23*draw,
    relax*(1-.72*draw)*(1-support),support,support,wand.quaternion,pose.gift)
  }

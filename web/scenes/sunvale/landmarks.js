@@ -155,37 +155,6 @@ function niche(g,x,y,z,r,h){
   arch(g,x,y+h,z+.18,r,.183,9)
   stone(g,x,y-.045,z+.244,r*2+.594,.184,.409,ivory)
 }
-function shrine(w){
-  // At the interaction point a brass ring hangs under three sunstones.
-  const g=group(w,0,0,2.047)
-  box(g,mahogany,0,.878,0,1.957,3.241,.18)
-  cyl(g,mahogany,0,2.226,0,.98,.98,.185,26).rotation.x=PI/2
-  for(let i=-4;i<=4;i++){
-    const h=2.78+Math.sqrt(.92-(i*.201)**2)
-    box(g,i%2?0x783d2e:0x8c4934,i*.206,h/2-.667,.074,.19,h,.087)
-  }
-  for(const s of [-1,1]){
-    for(let j=-2;j<6;j++)stone(g,s*1.134,.105+j*.383,.171,.35,.369,.27,j%2?ivory:limestone)
-    stone(g,s*1.134,2.26,.242,.495,.17,.385,ivory)
-  }
-  arch(g,0,2.276,.207,.961,.369,13)
-  for(const y of [.253,1.939]){
-    box(g,iron,0,y,.134,1.948,.14,.062)
-    for(let j=-3;j<4;j++)stud(g,.272*j,y,.189,.04,.04,honey)
-  }
-  const seal=group(g,0,1.252,.164)
-  cyl(seal,night,0,0,0,.619,.619,.092,24).rotation.x=PI/2
-  ring(seal,0,0,.05,.596,.047,brass)
-  sun(seal,.536,.074,honey)
-  cyl(seal,brass,0,0,.19,.141,.199,.256,12).rotation.x=PI/2
-  ring(seal,0,-.242,.31,.266,.054,honey)
-  for(let i=-1;i<=1;i++){
-    const a=i*.6
-    stud(g,.704*sin(a),2.115+.644*cos(a),.164,.173,.236,brass)
-    stud(g,.704*sin(a),2.115+.644*cos(a),.237,.109,.172,glass)
-  }
-}
-
 function ivy(w,sign,x,y,z,count){
   const greens=[0x37612b,0x788f2c,0x5c912d,0x91b435,0x527328]
   panels(w,face=>{
@@ -217,7 +186,6 @@ function towerBase(tower){
       const y=-.677+.38*i
       for(let j=0;j<4+(i%2);j++){
         const x=Math.max(-1.743,Math.min(1.743,(j-1.5-.5*(i%2))*.99))
-        if(!side&&Math.abs(x)<.535&&y<2.06)continue
         const width=Math.min(.99,2*(1.996-Math.abs(x)))
         const c=wall[Math.floor(2+1.967*sin(37*i+7*j+side))+(i<5?0:2)]
         stone(w,x,y,1.968+.028*sin(i*38+j),width-.009,.375,.165,c)
@@ -226,11 +194,8 @@ function towerBase(tower){
         stone(w,s*1.805,y,2.087,.591,.368,.603,i%3===0?limestone:ivory)
       }
     }
-    if(side===0)shrine(w)
-    else {
-      niche(w,0,.971,2.01,.525,1.134)
-      stone(w,0,3.023,2.147,1.643,.16,.278,ivory)
-    }
+    niche(w,0,.971,2.01,.525,1.134)
+    stone(w,0,3.023,2.147,1.643,.16,.278,ivory)
     for(const s of [-1,1]){
       niche(w,s*.46,3.874,2.019,.271,.73)
       for(let j=0;j<3;j++)stone(w,s*1.652,7.797+j*.181,2.127+j*.091,.362,.193,.405+j*.09,limestone)
@@ -245,10 +210,7 @@ function towerBase(tower){
     [3.612,4.259,.091,shade],[3.698,4.325,.115,limestone],[5.277,4.222,.078,ochre],
     [5.338,4.316,.066,ivory],[8.201,4.525,.139,shade],[8.36,4.767,.237,ivory],
     [8.501,4.837,.104,brass],[8.595,4.737,.094,mahogany]]){
-    if(y<1){
-      box(tower,c,0,y,-.195,a,h,a-.39)
-      for(const s of [-1,1])box(tower,c,s*(a/4+.569),y,a/2-.221,a/2-1.138,h,.442)
-    }else box(tower,c,0,y,0,a,h,a)
+    box(tower,c,0,y,0,a,h,a)
   }
   return clocks
 }

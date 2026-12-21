@@ -53,8 +53,8 @@ const envelopes={
 
 // Mix short slices off the critical rendering path. Wrap note releases
 // and early reflections into the first bar for a seamless loop.
-export async function renderTrack(id,yieldToGame){
- const {notes,seconds}=score(id),size=Math.round(seconds*rate)
+export async function renderTrack(id,yieldToGame,restored=false){
+ const {notes,seconds}=score(id,restored),size=Math.round(seconds*rate)
  const left=new Float32Array(size),right=new Float32Array(size)
  let last=performance.now()
  for(const {voice,time,midi,len,volume,pan} of notes){
@@ -99,13 +99,13 @@ export function musicPlayer(ctx,master){
   source.stop(now+2.5)
   current=null
  }
- async function play(id){
+ async function play(id,track,restored){
   if(id===requested)return
   requested=id
-  if(id<0){retire();return}
+  if(track<0){retire();return}
   if(current?.id===id)return
   if(!cache.has(id)){
-   cache.set(id,renderTrack(id,()=>new Promise(resolve=>setTimeout(resolve,0))).then(({left,right,rate})=>{
+   cache.set(id,renderTrack(track,()=>new Promise(resolve=>setTimeout(resolve,0)),restored).then(({left,right,rate})=>{
     const buffer=ctx.createBuffer(2,left.length,rate)
     buffer.copyToChannel(left,0)
     buffer.copyToChannel(right,1)
@@ -127,5 +127,12 @@ export function musicPlayer(ctx,master){
   // Keep only the current track and one recent destination.
   if(cache.size>2)for(const key of cache.keys())if(key!==id&&cache.size>2)cache.delete(key)
  }
- return {play(id){if(id!==requested)return play(id)},level(value){bus.gain.setTargetAtTime(value,ctx.currentTime,.1)}}
+ return {
+  play(track,restored=false){
+   // The same region can change arrangement while its first render is pending.
+   const id=restored&&track>0?'reprise'+track:track
+   if(id!==requested)return play(id,track,restored)
+  },
+  level(value){bus.gain.setTargetAtTime(value,ctx.currentTime,.1)}
+ }
 }

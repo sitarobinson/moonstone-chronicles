@@ -55,7 +55,7 @@ export function bramblecap(parent,bake,moon){
  root.userData.pose=(f,g)=>{
   expression(f.mood)
   const roll=f.roll,age=roll?g.t-roll.at:0,phase=roll?.phase
-  const rise=phase==='open'?smooth(age,0,.42):phase==='rest'?1-smooth(age,.42,.85):roll?1:0
+  const rise=phase==='open'?smooth(age,0,.42):phase==='rest'?1-smooth(age,.42,.85):roll||f.mood==='happy'?1:0
   const pop=phase==='open'?sin(PI*smooth(age,0,.55)):0
   const swing=sin(f.stride)*f.pace*rise
   const dip=phase==='windup'?sin(PI*smooth(age,0,.72)):0

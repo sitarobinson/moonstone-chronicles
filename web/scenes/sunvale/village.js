@@ -1,20 +1,25 @@
+import {box,orb,cyl} from '../../../world.js'
 import {
  AdditiveBlending,Int8BufferAttribute,Sprite,SpriteMaterial,
- BoxGeometry,BufferAttribute,CanvasTexture,Color,CylinderGeometry,DataTexture,DoubleSide,Group,
+ BoxGeometry,BufferAttribute,CanvasTexture,Color,DataTexture,DoubleSide,Group,
  LinearFilter,LinearMipmapLinearFilter,MathUtils,Mesh,MeshBasicMaterial,MeshStandardMaterial,
  OctahedronGeometry,PlaneGeometry,PointLight,RGBAFormat,RepeatWrapping,SRGBColorSpace,
- TorusGeometry,Vector2,Vector3
+ Vector2,Vector3
 } from 'three'
 import {cauldron} from './cauldron.js'
 import {batch} from '../../rendering/batch.js'
 import {surfacePixels} from '../../rendering/grain.js'
 import {chests,lampSites} from '../../../game.js'
 import {gate,trailheads} from '../../gameplay/reaches.js'
-import {clockSite,sites,height,world,chestHomes} from '../../gameplay/sites.js'
+import {clockSite,sites,lane,ranchWidth,ranchDepth,height,world,chestHomes} from '../../gameplay/sites.js'
 import {landmarks} from './landmarks.js'
 import {bellSwing} from '../../story/bell.js'
 import {landscape,plant} from './valley.js'
-import {cottage,loft} from './homes.js'
+import {garden,furniture,favors,lotFloor} from '../../gameplay/lane.js'
+import {rockingChairs,rockChair} from './veranda.js'
+import {ranch,trophy,constructionSite} from './residence.js'
+import {household,placeFurniture,positionItem} from './household.js'
+import {cottage,loft,furnishing,houseGift} from './homes.js'
 import {chest,poseSunstone,pickupDuration} from '../treasures.js'
 
 const {sin,cos,PI}=Math
@@ -43,8 +48,13 @@ function cottageFinish(panes,litGlass){
 }
 
 // Each pair of doors opens onto a single straight cross street.
-const lanes=[[0,29,0,-16],[0,-16,gate.x,-16],[gate.x,-16,gate.x,gate.z]]
-lanes.push([trailheads[0].x,-13,trailheads[0].x,gate.z],[0,-13,clockSite.x,-13],[clockSite.x,-13,clockSite.x,clockSite.z])
+const lanes=[[0,clockSite.z,0,-16],[0,-16,gate.x,-16],[gate.x,-16,gate.x,gate.z],
+ [trailheads[0].x,-13,trailheads[0].x,gate.z],[0,lane[0][1],lane[0][0]-3,lane[0][1]],[-22,14,-19,14],[-22,-6,-19,-6],[19,4,23,4]]
+for(const sign of [-1,1]){
+ lanes.push([19*sign,-13,19*sign,21])
+ for(const z of [-13,-1.5,9.5,21])lanes.push([0,z,19*sign,z])
+}
+const footprints=[...sites,...lane]
 for(let i=0;i<sites.length;i++){
  const [x,z]=world(i,0,3)
  lanes.push([x,z,0,z])
@@ -59,8 +69,10 @@ function distance(x,z){
 }
 function clear(x,z,pad=.15){
  if(Math.abs(x-clockSite.x)<2.35+pad&&Math.abs(z-clockSite.z)<2.3+pad)return false
- for(const [a,b,r,,,width=1] of sites){
-  if(Math.abs((x-a)*cos(r)-(z-b)*sin(r))<3.7*width+pad&&Math.abs((x-a)*sin(r)+(z-b)*cos(r))<3.1+pad)return false
+ for(const [a,b,r,,,width=1] of footprints){
+  const ranch=Math.abs(a)>20
+  if(Math.abs((x-a)*cos(r)-(z-b)*sin(r))<(ranch?ranchWidth+.1:3.7*width)+pad&&
+     Math.abs((x-a)*sin(r)+(z-b)*cos(r))<(ranch?ranchDepth+.1:3.1)+pad)return false
  }
  return true
 }
@@ -229,14 +241,14 @@ export function windMaterial(time,puppy,patrolCenters,lamps){
  return wind
 }
 // Put the lettering on a separate surface so the grain atlas preserves its UVs.
-function cottageSign(root,i){
+function cottageSign(root,i,lot){
  if(typeof document==='undefined')return
- const title=['Bakery','Apothecary','Mapmaker','Weaver','Lodge','Grocery'][i]
+ const title=lot?.[3]??['Bakery','Apothecary','Mapmaker','Weaver','Lodge','Grocery'][i]
  const canvas=document.createElement('canvas')
  canvas.width=1024
  canvas.height=224
  const ctx=canvas.getContext('2d')
- const tint='#'+sites[i][4].toString(16).padStart(6,'0')
+ const tint='#'+(lot??sites[i])[4].toString(16).padStart(6,'0')
  const wash=ctx.createLinearGradient(0,0,0,224)
  wash.addColorStop(0,tint)
  wash.addColorStop(1,'#26152a')
@@ -308,15 +320,70 @@ export function createVillage(scene,flowers){
  const panes=new MeshBasicMaterial({name:'Window light',vertexColors:true,transparent:true,depthWrite:false})
  const litGlass=new MeshStandardMaterial({...common,name:'Porch glass',emissive:0xffad52})
  const finish=cottageFinish(panes,litGlass)
+ const warm=panes.clone(),porch=litGlass.clone()
+ // Keep a warm silhouette down the lane. Close to a window, let the
+ // actual furniture show through the glass, even on a wide facade.
+ for(const glass of [panes,warm])glass.onBeforeCompile=shader=>{
+  shader.vertexShader='varying float glassLight;\n'+shader.vertexShader.replace(
+   '#include <project_vertex>',`#include <project_vertex>
+    glassLight=mix(.045,1.,smoothstep(5.,18.,length(mvPosition.xyz)));`)
+  shader.fragmentShader='varying float glassLight;\n'+shader.fragmentShader.replace(
+   '#include <color_fragment>',`#include <color_fragment>
+    diffuseColor.a*=glassLight;`)
+ }
+ const lit=o=>o.userData.pane?warm:o.userData.litGlass?porch:finish(o)
  const homes=sites.map((site,i)=>{
   const {root,door}=cottage(i)
-  batch(root,finish,true);batch(door,finish,true)
+  batch(root,i===4?lit:finish,true);batch(door,finish,true)
   root.add(door);scene.add(root)
   cottageSign(root,i)
   return {root,door,upper:null}
  })
+ const houses=lane.map((lot,i)=>{
+  const {root,door}=i?ranch(i):cottage(0,lot)
+  root.name=lot[3]
+  const paint=i===1?lit:finish
+  if(i===0)for(let j=0;j<4;j++)furnishing(root,j)
+  if(i>1)household(root,i)
+  batch(root,paint,true)
+  batch(door,paint,true)
+  root.add(door)
+  if(!i)cottageSign(root,0,lot)
+  if(i===1)root.add(trophy())
+  scene.add(root)
+  return {root,door,rockers:i?rockingChairs(root,i,paint):[]}
+ })
+ const site=constructionSite()
+ batch(site,finish,true)
+ scene.add(site)
+ const porchItems=[...furniture,...favors].map((_,j)=>{
+  const item=new Group()
+  if(j<furniture.length)placeFurniture(item,j,1,[0,0])
+  else houseGift(item,j-furniture.length)
+  batch(item,lit,true)
+  houses[1].root.add(item)
+  return item
+ })
+ const bed=new Group(),sprouts=new Group(),flowersOpen=new Group()
+ bed.position.set(garden.x,lotFloor(1),garden.z)
+ scene.add(bed)
+ for(const side of [-1,1]){
+  box(bed,0x884731,side*.77,.22,0,.14,.47,1.14)
+  box(bed,0xaf6438,0,.22,side*.5,1.57,.43,.14)
+ }
+ box(bed,0x452233,0,.33,0,1.45,.12,.91)
+ for(let k=-2;k<=2;k++){
+  const x=k*.28,z=.21*sin(k*4),h=.96+.15*cos(k)
+  cyl(sprouts,0x347339,x,.59,z,.025,.03,.45)
+  orb(sprouts,0x68ad4a,x,.59,z,.13,.068,.11)
+  orb(flowersOpen,0xffcd54,x,h,z,.094)
+  for(let j=0;j<5;j++)orb(flowersOpen,0xffb9da,x+.117*sin(j*1.26),h-.047,z+.117*cos(j*1.26),.096,.08,.098)
+ }
+ for(const obj of [bed,sprouts,flowersOpen])batch(obj,finish)
+ bed.add(sprouts,flowersOpen)
  const simmer=cauldron(homes[1].root)
- const lamp=new PointLight(0xffdca5,0,6.6)
+ const lamp=new PointLight(0xffdfb8,0,6.6)
+ lamp.name='Interior lamp'
  scene.add(lamp)
  const facet=new OctahedronGeometry(1)
  const glimmer=new MeshBasicMaterial({color:new Color(2.8,1.65,.42)})
@@ -333,36 +400,30 @@ export function createVillage(scene,flowers){
   c.scale.setScalar(.61)
   scene.add(c)
  }
- const coins=Array.from({length:5},()=>{
-  const coin=new Group()
-  const rim=new Mesh(new CylinderGeometry(.217,.217,.072,32),new MeshStandardMaterial({color:0xffb925,metalness:.4,roughness:.32}))
-  rim.rotation.x=PI/2
-  coin.add(rim)
-  for(const side of [-1,1]){
-   const band=new Mesh(new TorusGeometry(.184,.017,8,32),new MeshBasicMaterial({color:0xffe189}))
-   band.position.z=side*.039
-   const star=new Mesh(new OctahedronGeometry(.131),band.material)
-   star.scale.set(.7,1,.34)
-   star.position.z=side*.04
-   coin.add(star,band)
-  }
-  scene.add(coin)
-  return coin
- })
- return (g,cam,now=Date.now(),night=0)=>{
+ function update(g,cam,now=Date.now(),night=0){
   lamps.update(g.t,night,cam.isOrthographicCamera)
-  panes.visible=night>.001
-  panes.opacity=.71*night
-  litGlass.emissiveIntensity=1.27*night
+  const on=g.closed?0:night
+  warm.visible=night>.001
+  warm.opacity=.71*night
+  porch.emissiveIntensity=1.27*night
+  panes.visible=on>.001
+  panes.opacity=.71*on
+  litGlass.emissiveIntensity=1.27*on
+  site.visible=!!g.home.readyAt
+  houses.forEach(({root,door,rockers},i)=>{
+   root.visible=i!==1||g.home.moved
+   if(root.visible)rockers.forEach((seat,j)=>rockChair(seat,g.t,2*i+j,g.porchSeat?.seat.house===i))
+   door.rotation.y=1.61*(g.laneDoors[i]??0)
+  })
+  if(g.home.moved)porchItems.forEach((item,i)=>{
+   if(i<furniture.length)positionItem(item,g.home.placed[i])
+   else item.visible=g.home.completed>i-furniture.length
+  })
+  bed.visible=g.home.moved
+  sprouts.visible=!!g.home.planted
+  flowersOpen.visible=g.home.planted>0&&g.t>=g.home.planted
   hands.emissiveIntensity=.53*night
   simmer(g)
-  coins.forEach((coin,i)=>{
-   const p=g.pickups[i]
-   coin.visible=!p.taken&&!g.upstairs&&!g.reaches.active
-   coin.position.copy(p)
-   coin.position.y+=.62+.09*sin(g.t*2+i)
-   coin.rotation.y=g.t*1.9+i
-  })
   // Sample local wall time independently of the adventure and its pauses.
   const second=Math.floor(now/1000)
   if(second!==clockSecond){
@@ -424,11 +485,30 @@ export function createVillage(scene,flowers){
    const f=g.open[i]
    door.rotation.y=f*f*(3-2*f)*1.61
   })
-  lamp.intensity=upstairs?14:g.room>=0?6:0
-  if(g.room>=0){
-   const {position}=homes[g.room].root
-   lamp.position.copy(position)
+  // Reuse one light for the occupied room or the cottage being viewed
+  // from the porch. Keep it inside the walls as the player approaches.
+  const lot=g.laneRoom
+  lamp.distance=6.6
+  lamp.intensity=upstairs?14:g.room>=0||lot===0?6:0
+  if(g.room>=0||lot===0){
+   lamp.position.copy((g.room>=0?homes[g.room]:houses[0]).root.position)
    lamp.position.y+=2.86
+  }else if(!g.reaches.active){
+   for(let i=1;i<houses.length;i++){
+    if(!houses[i].root.visible)continue
+    const [a,b]=lane[i],side=Math.sign(a)
+    const v=(a-g.pos.x)*side,u=g.pos.z-b
+    const approach=Math.hypot(Math.max(0,Math.abs(u)-ranchWidth),Math.max(0,v-ranchDepth))
+    if(lot!==i&&(v<ranchDepth||approach>=6))continue
+    const light=i===1?night:on
+    const power=lot===i?11+10*night:18*light*(1-MathUtils.smoothstep(approach,2,6))
+    lamp.intensity=power
+    lamp.distance=8.5
+    lamp.position.set(a-side*MathUtils.clamp(v,-3.2,2.2),lotFloor(i)+3.04,b+MathUtils.clamp(u,-5.1,5.1))
+    break
+   }
   }
  }
+ update.furnishings=porchItems.slice(0,furniture.length)
+ return update
 }
