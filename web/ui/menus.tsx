@@ -9,11 +9,44 @@ import {replies} from '../gameplay/neighbors.js'
 
 type Action=()=>void
 type Select=(index:number)=>void
-type Pause={muted:boolean,resume:Action,customize:Action,sound:Action,sky:Action,music:Action,controls:Action,restart:Action}
-function PauseMenu({muted,resume,customize,sound,sky,music,controls,restart}:Pause){
+type SaveMenuProps={
+ preview:boolean
+ slots:()=>({place:string,time:number,stones:number}|null)[]
+ save:(slot:number)=>boolean
+ load:(slot:number)=>boolean
+}
+function SaveMenu({preview,slots,save,load}:SaveMenuProps){
+ const [rows,refresh]=useState(slots)
+ const [message,report]=useState('')
+ function store(i:number){
+  if(rows[i]&&!confirm('Replace the adventure in slot '+i+'?'))return
+  if(!save(i))return report('Could not save. Check your browser’s storage permissions and free space.')
+  refresh(slots())
+  report('Saved in slot '+i+'.')
+ }
+ return <>
+  <h2>Save / Load</h2>
+  <p>{preview?'Preview · Save to a slot to keep this adventure. Autosave is off.':
+   'Your adventure resumes automatically in this browser. Manual saves stay until you replace them.'}</p>
+  {rows.map((row,i)=><p className="saveSlot" key={i}>
+   <span><strong>{i?'Slot '+i:'Autosave'}</strong> · {row?.place??'Empty'}
+    {!!row?.time&&<small>{row.stones} / 3 sunstones · {new Date(row.time).toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'})}</small>}
+   </span>
+   {i>0&&<button data-save={i} aria-label={'Save to slot '+i} onClick={()=>store(i)}>Save</button>}
+   {!!row?.time&&<button data-load={i} onClick={()=>{
+    if(confirm('Load this adventure? Progress since your last save will be lost.')&&!load(i))report('Could not load this save. Your current adventure is unchanged.')
+   }}>Load</button>}
+  </p>)}
+  <p role="status">{message}</p>
+ </>
+}
+
+type Pause={saves:Action,muted:boolean,resume:Action,customize:Action,sound:Action,sky:Action,music:Action,controls:Action,restart:Action}
+function PauseMenu({saves,muted,resume,customize,sound,sky,music,controls,restart}:Pause){
  return <>
   <h2>Moonstone Chronicles</h2>
   <p><button id="resume" onClick={resume}>Resume adventure</button></p>
+  <p><button id="openSaves" onClick={saves}>Save / Load</button></p>
   <p><button id="editTraveler" onClick={customize}>Customize character</button></p>
   <p><button id="sound" onClick={sound}>Sound {muted?'off':'on'}</button></p>
   <p><button id="albumOpen" onClick={music}>Music player</button></p>
@@ -72,7 +105,7 @@ function Tailor(props:Fitting){
 type Furniture={building:boolean,notice:string,placed:unknown[],items:{name:string,price:number}[],owned:boolean[],coins:number,buy:Select,close:Action}
 function Furnishings({building,items,owned,placed,notice,coins,buy,close}:Furniture){
  return <>
-  <h2>Cedar &amp; Peg</h2>
+  <h2>Furniture</h2>
   <p aria-live="polite">{coins} coins · {notice||(building?'Store furniture until move-in':'Decorate at home with I')}</p>
   <div id="choices">
    {items.map(({name,price},i)=><button key={name} className="key" disabled={owned[i]||coins<price}
@@ -114,14 +147,14 @@ function Journal({settled,place,task,progress,entry,done,count,visited,found,bos
  return <>
   <h2>{place}</h2><p>{task}{progress&&<><br/>{progress}</>}</p>
   <h2>{settled?'Life in Sunvale':'Father’s journal'}</h2><p>{entry}</p><h3>The four temples</h3>
-  {!done&&<p>Search the six cottages for three Sunstones. Enter the northern temple and defeat {roster[0].guardian} to ring the Sunvale bell.</p>}
-  {!settled&&<p>Leave cleared temples through the south doorway. Follow the compass to the next trail. Check the local map for paths you’ve walked.</p>}
+  {!done&&<p>Find three Sunstones outdoors in Sunvale, day or night. Enter the northern temple and defeat {roster[0].guardian} to ring the Sunvale bell.</p>}
+  {!settled&&<p>Solve the hall and both wings in any order. Three seals open the north door to the rival. Defeat the guardian beyond, then step into the gold light or walk back south.</p>}
   {roster.map(({name,temple,guardian,clue,rival},i)=>visited[i]&&<Fragment key={name}>
    <h3>{i+1} · {name}</h3><p className="entry">{temple}<span>{bosses[i].hp?guardian:'Cleared ✓'}</span></p>
    <p>{i===0&&<>Sunstone chests • {count} / 3. </>}{clue}</p><p>{rival}{found&&<> · Hidden star {found[i]?'★':'☆'}</>}</p>
   </Fragment>)}
   {!settled&&<p>Face an enemy and tap F to strike within 10 m. Hold F to spin and hit nearby enemies on all sides. Press B to use a Star Bomb against visible enemies within 5 m. Dodge red zones. The center of a ring is safe. Move diagonally to escape crossing lanes.</p>}
-  {settled?<p>Shops open from 7 AM to 9 PM. Amberlight Lodge stays open all night.</p>:<><h3>Village shops</h3><p>Look for three sunstone chests downstairs. Visit the Weaver to try on outfits with Toto.</p></>}
+  {settled?<p>Shops open from 7 AM to 9 PM. Amberlight Lodge stays open all night.</p>:<><h3>Sunstone clues</h3><p>Check the northwest grove and turn the crank at the old well east of the bell tower. Behind the Weaver, press E to lift or place a crate. Carry it with WASD or the arrow keys. Press Space to turn with it. Carry one crate up to another and press E to stack them by the striped awning. Use the third as your first step.</p></>}
  </>
 }
 
@@ -139,6 +172,13 @@ export function createMenus(element:HTMLElement){
  const render=screen(element)
  return {
   clear:()=>render(null),
+  offerReturn:({yes,no,unclaimed}:{yes:Action,no:Action,unclaimed:boolean})=>render(<>
+   <h2>Would you like to return to the entrance?</h2>
+   {unclaimed&&<p>The Moonstone is still on the altar. Choose No to collect it before leaving.</p>}
+   <p><button id="returnYes" onClick={yes}>Yes</button></p>
+   <p><button id="returnNo" onClick={no}>No</button></p>
+  </>),
+  saves:(props:SaveMenuProps)=>render(<SaveMenu {...props}/>),
   pause:(props:Pause)=>render(<PauseMenu {...props}/>),
   controls:(peaceful=false)=>render(<Controls peaceful={peaceful}/>),
   sky:(props:SkyProps)=>render(<SkyPanel {...props}/>),

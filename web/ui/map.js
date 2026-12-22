@@ -1,8 +1,9 @@
+import {exits,roomName} from '../gameplay/temples.js'
 import {worldChart} from './worldMap.js'
-import {destination} from '../../game.js'
+import {destination,chests} from '../../game.js'
 import {crossings} from '../gameplay/crossings.js'
-import {landing,farBank,regions,gate,origin,shrine,temples,rivals,exit,altar,entrance,door,guardians} from '../gameplay/reaches.js'
-import {clockSite,sites,lane,world,chestHomes} from '../gameplay/sites.js'
+import {landing,farBank,regions,gate,boundary,origin,shrine,temples,rivals,exit,altar,entrance,guardians} from '../gameplay/reaches.js'
+import {clockSite,sites,lane,world} from '../gameplay/sites.js'
 import {MathUtils} from 'three'
 
 const {clamp}=MathUtils
@@ -23,9 +24,10 @@ const gem='<i class="map-gem"></i>'
 // Orthographic projection in CSS pixels. The same scale drives camera
 // bounds, marker placement and the inverse transform for pointer zoom.
 export function mapView(width,height,x,z,zoom,village=false){
- const base=village?Math.min(width/76,height/66):Math.min(width/56,height/56)
+ const halfWidth=boundary.side+4
+ const base=village?Math.min(width/(2*halfWidth),height/66):Math.min(width/56,height/56)
  const scale=base*zoom
- const dx=Math.max(0,(village?38:30)-width/(2*scale)),dz=Math.max(0,(village?33:31)-height/(2*scale))
+ const dx=Math.max(0,(village?halfWidth:30)-width/(2*scale)),dz=Math.max(0,(village?33:31)-height/(2*scale))
  x=clamp(x,-dx,dx)
  const center=village?6.5:2.5
  z=center+clamp(z-center,-dz,dz)
@@ -93,16 +95,21 @@ export function createMap(game,stage,close){
      if(r.discovered(v))place(0,v.z,'home gate',title,title).classList.toggle('active',objective===v)
     }
    }else if(r.temple){
-    marker(door,'Leave temple','↩')
+    r.links.forEach((id,j)=>{
+     if(id===null)return
+     const name=id===-1?'Leave temple':roomName(r.area,id)
+     marker(exits[j],name,r.openSide(j)?['↑','←','↓','→'][j]:'✕').classList.toggle('active',objective===exits[j])
+    })
+    if(r.returnSpot)marker(r.returnSpot,'Return to the entrance','✧')
     if(r.chamber===0)r.plates.forEach((p,j)=>marker(p,'Trial',r.trial.lights[j]?check:'✧'))
-    if(r.area===3&&!r.boss.hp)marker(altar,'Moonstone',r.won?check:'☽').classList.toggle('active',objective===altar)
+    if(r.chamber===2&&r.area===3&&!r.boss.hp)marker(altar,'Moonstone',r.won?check:'☽').classList.toggle('active',objective===altar)
    }else{
     const title=temples[r.area]+(r.ready?'':' · Locked')
     if(r.discovered(entrance))place(0,entrance.z,'home gate',title,(r.boss.hp?'✦':check)+'<span>'+title+'</span><em>'+title+'</em>')
     if(r.discovered(exit))marker(exit,'Return','↩')
    }
    if(r.temple)for(const f of r.foes)if(f.hp)marker(f.pos,f.boss?guardians[r.area]:rivals[r.area],'✦')
-   if(!r.road&&objective&&objective!==r.trailhead&&objective!==altar)marker(objective,'Next objective',gem).classList.add('active')
+   if(!r.road&&objective&&objective!==r.trailhead&&objective!==altar&&!exits.includes(objective))marker(objective,'Next objective',gem).classList.add('active')
    root.querySelector('#atlasTitle span').textContent=r.task
   }else{
    const title=temples[0]+(game.count<3?' · Locked':'')
@@ -111,7 +118,7 @@ export function createMap(game,stage,close){
    sites.forEach(([a,b,,name],i)=>{
     const selected=i===game.room||target(...world(i,0,3.4))
     const short=['Bakery','Apothecary','Mapmaker','Weaver','Lodge','Grocery'][i]
-    const label=(game.collected[chestHomes.indexOf(i)]?check:house)+'<span>'+name+'</span><em>'+short+'</em>'
+    const label=house+'<span>'+name+'</span><em>'+short+'</em>'
     const mark=place(a,b,'home',name,label)
     mark.classList.toggle('active',selected)
    })
@@ -119,6 +126,9 @@ export function createMap(game,stage,close){
     if(i===1&&!game.home.moved&&!game.home.readyAt)return
     const title=i===1&&game.home.readyAt?'Building your cottage':name
     place(a,b,'home',title,house+'<span>'+title+'</span><em>'+title+'</em>')
+   })
+   chests.forEach(({x,z},i)=>{
+    if(game.collected[i])place(x,z,'objective','Sunstone taken',check)
    })
    const tower=place(clockSite.x,clockSite.z,'home tower','Sunvale Bell',(game.done?check:bell)+'<span>Sunvale Bell</span><em>Bell</em>')
    tower.classList.toggle('active',objective===destination)

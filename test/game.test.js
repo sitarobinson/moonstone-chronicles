@@ -1,8 +1,10 @@
+import {puzzles,blowing,gusts} from '../web/gameplay/temples.js'
+import {crates,tiles,tileHeight,awning,stepAt,turnDelivery,well,roof,wellSeconds,hoist} from '../web/gameplay/sunstones.js'
 import {coinRoutes} from '../web/gameplay/coins.js'
 import assert from 'node:assert/strict'
 import {Box3,Raycaster,PerspectiveCamera,Scene,Vector3,Quaternion} from 'three'
 import {Game,potionPrice,coinSites,chests,destination,grove,lampSites,ground,room} from '../game.js'
-import {totoBed,clockSite,stairCorners,sites,world,lotPoint,chestHomes} from '../web/gameplay/sites.js'
+import {totoBed,clockSite,stairCorners,sites,world,lotPoint,laneX,yard} from '../web/gameplay/sites.js'
 import {tracks,score} from '../web/audio/score.js'
 import {renderTrack} from '../web/audio/music.js'
 import {samples,soundscape} from '../sound.js'
@@ -1327,6 +1329,73 @@ function backtrack(hero){
 function faceTarget(hero,target){
  hero.face=Math.atan2(hero.pos.x-target.x,hero.pos.z-target.z)
 }
+assert.equal(new Set(puzzles.flat().map(p=>p.kind)).size,8,'Every wing has a unique puzzle')
+function solveWings(hero){
+ const r=hero.reaches
+ assert.ok(r.cleared&&!r.onward)
+ for(const room of r.area%2?[4,3]:[3,4]){
+  assert.ok(!r.onward)
+  const west=room===3
+  function cross(left){
+   hero.yaw=0
+   moveTo(hero,shrine+(left?-7.3:7.3),0)
+   walk(hero,.42,left?'a':'d')
+  }
+  cross(west)
+  assert.equal(r.chamber,room)
+  const p=r.wing
+  if(p.kind==='path'){
+   const route=[6,3,0,1,4,7,8,5,2]
+   for(const i of [p.start,p.end,...route]){
+    const v=p.pads[i]
+    moveTo(hero,v.x,v.z)
+    hero.tick(1/60)
+   }
+  }else if(p.kind==='echo'){
+   go(hero,p.pads[3])
+   walk(hero,p.song.length*.74+.1)
+   for(const j of [0,2,1,2])go(hero,p.pads[j])
+  }else if(p.kind==='pairs'){
+   go(hero,p.pads[0])
+   go(hero,p.pads[1])
+   walk(hero,1.4)
+   assert.equal(p.first,null)
+   assert.ok(!p.turns.some(Boolean))
+   for(const j of [0,6,1,4,2,7,3,5])go(hero,p.pads[j])
+  }else if(p.kind==='balance'){
+   for(const j of [1,4])go(hero,p.pads[j])
+  }else if(p.kind==='ice'){
+   for(const j of [0,1,2,1,2,3,0]){
+    go(hero,p.pads[j])
+    walk(hero,.62)
+   }
+  }else if(p.kind==='wind'){
+   moveTo(hero,shrine,-5.3)
+   hero.tick(.01)
+   assert.ok(!p.solved,'Walking around the rails does not count')
+   moveTo(hero,shrine,5.5)
+   hero.tick(.01)
+   while(!blowing(hero.t+.02,0))hero.tick(.01)
+   moveTo(hero,shrine,3)
+   walk(hero,.62)
+   assert.ok(hero.pos.z>5)
+   for(let j=0;j<3;j++){
+    while(blowing(hero.t,j)||blowing(hero.t+.81,j))hero.tick(.01)
+    walk(hero,(hero.pos.z-gusts[j]+1.22)/4.9,'w')
+   }
+   walk(hero,.34,'w')
+  }else{
+   const goal=[2,1,2,0,0,0,0,3,0]
+   const taps=p.kind==='dial'?[1,3,0]:goal.map((n,j)=>(n-p.turns[j]+4)%4)
+   taps.forEach((n,j)=>{for(let k=0;k<n;k++)go(hero,p.pads[j])})
+  }
+  assert.ok(p.solved,p.name)
+  assert.ok(!r.onward)
+  cross(!west)
+  assert.equal(r.chamber,0)
+ }
+ assert.equal(r.sealCount,3)
+}
 function trials(hero){
  const r=hero.reaches,plates=r.plates
  assert.equal(r.chamber,0)
@@ -1353,6 +1422,7 @@ function trials(hero){
    walk(hero,.86)
   }
  }
+ solveWings(hero)
  assert.ok(r.onward)
  moveTo(hero,shrine,-7)
  walk(hero,.46,'w')
@@ -1408,13 +1478,94 @@ function go(hero,v){
  moveTo(hero,v.x,v.z)
  hero.interact()
 }
+function besideAwning(box){
+ const gap=box.z-box.d/2-(awning.z+awning.d/2)
+ assert.ok(gap>=0&&gap<.14,'The load should stop just short of the awning')
+}
 function collect(hero,i){
- const home=chestHomes[i]
- assert.equal(room(chests[i].x,chests[i].z),home)
- moveTo(hero,...world(home,0,4.5))
- hero.yaw=-sites[home][2]
- walk(hero,1.27,'w')
- walk(hero,.45,'a')
+ const c=chests[i]
+ if(i!==roof)assert.equal(room(c.x,c.z),-1)
+ if(i===roof){
+  const [bottom,top,step]=hero.crates
+  assert.equal(hero.crates.length,3)
+  for(const box of hero.crates)assert.deepEqual([box.w,box.d,box.h],[bottom.w,bottom.d,bottom.h])
+  moveTo(hero,bottom.x,bottom.z+2.25)
+  hero.yaw=0
+  walk(hero,.65,'w')
+  assert.equal(hero.near,undefined)
+  for(const box of hero.crates){
+   const original=box.z
+   assert.equal(hero.prompt,'Lift crate')
+   hero.interact()
+   assert.equal(hero.leap(),false)
+   assert.equal(hero.use(),false)
+   assert.match(hero.prompt,/Place crate/)
+   walk(hero,.4,'w')
+   assert.ok(hero.crateGrip.lift>0&&hero.crateGrip.lift<.46)
+   assert.equal(box.z,original,'Lift before carrying')
+   walk(hero,.6,'w')
+   if(box!==bottom)walk(hero,.715,'a')
+   assert.equal(hero.crateGrip.lift,.46)
+   const midway=box.z
+   assert.ok(midway>yard.north&&midway<original)
+   assert.ok(hero.solid(box.x,box.z))
+   walk(hero,.4)
+   assert.equal(box.z,midway,'No movement while holding still')
+   walk(hero,.28,'s')
+   assert.ok(box.z>midway&&box.z<original)
+   hero.interact()
+   const stopped=box.z
+   walk(hero,.15)
+   assert.ok(hero.crateGrip.lift>0&&hero.crateGrip.lift<.46)
+   walk(hero,.45)
+   assert.equal(box.z,stopped)
+   assert.equal(hero.crateGrip,null)
+   hero.interact()
+   walk(hero,2.6,'arrowup')
+   if(box===top){
+    assert.equal(hero.prompt,'Stack crate')
+    hero.interact()
+    walk(hero,.4)
+    assert.ok(top.y+hero.crateGrip.lift>bottom.y+top.h)
+    walk(hero,.75)
+    assert.equal(hero.prompt,'Lift top crate')
+    assert.equal(top.base,bottom)
+    near(top.y,bottom.y+top.h)
+    assert.equal(stepAt(bottom.x,bottom.z,0,hero.crates),top)
+   }else{
+    assert.match(hero.prompt,/Place crate/)
+    hero.interact()
+    walk(hero,.6)
+    assert.equal(hero.prompt,'Lift crate')
+   }
+   assert.equal(hero.crateGrip,null)
+   besideAwning(box)
+   assert.ok(!hero.solid(box.x,original),'The box vacated its old footprint')
+   assert.equal(hero.near,undefined)
+   if(box!==step){
+    walk(hero,.92,'s')
+    walk(hero,box===bottom?.4:.79,'d')
+   }
+  }
+  for(const [next,key,time] of [[step,'w',.58],[top,'a',.40],[awning,'w',.63],[tiles,'a',.62]]){
+   assert.ok(hero.leap())
+   walk(hero,time,key)
+   walk(hero,.5)
+   assert.equal(stepAt(hero.pos.x,hero.pos.z,0,hero.crates),next)
+   assert.equal(hero.pos.y,next===tiles?tileHeight(hero.pos.x,hero.pos.z):next.y)
+   assert.equal(hero.room,-1)
+  }
+  walk(hero,1.2,'a')
+ }else if(i===well){
+  moveTo(hero,c.x-2.1,c.z)
+  assert.equal(hero.prompt,'Turn the well crank')
+  hero.interact()
+  walk(hero,wellSeconds/2)
+  assert.ok(Math.abs(hoist(hero)-.5)<.01)
+  hero.interact()
+  assert.equal(hero.opened[i],false)
+  walk(hero,wellSeconds/2+.05)
+ }else moveTo(hero,c.x,c.z+1.42)
  assert.equal(hero.prompt,'Open chest')
  hero.interact()
  hero.interact()
@@ -1428,6 +1579,244 @@ function collect(hero,i){
  assert.equal(hero.collectedAt[i],hero.t)
  assert.equal(hero.count,i+1)
  assert.equal(hero.near,undefined)
+}
+{
+ // Exercise every exposed face in the center of the yard, even when the
+ // camera is turned. A nearby crate must block a lift through its boards.
+ for(const i of [0,1,2])for(const [nx,nz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const g=new Game(undefined,[],true)
+  const box=g.crates[i]
+  box.x=17.7
+  box.z=-6.9
+  g.crates.filter(b=>b!==box).forEach((b,k)=>{b.x=yard.left+4*k;b.z=0})
+  moveTo(g,box.x+nx*1.8,box.z+nz*1.8)
+  g.yaw=Math.PI/2
+  assert.equal(g.prompt,'Lift crate')
+  g.interact()
+  assert.deepEqual([g.crateGrip.nx,g.crateGrip.nz],[nx,nz])
+  walk(g,.6)
+  const x=box.x
+  walk(g,.18,'w')
+  assert.ok(box.x>x)
+  near(g.pos.x-box.x,nx*(box.w/2+.84))
+  near(g.pos.z-box.z,nz*(box.d/2+.84))
+  g.interact()
+  walk(g,.65)
+  assert.equal(g.crateGrip,null)
+  assert.equal(g.prompt,'Lift crate')
+ }
+ // Turn each load through a full circle, releasing and lifting at each stop.
+ for(const i of [0,1,2]){
+  const g=new Game(undefined,[],true),box=g.crates[i]
+  const x=17.45,z=-5.28,offset=box.d/2+.84
+  g.crates.filter(b=>b!==box).forEach((b,k)=>{b.x=15.5+4*k;b.z=0})
+  Object.assign(box,{x,z:z-offset})
+  moveTo(g,x,z)
+  for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]]){
+   assert.equal(g.prompt,'Lift crate')
+   g.interact()
+   walk(g,.6)
+   assert.ok(turnDelivery(g))
+   walk(g,.21)
+   assert.ok(g.crateGrip.turn)
+   assert.ok(!g.solid(x,z))
+   g.interact() // Put it down as soon as the turn finishes.
+   walk(g,.86)
+   assert.equal(g.crateGrip,null)
+   near(g.pos.x,x)
+   near(g.pos.z,z)
+   near(box.x,x+dx*offset)
+   near(box.z,z+dz*offset)
+   assert.ok(g.solid(box.x+dx*.96,box.z+dz*.96))
+   assert.ok(!g.solid(box.x+dz*.96,box.z+dx*.96,0))
+  }
+ }
+ {
+  const notices=[]
+  const g=new Game((...event)=>notices.push(event),[],true),[tall,,low]=g.crates
+  moveTo(g,tall.x,tall.z+1.82)
+  g.interact()
+  walk(g,.6)
+  assert.ok(!turnDelivery(g),'The neighboring load and shop block both arcs')
+  assert.equal(notices.at(-1)[2],'crate')
+  assert.deepEqual(g.crates,crates)
+  g.interact()
+  walk(g,.6)
+  moveTo(g,low.x,low.z+1.82)
+  g.interact()
+  walk(g,1,'s')
+  assert.ok(low.z>crates[1].z,'A newly lifted crate can move back from its starting spot')
+  walk(g,(low.z+14.25)/2.7,'w')
+  walk(g,1.2,'a')
+  g.interact()
+  walk(g,.6)
+  near(low.z,-14.25,.03)
+  assert.ok(Math.abs(low.x-awning.x)<.5&&low.z+low.d/2<awning.z-awning.d/2)
+  assert.equal(g.prompt,'Lift crate','The far side of the awning can be used too')
+  assert.ok(g.solid(low.x,low.z))
+ }
+ // A stack can be undone from any open side, then rebuilt without
+ // moving the bottom crate. The last crate stays a separate step.
+ for(const [nx,nz] of [[0,1],[1,0],[0,-1],[-1,0]]){
+  const g=new Game(undefined,[],true),[top,base,last]=g.crates
+  Object.assign(base,{x:0,z:14,y:ground(0,14)+base.h})
+  Object.assign(top,{x:nx*2,z:14+nz*2,y:ground(nx*2,14+nz*2)+top.h})
+  moveTo(g,3.75*nx,14+3.75*nz)
+  g.interact()
+  walk(g,.6)
+  assert.equal(g.prompt,'Stack crate')
+  g.interact()
+  walk(g,1.2)
+  assert.equal(g.prompt,'Lift top crate')
+  assert.equal(top.base,base)
+  assert.equal(stepAt(0,14,0,g.crates),top)
+  g.interact()
+  walk(g,1.2)
+  assert.equal(g.crateGrip.box,top)
+  assert.equal(top.base,null)
+  assert.equal(stepAt(0,14,0,g.crates),base)
+  assert.equal(g.prompt,'Stack crate')
+  g.interact()
+  walk(g,1.2)
+  Object.assign(last,{x:nx*2,z:14+nz*2})
+  moveTo(g,3.75*nx,14+3.75*nz)
+  g.interact()
+  walk(g,.6)
+  assert.match(g.prompt,/Place crate/)
+  g.interact()
+  walk(g,.6)
+  assert.equal(last.base,null)
+ }
+ // The lane bends and slopes beyond the old yard. A crate can travel
+ // along it, stop there, and be picked up again from another side.
+ {
+  const g=new Game(undefined,[],true),box=g.crates[2]
+  moveTo(g,box.x,box.z+1.82)
+  g.interact()
+  walk(g,.6)
+  walk(g,(laneX-box.x)/2.7,'d')
+  near(box.x,laneX,.03)
+  walk(g,3,'s')
+  assert.ok(box.z>yard.south+3)
+  g.interact()
+  walk(g,.6)
+  assert.ok(g.solid(box.x,box.z))
+  assert.equal(g.prompt,'Lift crate')
+  moveTo(g,box.x-1.72,box.z)
+  g.interact()
+  walk(g,1.2,'w')
+  assert.ok(g.crateGrip)
+  assert.ok(turnDelivery(g))
+  walk(g,.5)
+  g.interact()
+  walk(g,.6)
+  assert.ok(g.solid(box.x,box.z))
+  assert.equal(g.prompt,'Lift crate')
+  // Stop at a real obstruction without losing the ability to lift it again.
+  g.interact()
+  walk(g,3,'a')
+  assert.ok(!g.solid(g.pos.x,g.pos.z))
+  g.interact()
+  walk(g,.6)
+  assert.ok(g.solid(box.x,box.z))
+  assert.equal(g.prompt,'Lift crate')
+ }
+ {
+  const g=new Game(undefined,[],true),box=g.crates[0]
+  Object.assign(box,{x:0,z:14,y:ground(0,14)+box.h})
+  moveTo(g,0,15.82)
+  g.interact()
+  walk(g,.6)
+  assert.ok(turnDelivery(g))
+  walk(g,.15)
+  g.reaches.visited[1]=true
+  assert.ok(g.fastTravel(1)&&g.fastTravel(0))
+  assert.equal(g.crateGrip,null)
+  near(box.yaw,-Math.PI/2)
+  assert.ok(g.solid(box.x,box.z))
+ }
+ const daytime=new Game(undefined,[],true)
+ daytime.setClock(new Date().setHours(12,0,0,0))
+ const grass=chests[0]
+ for(const dx of [-.64,.64])for(const dz of [-.43,.43]){
+  assert.equal(ground(grass.x+dx,grass.z+dz),grass.y,'Level ground under the grove chest')
+ }
+ assert.equal(gate.x,clockSite.x)
+ assert.ok(gate.x-trailheads[0].x>=10)
+ const [first,middle,last]=daytime.crates
+ moveTo(daytime,7.5,-1.5)
+ daytime.yaw=0
+ walk(daytime,1.7,'d')
+ assert.equal(daytime.prompt,'Lift crate')
+ assert.ok(Math.abs(daytime.pos.x-first.x)<.2)
+ walk(daytime,.79,'d')
+ assert.ok(Math.abs(daytime.pos.x-last.x)<.2)
+ assert.equal(daytime.prompt,'Lift crate')
+ const x=last.x
+ daytime.interact()
+ walk(daytime,1,'arrowright')
+ assert.ok(last.x>x+.7)
+ walk(daytime,.47,'a')
+ assert.ok(Math.abs(last.x-x)<.08)
+ walk(daytime,.9,'arrowleft')
+ assert.ok(last.x-middle.x>(last.w+middle.w)/2,'Crates never overlap')
+ walk(daytime,2,'w')
+ walk(daytime,.72,'a')
+ const wait=daytime.pet.clone()
+ assert.ok(wait.distanceTo(daytime.pos)>4.6)
+ for(let i=0;i<300;i++){
+  daytime.tick(1/60)
+  assert.ok(wait.distanceTo(daytime.pet)<.01,'Toto waits outside the yard without snapping back')
+ }
+ assert.equal(daytime.petRunning,false)
+ daytime.interact()
+ walk(daytime,.6)
+ assert.ok(daytime.pet.distanceTo(wait)<.01)
+ walk(daytime,.4,'d') // Leave through the space vacated by the last crate.
+ walk(daytime,2,'s')
+ assert.equal(daytime.watchSpot,null)
+ assert.ok(daytime.pet.distanceTo(daytime.pos)<4.6)
+ for(let z=-13;z<=11;z+=.25)assert.ok(!daytime.solid(laneX,z),'Clear residential lane at '+z)
+ const ledge=chests[roof]
+ moveTo(daytime,ledge.x,ledge.z+.7)
+ assert.equal(daytime.room,3)
+ assert.equal(daytime.supportAt(daytime.pos.x,daytime.pos.z),undefined)
+ assert.equal(daytime.near,undefined,'Chest cannot be opened from the shop below')
+ const afterHours=new Game(undefined,[],true)
+ afterHours.setClock(new Date().setHours(22,0,0,0))
+ assert.ok(afterHours.closed)
+ moveTo(afterHours,ledge.x,ledge.z-1.3)
+ assert.equal(afterHours.near,undefined)
+ assert.equal(afterHours.solid(ledge.x,ledge.z),true)
+ for(let i=0;i<chests.length;i++)collect(afterHours,i)
+ assert.equal(afterHours.count,3)
+ // Walking back down must clear the awning and the stacked crates.
+ walk(afterHours,.84,'d')
+ walk(afterHours,2.2,'s')
+ assert.ok(afterHours.pos.z>crates[0].z+1)
+ assert.equal(afterHours.jump,0)
+ assert.equal(afterHours.pos.y,ground(afterHours.pos.x,afterHours.pos.z))
+ assert.ok(!stepAt(afterHours.pet.x,afterHours.pet.z,0,afterHours.crates))
+ afterHours.reset()
+ assert.deepEqual(afterHours.crates,crates)
+ for(const box of afterHours.crates.slice(0,2).reverse()){
+  moveTo(afterHours,box.x,box.z+2.2)
+  afterHours.interact()
+  walk(afterHours,2.4,'arrowup')
+  afterHours.interact()
+  walk(afterHours,.6)
+  besideAwning(box)
+  assert.equal(afterHours.prompt,'Lift crate')
+  afterHours.interact()
+  walk(afterHours,4,'arrowdown')
+  assert.ok(box.z>yard.south,'A parked crate can be carried past the loading yard')
+  walk(afterHours,4,'w')
+  afterHours.interact()
+  walk(afterHours,.6)
+  besideAwning(box)
+ }
+ assert.equal(afterHours.solid(keeps[0].x,keeps[0].z),false)
+ console.log('Passed nighttime sunstones, well crank, rooftop access and descent')
 }
 function walkToTrail(hero){
  const r=hero.reaches,v=r.trailhead
@@ -1460,12 +1849,13 @@ function quest(run){
  assert.equal(run.prompt,'')
  assert.ok(!run.done)
  go(run,gate)
+ const startingHealth=run.hp
  victory(run)
  assert.equal(run.objective,door)
  assert.equal(run.ring,run.t)
  moveTo(run,door.x,door.z-1)
  run.yaw=Math.PI
- assert.equal(run.prompt,'')
+ assert.equal(run.prompt,'Flick & Flare')
  walk(run,.21,'arrowup')
  assert.equal(run.reaches.chamber,1)
  assert.equal(run.objective,door)
@@ -1478,7 +1868,7 @@ function quest(run){
  assert.ok(run.done&&!run.fire&&!run.warning)
  assert.ok(run.opened.every(Boolean))
  assert.ok(run.lid.every(n=>n===1))
- assert.equal(run.hp,100)
+ assert.equal(run.hp,startingHealth,'A clean victory and the bell preserve current hearts')
 }
 const run=new Game()
 moveTo(run,destination.x,destination.z)
@@ -2058,6 +2448,8 @@ for(const area of [2,3]){
 {
  const hero=new Game(),r=hero.reaches
  r.travel(hero,0,{temple:true,room:1})
+ r.trial.lights.fill(true)
+ for(const wing of r.trial.wings)wing.solved=true
  assert.equal(hero.bomb(),false)
  moveTo(hero,shrine,-2)
  faceTarget(hero,r.foes[0].pos)
@@ -2143,8 +2535,8 @@ function approachAltar(hero){
   moveTo(hero,v.x,v.z)
   assert.ok(hero.leap())
   walk(hero,.86)
-  assert.equal(r.songAnswered,r.onward)
-  if(!r.onward)assert.doesNotMatch(r.journalEntry,/Cloudspire|Sky Temple/)
+  assert.equal(r.songAnswered,r.cleared)
+  if(!r.cleared)assert.doesNotMatch(r.journalEntry,/Cloudspire|Sky Temple/)
  }
  assert.deepEqual(cues.filter(([type])=>type==='note').map(c=>c[2]),[0,1])
  assert.equal(cues.filter(([type])=>type==='answer').length,1)
@@ -2467,7 +2859,7 @@ globalThis.AudioContext=class {
  currentTime=0
  createGain(){return {gain:{setTargetAtTime(){}},connect(){}}}
  createBuffer(){return {name:names[next++],copyToChannel(){}}}
- createBufferSource(){return {playbackRate:{},connect(){},start(){played.push(this.buffer.name)}}}
+ createBufferSource(){return {playbackRate:{},connect(){},stop(){},start(){played.push(this.buffer.name)}}}
 }
 const appearance={...defaultCharacter}
 const sounds=soundscape(appearance)
@@ -2509,6 +2901,27 @@ for(const [area,kind,expected,seconds] of [
  assert.deepEqual(played.slice(first),['gulp','vanish'])
 }
 console.log('Passed monster attack cues, interrupted attacks, range and mute')
+{
+ const g=new Game(undefined,[],true)
+ function jumpCues(){
+  const first=played.length
+  for(let i=0;i<60;i++){
+   g.tick(1/60)
+   sounds.tick(g,false)
+  }
+  return played.slice(first).filter(n=>n==='jump'||n==='landing')
+ }
+ g.leap()
+ assert.deepEqual(jumpCues(),['jump','landing'])
+ g.jump=1.2
+ assert.deepEqual(jumpCues(),['landing'],'Walking off a ledge has no takeoff')
+ g.reaches.travel(g,1)
+ g.leap()
+ assert.deepEqual(jumpCues(),['jump','landing'])
+ sounds.reset()
+ played.length=0
+}
+
 const state={t:4.1,attackAt:6,stride:0,jump:0}
 sounds.tick(state,false)
 assert.ok(!played.includes('roar'))
@@ -2559,6 +2972,34 @@ sounds.event('bell')
 sounds.puppy({...idle,t:2.43,lastStep:0})
 assert.deepEqual(played.slice(catCalls).filter(name=>['mew','woof','bark'].includes(name)),Array(4).fill('mew'))
 console.log('Passed sample levels, roar and fire timing, companion calls and mute')
+
+// A normal shoulder offset can aim Toto straight into the meadow chest.
+for(const sign of [1,-1]){
+ const g=new Game(undefined,flowers,true),c=chests[0]
+ moveTo(g,c.x-1.4*sign,c.z+sign)
+ g.pet.set(c.x,c.y,c.z+2.14*sign)
+ g.yaw=sign===1?0:Math.PI
+ const check=frames=>{
+  for(let i=0;i<frames;i++){
+   g.tick(1/60)
+   const dx=Math.max(0,Math.abs(g.pet.x-c.x)-.59)
+   const dz=Math.max(0,c.z-.86-g.pet.z,g.pet.z-c.z-.45)
+   assert.ok(Math.hypot(dx,dz)>1,'Room for the muzzle on every side of the open lid')
+  }
+ }
+ check(72)
+ assert.ok(!g.petRunning&&g.pet.distanceTo(g.pos)<2.2)
+ assert.equal(g.prompt,'Open chest')
+ g.interact()
+ check(30)
+ assert.equal(g.prompt,'Take sunstone')
+ g.interact()
+ check(360)
+ // Even a recall to her last step must leave space behind the hinge.
+ g.pet.x+=9
+ check(1)
+ assert.ok(g.pet.distanceTo(g.pos)<2.2)
+}
 
 // Toto follows the same flower coordinates as the visible meadow.
 {

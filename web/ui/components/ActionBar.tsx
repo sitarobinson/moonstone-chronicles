@@ -18,9 +18,9 @@ function BombIcon(){
  </svg>
 }
 
-type Props={actions:Actions,indoors:boolean,combat:boolean,bombSeconds:number,prompt:string,greeting:boolean}
+type Props={actions:Actions,indoors:boolean,carrying:boolean,combat:boolean,bombSeconds:number,prompt:string,greeting:boolean}
 
-export const ActionBar=memo(function ActionBar({actions,indoors,combat,bombSeconds,prompt,greeting}:Props){
+export const ActionBar=memo(function ActionBar({actions,indoors,carrying,combat,bombSeconds,prompt,greeting}:Props){
  return <>
   <div id="actions" hidden={indoors||!combat}>
    <button id="sword" aria-label="Sword" aria-keyshortcuts="F"
@@ -34,6 +34,6 @@ export const ActionBar=memo(function ActionBar({actions,indoors,combat,bombSecon
    </button>
   </div>
   <button id="hint" hidden={!prompt} className={greeting?'greet':undefined} onClick={actions.interact}>E · {prompt}</button>
-  <button className="round" id="jump" hidden={indoors} aria-label="Jump" onClick={actions.jump}>↑</button>
+  <button className="round" id="jump" hidden={indoors} aria-label={carrying?'Turn crate':'Jump'} onClick={actions.jump}>{carrying?'↻':'↑'}</button>
  </>
 })

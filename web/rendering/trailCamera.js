@@ -1,5 +1,6 @@
 import {MathUtils} from 'three'
-import {islands,span,trailheads,origin,summit,entrance,innerGate,door} from '../gameplay/reaches.js'
+import {exits,shrine} from '../gameplay/temples.js'
+import {islands,span,trailheads,origin,summit,entrance,door} from '../gameplay/reaches.js'
 
 // Shared with the scenery so the camera respects the shoreline openings.
 export const borders=islands.map((_,area)=>[-1,1].flatMap(side=>[
@@ -55,11 +56,13 @@ export function trailCamera(camera,g,close,boom,front,dt){
  const p=g.pos,r=g.reaches,exploring=!!r.trail
  const dx=Math.sin(g.yaw),dz=-Math.cos(g.yaw)
  // Look over the roof from afar, then settle low enough to see up the steps.
- const facingDoor=r.temple?(dz>0?door:r.onward?innerGate:null):g.passage?entrance:null
+ const side=Math.abs(dx)>Math.abs(dz)?(dx<0?1:3):dz>0?2:0
+ const facingDoor=r.temple?(r.openSide(side)?exits[side]:null):g.passage?entrance:null
  const doorView=facingDoor?(1-smoothstep(Math.hypot(p.x-facingDoor.x,p.z-facingDoor.z),5.5,10))*
-  smoothstep(facingDoor===door?dz:-dz,.64,.953)*(1-front):0
+  smoothstep(r.temple&&side%2?Math.abs(dx):facingDoor===door?dz:-dz,.64,.953)*(1-front):0
  const approach=r.temple||r.road?0:
   smoothstep(-p.z,3,15)*(1-smoothstep(Math.abs(p.x-origin),5,12))*Math.max(0,-dz)*(1-doorView)
+ const board=r.wing&&!close?1-doorView:0
  const follow=close?5:exploring?6.2+8.8*approach:lerp(10,6.6,doorView)
  const desired=lerp(follow,close?4.6:5.5,front)
  const safe=exploring&&!r.road?trailClearance(r.area,r.ready,p.x-origin,p.z,g.yaw,desired):desired
@@ -80,7 +83,7 @@ export function trailCamera(camera,g,close,boom,front,dt){
  const alpine=r.area===3&&exploring
  const climb=alpine?1-smoothstep(p.z,17,23):0
  const groundY=g.groundAt(p.x,p.z)
- const high=exploring?5.1-.65*climb+4.9*approach:10
+ const high=exploring?5.1-.65*climb+4.9*approach:10+2.6*board
  const pitch=Math.sin(g.pitch)
  const lift=close?4:lerp(high,4.21,doorView)+(exploring?2.1:5)*pitch
  // Drop to her level on a front orbit. In tight quarters widen the lens,
@@ -100,7 +103,9 @@ export function trailCamera(camera,g,close,boom,front,dt){
   const active=boss.hp?1:1-smoothstep(g.t-boss.hit,0,.62)
   aim+=smoothstep(facing,.03,.78)*active*(2.61+.53*smoothstep(x*dx+z*dz,3,8))
  }
- camera.lookAt(p.x+ahead*dx,groundY+aim,p.z+ahead*dz)
+ // Offset toward the board so the controls and their effects stay in view together.
+ const shift=board*.33
+ camera.lookAt(lerp(p.x+ahead*dx,shrine,shift),groundY+aim,lerp(p.z+ahead*dz,0,shift))
  if(exploring)camera.rotateX(Math.max(0,-g.pitch-.29)*1.35)
  const wide=camera.aspect<1?73:55
  const fit=2*Math.atan(2.25/distance)*180/Math.PI

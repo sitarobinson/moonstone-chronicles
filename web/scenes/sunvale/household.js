@@ -64,7 +64,7 @@ function kitchen(g,c){
  cyl(g,cream,-.895,1.403,0,.176,.247,.061,18)
  orb(g,dark,-.895,1.465,0,.065,.053,.065)
  bevel(g,0xc2c4b8,.536,1.061,.092,.995,.041,.778)
- bevel(g,water,.536,1.083,.092,.859,.029,.641)
+ bevel(g,water,.536,1.083,.092,.859,.029,.641).userData.water=true
  tap(g,.536,1.06,-.362)
  bevel(g,oak,0,2.064,-.277,length-.04,.112,.554)
  for(let j=0;j<3;j++){
@@ -116,7 +116,7 @@ function bathroom(g,c){
  }
  ceramic(g,enamel,0,.484,0,2.292,.794,1.158,.217)
  ceramic(g,cream,0,.846,0,2.39,.186,1.253,.092)
- ceramic(g,water,0,.935,0,2.088,.031,.965,.015)
+ ceramic(g,water,0,.935,0,2.088,.031,.965,.015).userData.water=true
  tap(g,0,.93,-.503)
  for(const side of [-1,1])for(const s of [-1,1])orb(g,gold,side*.907,.139,s*.45,.129,.137,.115)
  const [[x,z],[a,b]]=bathFixtures
@@ -124,7 +124,7 @@ function bathroom(g,c){
  sink.rotation.y=pi/2
  cyl(sink,cream,0,.419,0,.173,.202,.858,16)
  ceramic(sink,enamel,0,.917,0,1.155,.192,.682,.087)
- orb(sink,water,0,1.007,.038,.451,.022,.239)
+ orb(sink,water,0,1.007,.038,.451,.022,.239).userData.water=true
  tap(sink,0,1.015,-.247)
  cyl(sink,0x9dc7d2,0,1.973,-.312,.491,.491,.054,32).rotation.x=pi/2
  ring(sink,gold,0,1.973,-.272,.488,.046)

@@ -4,6 +4,7 @@ import {
 } from 'three'
 import {hero,body,arms,legs,head,ponytail} from '../rigs/hero.js'
 import {toto,companionBody,wag,muzzle,paws} from '../rigs/companion.js'
+import {carryLift} from '../gameplay/sunstones.js'
 import {acting,puppyPose} from './acting.js'
 import {original,pigment} from './character.js'
 import {createFace} from './face.js'
@@ -172,13 +173,13 @@ export function createCast(scene,design=original){
   const pose=acting(g)
   const {walk,run,foot,air,landing,sway,twist,pitch,bob,breath,checkIn,joy,alarm,hurt,swish}=pose
   const rest=g.porchSeat,elapsed=rest?restTime(g):0
-  const sit=MathUtils.smoothstep(elapsed,.04,.61)
+  const sit=g.rescue?1-g.rescue.rise:MathUtils.smoothstep(elapsed,.04,.61)
   hero.visible=!first
   hero.scale.setScalar(g.sleeping?.81:1-.1*sit)
   hero.rotation.x=0
   hero.position.copy(g.pos)
   hero.rotation.y-=previousSpin
-  turn(hero,g.face,wake?1:1-Math.exp(-18*dt))
+  turn(hero,g.face,wake||g.crateGrip?.turn?1:1-Math.exp(-18*dt))
   const lag=rest?0:Math.sin(hero.rotation.y-g.face)
   previousSpin=g.spin?.angle??0
   hero.rotation.y+=previousSpin
@@ -224,6 +225,19 @@ export function createCast(scene,design=original){
    pose.face.lookX=-side*.32*glance
    pose.face.lookY=-.32*glance
   }
+  if(g.rescue){
+   const {awake,nudge,blink}=g.rescue
+   hero.position.y-=.54*sit
+   for(const leg of legs)leg.rotation.x=1.36*sit
+   body.position.set(0,.018*breath,0)
+   body.rotation.set(-.12*sit*(1-awake),0,.06*nudge)
+   pose.sit=sit
+   pose.nod=-.29+.17*awake-.14*(1-sit)
+   pose.turn=.52*awake
+   pose.tilt=.09*nudge-.085*awake
+   Object.assign(pose.face,{shut:1-awake+blink,smirk:0,alarm:0,hurt:0,joy:0,resolve:0,curious:0,
+    lookX:-.42,lookY:-.63,smile:-.17+.96*awake,width:.055,part:.11+.12*awake})
+  }
   if(g.feasting){
    for(const leg of legs)leg.rotation.x=1.24
    pose.face.smile=.82
@@ -231,8 +245,19 @@ export function createCast(scene,design=original){
    pose.nod=g.nod
    pose.turn=0
   }
+  if(g.crateGrip){
+   const {reach,lift}=g.crateGrip
+   const crouch=reach*(1-lift/carryLift)
+   pose.carry=g.crateGrip
+   pose.nod-=.18*reach+.16*crouch
+   pose.face.lookY=-.52*reach
+   body.position.y-=.22*crouch
+   body.position.z=MathUtils.lerp(body.position.z,-.062,reach)
+   body.rotation.x=MathUtils.lerp(body.rotation.x,-.036-.045*crouch,reach)
+   for(const leg of legs)leg.rotation.x+=.14*crouch
+  }
   gesturePose(pose,t)
-  gear.belt.visible=gear.sheath.visible=gear.wand.visible=!g.reaches.won&&!rest
+  gear.belt.visible=gear.sheath.visible=gear.wand.visible=!g.reaches.won&&!rest&&!g.rescue
   trail(previousSpin,gear.wand)
   head.rotation.set(pose.nod,pose.turn-.32*lag,pose.tilt,'YXZ')
   head.position.z=g.sleeping?-.12:0
@@ -270,10 +295,14 @@ export function createCast(scene,design=original){
   }
   expression(pose.face)
   skirt(-.74*walk*sin(stride-.86)-.4*lag-.17*breath,air+.64*landing+.76*run+.32*walk,sit)
-  shade(g.pos,g.jump,!first&&!g.sleeping&&!rest,g)
+  shade(g.pos,g.lift??g.jump,!first&&!g.sleeping&&!rest,g)
 
   const puppy=puppyPose(g,checkIn)
-  if(g.feasting)puppy.sit=1
+  if(g.feasting||g.watchSpot&&!g.petRunning)puppy.sit=1
+  if(g.rescue){
+   const {awake,nudge}=g.rescue
+   Object.assign(puppy,{sit:0,woof:0,excited:false,pace:0,tracking:0,lift:.3+.64*awake-.41*nudge,sweep:0,pant:.58*awake})
+  }
   const hop=MathUtils.clamp((elapsed-.38)/.61,0,1)
   if(rest){
    puppy.sit=MathUtils.smoothstep(elapsed,.87,1.15)
@@ -315,7 +344,7 @@ export function createCast(scene,design=original){
    p.position.z=(hind?.31-.349*seated:-.16-.083*tracking-.134*seated)+.115*pace*cos(phase)
    p.rotation.set(hind?1.24*seated:0,hind?-.32*side*seated:0,0,'YXZ')
    const {x,z}=p.position
-   const slope=rest?0:g.groundAt(g.pet.x+x*dz+z*dx,g.pet.z+z*dz-x*dx)-g.pet.y
+   const slope=rest||g.lift?0:g.groundAt(g.pet.x+x*dz+z*dx,g.pet.z+z*dz-x*dx)-g.pet.y
    p.position.y=.15-(hind?.036:0)*seated+MathUtils.clamp(slope,-.075,.075)+.108*pace*max(0,sin(phase))
   })
   wag.position.set(-.218*seated,.437-.17*seated,.394-.091*seated)
@@ -348,6 +377,6 @@ export function createCast(scene,design=original){
    // downhill trails so he can't tuck his head into his front paws.
    muzzle.position.y+=tracking*MathUtils.clamp(goal-nose.y,-.064,.128)
   }
-  pawShade(g.pet,bounce,toto.visible&&!rest,g)
+  pawShade(g.pet,g.lift??bounce,toto.visible&&!rest,g)
  }
 }

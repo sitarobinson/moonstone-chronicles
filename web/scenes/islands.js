@@ -1,7 +1,9 @@
+import {puzzleRoom,sealCrest} from './puzzleRoom.js'
+import {pool,droplets,dropMaterial} from '../rendering/water.js'
 import {
  AdditiveBlending,BufferGeometry,DataTexture,DoubleSide,
- Float32BufferAttribute,Fog,LineSegments,MathUtils,MeshBasicMaterial,MeshStandardMaterial,Points,
- PointsMaterial,ShaderMaterial,TorusGeometry,Vector2,Vector3
+ Float32BufferAttribute,Fog,LineSegments,MathUtils,MeshBasicMaterial,MeshStandardMaterial,PlaneGeometry,Points,
+ PointsMaterial,ShaderMaterial,TorusGeometry,QuadraticBezierCurve3,TubeGeometry,Vector2,Vector3
 } from 'three'
 import {sceneCache,releaseScene} from '../rendering/streaming.ts'
 import {group,box,orb,cyl,mesh,limb,sharedPrimitives} from '../../world.js'
@@ -26,7 +28,11 @@ function ring(p,c,x,y,z,r,w){
 }
 function villageWall(scene){
  const wall=group(scene)
+ wall.name='Sunvale perimeter'
  const {side,north,south,depth}=boundary
+ // The full temple front closes the boundary between its corner columns.
+ // Only the freestanding trail gate needs wall sections up to its piers.
+ const halfTemple=sanctuarySize.width/2
  const shades=[0x516485,0x617599,0x66799b,0x495c80]
  // Short courses step up the hillside. Overlap the footings on steep ground.
  function run(x,z,endX,endZ){
@@ -50,7 +56,7 @@ function villageWall(scene){
   }
  }
  for(const s of [-1,1]){
-  run((s<0?trailheads[0]:gate).x+2*s,north,side*s,north)
+  run(s<0?trailheads[0].x-2:gate.x+halfTemple,north,side*s,north)
   run(side*s,north,side*s,south)
   for(const z of [north,south]){
    const x=side*s,y=height(x,z)
@@ -60,7 +66,7 @@ function villageWall(scene){
    orb(wall,star,x,y+5.4,z,.16)
   }
  }
- run(trailheads[0].x+2,north,gate.x-2,north)
+ run(trailheads[0].x+2,north,gate.x-halfTemple,north)
  run(-side,south,side,south)
  bake(wall)
 }
@@ -249,7 +255,8 @@ function* crossingScene(p,i,time){
  }
  const [a,b]=road.rest
  cyl(g,stone,a,.26,b,1.54,1.69,.52,16)
- cyl(g,moon,a,.54,b,1.37,1.37,.06,16)
+ ring(g,ivory,a,.53,b,1.394,.074).rotation.x=PI/2
+ pool(p,time,a,.558,b,1.37,0x27b7ba,true)
  for(let k=0;k<9;k++){
   const t=k*2*PI/9
   orb(g,ivory,a+1.5*sin(t),.55,b+1.5*cos(t),.24,.2,.24)
@@ -331,7 +338,31 @@ function* garden(p,i,time,puppy,patrolCenters){
  return {...sanctuary(p,i,0,mountain?14:0,entrance.z),shortcut,trees,openGate:trailGate(p,i)}
 }
 
-function temple(p,i,chamber){
+function fountain(p,time,x,z){
+ const basin=pool(p,time,x,1,z,1.055,0x24aebf,true)
+ // A continuous core thins towards the rim, with loose beads leaving it.
+ for(let j=0;j<4;j++){
+  const a=j*PI/2,x=.79*cos(a),z=.79*sin(a)
+  const path=new QuadraticBezierCurve3(new Vector3(),new Vector3(x/2,1.14,z/2),new Vector3(x,0,z))
+  mesh(basin,new TubeGeometry(path,24,.035,8,false),dropMaterial).castShadow=false
+ }
+ cyl(basin,dropMaterial,0,.52,0,.046,.092,1.04,16).castShadow=false
+ const spray=droplets(basin,55)
+ p.userData.flow=()=>spray(drop=>{
+  const t=time.value
+  for(let k=0;k<55;k++){
+   const u=(k*.618+t*(k<32?1.46:1.03))%1
+   const a=k*2.4,jet=k>=32
+   const r=jet?.26*u:.79*u
+   const angle=jet?a:k*PI/2+.15*sin(a)
+   const h=jet?1.2+.068*sin(a):.57+.052*cos(a)
+   const size=jet?.033+.019*sin(a):.018+.006*cos(a)
+   drop(r*cos(angle),4*h*u*(1-u),r*sin(angle),size,size*(1+.69*Math.abs(1-2*u)))
+  }
+ })
+}
+
+function temple(p,i,chamber,time){
  const [base,trim]=palettes[i]
  const walls=buildChamber(p,i,chamber)
  if(i===3&&chamber===2){
@@ -353,8 +384,8 @@ function temple(p,i,chamber){
   if(i===2){
    if(j===1){
     cyl(p,stone,x,.56,v.z,1.17,.53,.82,12)
-    cyl(p,moon,x,1,v.z,1,1,.07,12)
-    for(let k=-1;k<=1;k++)orb(p,moon,x+.32*k,1.4,v.z,.12,.85-.3*k*k,.16)
+    ring(p,trim,x,.985,v.z,1.086,.088).rotation.x=PI/2
+    ring(p,gold,x,.824,v.z,1.032,.035).rotation.x=PI/2
    }else for(let k=0;k<8;k++){
     const a=k*PI/4
     orb(p,0x319856,x+.69*sin(a),.36,v.z+.69*cos(a),.32,.22,.69).rotation.y=a
@@ -376,10 +407,16 @@ function temple(p,i,chamber){
   }
  }
  bake(p)
+ if(i===2&&chamber===0){
+  const v=stations[i][1]
+  fountain(p,time,v.x-shrine,v.z)
+ }
  walls.forEach(bake)
  p.add(...walls)
  p.userData.walls=walls
  if(chamber<2)p.userData.bars=bake(grille(walls[0],i,innerGate.z))
+ if(chamber===0)p.userData.clues=sealCrest(walls[0])
+ if(chamber>=3)p.userData.clues=puzzleRoom(p,i,chamber)
 }
 
 // A single draw call for the shower. Both ends of a drop wrap together
@@ -462,6 +499,11 @@ export function createIslands(scene,village=group(scene),renderer){
   const sparks=[-1,0,1].map(()=>orb(root,star,x-shrine,1,z,.18,.34,.18,true))
   return {disc,sparks}
  })
+ // The central brass stud lights only after its guardian falls.
+ const beacon=group(root)
+ cyl(beacon,gold,0,.059,0,.61,.65,.043,40)
+ cyl(beacon,star,0,.088,0,.536,.536,.023,40)
+ const gleams=Array.from({length:8},()=>orb(beacon,star,0,0,0,.05,.12,.05,true))
  const dim=new MeshStandardMaterial({color:0x5b467a})
  const relic=moonstone(root)
  const monsters=createMonsters(root)
@@ -474,6 +516,10 @@ export function createIslands(scene,village=group(scene),renderer){
  }
  const halo=new DataTexture(spot,32,32)
  halo.needsUpdate=true
+ const glow=mesh(beacon,new PlaneGeometry(3.6,3.6),new MeshBasicMaterial({
+  map:halo,color:0xffbd49,transparent:true,depthWrite:false,blending:AdditiveBlending
+ }),0,.11,0)
+ glow.rotation.x=-PI/2
  const dust=new Points(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(motes,3)),new PointsMaterial({color:0xffeb8c,size:.32,map:halo,transparent:true,depthWrite:false,blending:AdditiveBlending}))
  const rain=orchidRain(time)
  root.add(dust,rain)
@@ -481,7 +527,7 @@ export function createIslands(scene,village=group(scene),renderer){
  const mist=new Fog(0,8,17)
  function* build(place,land){
   const {area,kind}=place
-  if(kind==='temple')return temple(land,area,place.room)
+  if(kind==='temple')return temple(land,area,place.room,time)
   if(kind==='trail')land.userData=yield* crossingScene(land,area,time)
   else land.userData=yield* garden(land,area,time,puppy,area===2?patrolCenters:null)
   land.traverse(m=>{if(m.material===paint)m.material=vegetation})
@@ -507,9 +553,9 @@ export function createIslands(scene,village=group(scene),renderer){
    if(g.pos.z>=-1)return {kind:'region',area:area+1}
    if(area)return {kind:'region',area}
   }else if(r.temple){
-   if(r.chamber>0&&(r.returning||g.pos.z>2&&Math.cos(g.yaw)<0))
-    return {kind:'temple',area,room:r.chamber-1}
-   if(r.onward)return {kind:'temple',area,room:r.chamber+1}
+   const side=Math.abs(Math.sin(g.yaw))>.71?(Math.sin(g.yaw)<0?1:3):Math.cos(g.yaw)<0?2:0
+   const room=r.links[side]
+   if(room!==null&&room>=0&&r.openSide(side))return {kind:'temple',area,room}
   }else if(g.pos.z<4){
    if(g.passage&&Math.abs(g.pos.x-(area?entrance.x:gate.x))<8)
     return {kind:'temple',area,room:0}
@@ -568,6 +614,7 @@ export function createIslands(scene,village=group(scene),renderer){
    const parent=r.active?root:scene
    if(land.parent!==parent)parent.add(land)
    land.visible=true
+   land.userData.flow?.()
    land.position.set(x,y,z)
   }
   if(current)show(current,0,0,0)
@@ -643,6 +690,9 @@ export function createIslands(scene,village=group(scene),renderer){
   }else{
    const {x,z}=camera.position
    const sides=[-z,shrine-x,z,x-shrine]
+   const {bars,clues}=current.userData
+   if(bars)bars.visible=!r.onward
+   clues?.(r.trial,t)
    current.userData.walls.forEach((wall,j)=>wall.visible=camera.isOrthographicCamera||sides[j]<9.6)
   }
   throughDoor(g,camera,current,dawn,village,sheet,sky)
@@ -660,7 +710,6 @@ export function createIslands(scene,village=group(scene),renderer){
    m.rotation.y=t
    m.position.y=1.14+.14*sin(t*3+j)
   })
-  if(r.chamber===0||r.chamber===1)current.userData.bars.visible=!r.onward
   fires.forEach((m,j)=>{
    m.visible=i===3&&!r.temple&&r.fires[j]
    m.scale.y=1+.19*sin(8*t+j)
@@ -680,6 +729,16 @@ export function createIslands(scene,village=group(scene),renderer){
     m.scale.set(.18*size,.34*size,.18*size)
    })
   })
+  beacon.visible=!!r.returnSpot&&!g.storyStone
+  if(beacon.visible){
+   beacon.position.set(r.returnSpot.x-shrine,0,r.returnSpot.z)
+   glow.scale.setScalar(1+.12*sin(3*t))
+   gleams.forEach((m,j)=>{
+    const u=(.69*t+j*.375)%1,a=j*2.4+t
+    m.position.set(.48*sin(a),.12+1.43*u,.48*cos(a))
+    m.scale.set(.044,.095,.044).multiplyScalar(sin(PI*u))
+   })
+  }
   relic.visible=r.chamber===2&&!r.boss.hp&&!r.won&&(i===3||!!g.storyStone)
   relic.rotation.set(0,.38*sin(t*1.4),.31+.12*sin(t*2))
   relic.position.set(g.storyStone?.x??0,g.storyStone?.y??2+.23*sin(t*3),altar.z+(g.storyStone?.z??0))

@@ -38,7 +38,7 @@ export function nearbyChair(g){
 
 export function sitDown(g,seat){
  // Keep the walkable positions for getting back up and for map travel.
- g.porchSeat={seat,other:seats[seat.house][1-seat.index],start:g.t,rise:null}
+ g.porchSeat={seat,other:seats[seat.house][1-seat.index],start:g.t,rise:null,yaw:0,pitch:.097}
  g.petRunning=g.moving=g.swordHeld=false
  g.petPace=g.pace=g.tracking=g.sniff=0
  g.scent=null

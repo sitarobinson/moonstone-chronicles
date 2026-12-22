@@ -4,9 +4,11 @@ Travel with Toto across four regions to recover the stolen Moonstone. When Lio r
 
 ![The traveler and Toto on the road to the Temple of Dawn in Sunvale](Previews/Village.png)
 
-[Play](#getting-started) · [Intro](#opening-cinematic) · [Regions](#the-four-regions) · [Controls](#controls) · [Screenshots](#screenshots) · [Temples](#the-four-temples) · [Character studio](#character-studio) · [Development](#development)
+[Play online](https://moonstone-chronicles.web.app/) · [Getting started](#getting-started) · [Intro](#opening-cinematic) · [Full story and open questions (spoilers)](STORY.md) · [Regions](#the-four-regions) · [Controls](#controls) · [Screenshots](#screenshots) · [Temples](#the-four-temples) · [Character studio](#character-studio) · [Development](#development)
 
 ## Getting started
+
+[Play Moonstone Chronicles](https://moonstone-chronicles.web.app/) in a WebGL 2 browser. The hosted game keeps its own browser save, separate from local and offline copies.
 
 **Play offline** by opening `index.html` in a browser with WebGL 2. The page includes the engine, art, music and recorded dialogue. Keep `revision.js` beside it to reload an open local file after a new build.
 
@@ -23,7 +25,15 @@ Choose **Customize character** before **Begin story**, or open [the character cr
 
 In **Gear**, choose silk, leather or armored gloves. **Match outfit** keeps the sword grip, sheath, boots and cuffs in sync with your outfit, including changes at Mira’s shop. Pick a swatch to give the gear its own color.
 
-**Reset to default** keeps Hero or Heroine selected and restores the original colors, clothes and companion. **Save character** remembers your choices in this browser’s local storage. Use **Esc → Customize character** to edit them during play. Press **R** to start a fresh adventure with your saved character. Before you settle in Sunvale, quest progress lasts for the current session. After the welcome feast, reloading the regular game resumes your home life in this browser. Preview links use temporary progress.
+**Reset to default** keeps Hero or Heroine selected and restores the original colors, clothes and companion. **Save character** remembers your choices in this browser’s local storage. Use **Esc → Customize character** to edit them during play.
+
+### Saving an adventure
+
+Select **Save** beside **Controls** or press **Esc → Save / Load**. Choose one of three slots for a point you can return to. Each shows the location, time and sunstone count. Loading a slot in the regular game makes it your new autosave. **R** starts over after confirmation and keeps the manual slots.
+
+The regular game saves when you collect a sunstone, solve a room, defeat a guardian or leave the page. It also saves every 15 seconds during play. Reopen the same address in the same browser profile to resume. Saves stay on this device. Clearing site data removes them. A save made inside a shop or during a jump resumes at a safe starting point.
+
+Preview links have autosave turned off. To keep a preview adventure, save it to a slot, open the regular game without the preview parameters and load that slot.
 
 Open **Esc → Music player** to [listen to all five tracks](http://127.0.0.1:5173/?music) and adjust music separately from sound effects. The game synthesizes the score locally. The introduction and Sunvale conversations have captions and offline voices.
 
@@ -39,11 +49,11 @@ https://github.com/user-attachments/assets/455841ae-86b9-4a6e-be33-f3f223dc1e2d
 
 ## The four regions
 
-Follow the traveler and Toto from Sunvale to Cloudspire. Defeating each of the first three [temple guardians](#the-four-temples) opens the next crossing. Leave through the temple’s south doorway, then follow the compass to the trail along the northern boundary.
+Follow the traveler and Toto from Sunvale to Cloudspire. Defeating each of the first three [temple guardians](#the-four-temples) opens the next crossing. Step into the gold light or retrace your steps to the exit, then follow the compass to the trail along the northern boundary.
 
 | Arrival | Where to go |
 | --- | --- |
-| [![The traveler and Toto on Sunvale’s cobbled street between the bakery and fruit trees](Previews/Sunvale.png)](Previews/Sunvale.png) | **Sunvale** · Region 1<br>Search the cottages for three sunstones to open the Temple of Dawn. When the bell rings, take the west trail. |
+| [![The traveler and Toto on Sunvale’s cobbled street between the bakery and fruit trees](Previews/Sunvale.png)](Previews/Sunvale.png) | **Sunvale** · Region 1<br>Find three sunstones outdoors in Sunvale to open the Temple of Dawn. When the bell rings, take the west trail. |
 | [![Fireflies over the wooden footbridges of Firefly Marsh](Previews/FireflyMarsh.png)](Previews/FireflyMarsh.png) | **Firefly Marsh** · Crossing<br>At the first fork, go left for the spring or right to cross the marsh toward Gloamwood. |
 | [![A purple path between glowing mushrooms at the entrance to Gloamwood](Previews/Gloamwood.png)](Previews/Gloamwood.png) | **Gloamwood** · Region 2<br>Light the flower with one spark first, then the ones with two and three. After the Lantern Crypt, take the east trail. |
 | [![Giant lily pads branching across Lotus Delta](Previews/LotusDelta.png)](Previews/LotusDelta.png) | **Lotus Delta** · Crossing<br>Explore both branches of the lily pad trail. Step on both pink seed beds to grow the last bridge to Orchid Wilds. |
@@ -68,7 +78,13 @@ Select any screenshot to open it at full resolution. These pictures come from th
 
 ## Controls
 
-Search the six original shops for three hidden sunstone chests. Press **E** to open a chest, then **E** again to take the sunstone inside. The compass points to the northern gatehouse once you have all three. Defeating Sunplume automatically rings the Sunvale Bell and ends the village attacks. Leave the temple and follow the compass west to the Firefly Marsh trail. Shop doors open as you approach during business hours. Walk inside with Toto to explore in first person. Click or press a key to enable browser sound.
+All three sunstones are outdoors, even after the shops close at 9 PM.
+
+- Look among the flowers in the [northwest grove](http://127.0.0.1:5173/?treasure=grove&day).
+- Press **E** at the [well east of the bell tower](http://127.0.0.1:5173/?treasure=well&night) to crank the chest up.
+- Behind [the Weaver](http://127.0.0.1:5173/?treasure=roof&day), approach a crate from any clear side. Press **E** to lift or set it down. Use **WASD** or the **arrow keys** to carry it across open ground in Sunvale, including the sloped streets. Press **Space** or tap **↻** for a quarter turn. Set one crate by the striped awning. Walk a second crate straight up to it and press **E** when **Stack crate** appears. You can lift the top crate back off with **E**. Place the third beside the stack. Jump from the single crate to the stack, then onto the awning and across to the [roof tiles](http://127.0.0.1:5173/?treasure=deck&day). Toto waits below.
+
+Press **E** to open a chest, then **E** again to take the sunstone inside. The compass points to the northern gatehouse once you have all three. Defeating Sunplume automatically rings the Sunvale Bell and ends the village attacks. Leave the temple and follow the compass west to the Firefly Marsh trail. Shop doors open as you approach during business hours. Walk inside with Toto to explore in first person. Click or press a key to enable browser sound.
 
 | Control | Action |
 | --- | --- |
@@ -84,7 +100,7 @@ Search the six original shops for three hidden sunstone chests. Press **E** to o
 | **V**, J | World and local maps, journal |
 | **Y** | Local sky, moon phase and lighting previews |
 | Esc, ?, M | Pause or close a panel, show controls, toggle sound |
-| **R** | Restart immediately, including from a paused game |
+| **R** | Restart the adventure and keep manual save slots |
 
 ## Local sky
 
@@ -94,9 +110,11 @@ Try [sunrise in Sunvale](http://127.0.0.1:5173/?region=1&sky=sunrise), [night in
 
 ## Life in Sunvale
 
-Behind the shops, visit [Ivy and Kit on the east lane](http://127.0.0.1:5173/?house=ivy) or [Otis on the west lane](http://127.0.0.1:5173/?house=otis&room=living). Each cottage has a [covered porch with two rocking chairs](http://127.0.0.1:5173/?home&room=porch&day). Approach either chair and press **E** to [sit with Toto](http://127.0.0.1:5173/?home&sit=1&day). Toto jumps onto the other chair. Press **E** again or move to get up. Their single-story homes have furnished kitchens, sitting areas, bathrooms and laundry rooms. Ivy and Kit each have a bedroom. Otis uses his spare room as a study. The neighbors welcome visitors from 7 AM to 9 PM.
+Behind the shops, visit [Ivy and Kit on the east lane](http://127.0.0.1:5173/?house=ivy) or [Otis on the west lane](http://127.0.0.1:5173/?house=otis&room=living). Each cottage has a [covered porch with two rocking chairs](http://127.0.0.1:5173/?home&room=porch&day). Approach either chair and press **E** to [sit with Toto](http://127.0.0.1:5173/?home&sit=1&day). Toto jumps onto the other chair. Drag or hold **←** or **→** for a full turn. At the cottage wall the camera switches to the nearer rider’s view. Start in the other direction to see through the other rider’s eyes. Keep turning to see both chairs again. Press **E** again or move to get up. Their single-story homes have furnished kitchens, sitting areas, bathrooms and laundry rooms. Ivy and Kit each have a bedroom. Otis uses his spare room as a study. The neighbors welcome visitors from 7 AM to 9 PM.
 
-Sunvale Grocery and its orchard are just south of Honeycomb Bakery. [Rowan’s furniture shop, Cedar & Peg](http://127.0.0.1:5173/?shop=7), is across the street from the bakery.
+Sunvale Grocery and its orchard are just south of Honeycomb Bakery. [Rowan’s furniture shop](http://127.0.0.1:5173/?shop=7) is across the street from the bakery.
+
+Compare the shop emblems and rooftop ornaments from the street. Open [Bakery](http://127.0.0.1:5173/?shop=1&outside&day), [Apothecary](http://127.0.0.1:5173/?shop=2&outside&day), [Mapmaker](http://127.0.0.1:5173/?shop=3&outside&day), [Weaver](http://127.0.0.1:5173/?shop=4&outside&day), [Lodge](http://127.0.0.1:5173/?shop=5&outside&day), [Grocery](http://127.0.0.1:5173/?shop=6&outside&day) or [Furniture](http://127.0.0.1:5173/?shop=7&outside&day). Move or turn to return to walking view.
 
 Shops close at **9 PM** and reopen at **7 AM**. Amberlight Lodge stays open. [June](http://127.0.0.1:5173/?night&meet=june) takes over for Nell at night. In regular play the village follows your device’s local time. Press **E** by the upstairs bed to lie down and **E** again to get up. Resting gradually restores hearts during the adventure and keeps the clock running normally.
 
@@ -104,7 +122,7 @@ Meet [Pip in the bakery](http://127.0.0.1:5173/?meet=pip&work), [Lio in the Mapm
 
 [Mira the weaver](http://127.0.0.1:5173/?meet=mira) offers free fittings. Choose **Try on outfits**, use the arrow keys or swatches to preview dresses, and select **Back** to inspect the curls. Turn off **Match Toto** to [pick his cape separately](http://127.0.0.1:5173/?meet=mira&fit=1&toto=2). Use ← and → for the dress and ↑ and ↓ for Toto. Choose **Collar** to leave off the cape. Press **E** to wear the outfit for this adventure or **Esc** to cancel.
 
-[Check in with Nell](http://127.0.0.1:5173/?meet=nell) at Amberlight Lodge. Without a key, using the stairs opens the same conversation. Accept to go up to [your room](http://127.0.0.1:5173/?shop=5&upstairs). Press **E** by the bed to [lie down with Toto](http://127.0.0.1:5173/?shop=5&upstairs&sleep) and recover one heart every four seconds. Press **E** again to get up or walk to wake both of you. You can still [stay at the lodge after moving in](http://127.0.0.1:5173/?home&shop=5). Your room key works for repeat visits during the same session.
+[Check in with Nell](http://127.0.0.1:5173/?meet=nell) at Amberlight Lodge. Without a key, using the stairs opens the same conversation. Accept to go up to [your room](http://127.0.0.1:5173/?shop=5&upstairs). Press **E** by the bed to [lie down with Toto](http://127.0.0.1:5173/?shop=5&upstairs&sleep) and recover one heart every four seconds. Press **E** again to get up or walk to wake both of you. You can still [stay at the lodge after moving in](http://127.0.0.1:5173/?home&shop=5). Your room key stays with your saved adventure.
 
 [Watch Bram](http://127.0.0.1:5173/?harvest) pick apples, oranges and pears on separate trips. He turns toward each new tree and cleans and sorts each delivery inside Sunvale Grocery. Once the trees are picked, he keeps working inside until you leave the area.
 
@@ -112,7 +130,7 @@ Fern [gathers wildmint](http://127.0.0.1:5173/?brew=24) after watering, then [gr
 
 Walk over loose coins to collect them. Each adventure scatters five in Sunvale and four each in Gloamwood, Orchid Wilds and Cloudspire. They stay collected when you travel away and return.
 
-The original six businesses each have a furnished loft. Approach the first step and press **E** or tap the prompt to change floors with Toto. The bakery and lodge have stairs at the back right, the apothecary and weaver at the back left, and the mapmaker and grocery at the front right, relative to the entrance. Sunstone chests stay downstairs. Use `?shop=1` through `?shop=6` to preview the shops or add `&upstairs` to see a loft.
+The original six businesses each have a furnished loft. Approach the first step and press **E** or tap the prompt to change floors with Toto. The bakery and lodge have stairs at the back right, the apothecary and weaver at the back left, and the mapmaker and grocery at the front right, relative to the entrance. Use `?shop=1` through `?shop=6` to preview the shops or add `&upstairs` to see a loft.
 
 The dragon patrol is off by default. [Enable the dragon](http://127.0.0.1:5173/?dragon) for a session and it circles back every 34 seconds. When the fire warning appears, leave the ring or press **F** to drive it back. The heroine draws her sword automatically and returns it to the sheath at her side when the danger passes.
 
@@ -138,9 +156,18 @@ Rowan starts [building on the west lane](http://127.0.0.1:5173/?building) after 
 
 ![The temple rivals and guardians, from Sunvale to Cloudspire](Previews/TempleCast.png)
 
-[See the rivals and guardians](Previews/TempleCast.png) or preview a temple by appending `?temple=1` through `?temple=4` to the game URL. Add `&opening` to watch the doors swing open or `&inside` to start in its first chamber. These previews unlock the selected entrance for the current run. **R** restores normal play.
+[See the rivals and guardians](Previews/TempleCast.png) or preview a temple by appending `?temple=1` through `?temple=4` to the game URL. Add `&opening` to watch the doors swing open or `&inside` to start in its first chamber. These previews unlock the selected entrance for the current run.
 
-Once the north grille opens, look up the stairs to see the next chamber. The south arch leads back one room and exits from the first chamber. [Revisit a cleared temple](http://127.0.0.1:5173/?temple=2&inside&restored) to walk all three rooms with solved puzzles and defeated enemies. Try [the open stairs](http://127.0.0.1:5173/?temple=1&inside&stairs), [a guardian doorway](http://127.0.0.1:5173/?temple=3&inside&stairs&guardian) or [the exit to Gloamwood](http://127.0.0.1:5173/?temple=2&inside&exit).
+Each temple has five rooms. Solve the entrance hall and the two side wings in any order. Each puzzle lights a gem above the north door. All three open the stairs to the rival. Defeat the rival to reach the guardian.
+
+| Temple | West wing | East wing |
+| --- | --- | --- |
+| Dawn | [Sunlit Path](http://127.0.0.1:5173/?temple=1&inside&wing=1) · Cross every tile once. | [Orrery](http://127.0.0.1:5173/?temple=1&inside&wing=2) · Align linked wheels. |
+| Lantern Crypt | [Moth Choir](http://127.0.0.1:5173/?temple=2&inside&wing=1) · Repeat a melody. | [Moonlit Pairs](http://127.0.0.1:5173/?temple=2&inside&wing=2) · Match hidden symbols. |
+| Rain | [Riverbed](http://127.0.0.1:5173/?temple=3&inside&wing=1) · Route water through nine channels. | [Orchard Scales](http://127.0.0.1:5173/?temple=3&inside&wing=2) · Balance the fruit baskets. |
+| Sky | [Glacier Lock](http://127.0.0.1:5173/?temple=4&inside&wing=1) · Slide a crystal onto a star. | [Wind Tunnel](http://127.0.0.1:5173/?temple=4&inside&wing=2) · Time a crossing between gusts. |
+
+After victory, [step into the gold light](http://127.0.0.1:5173/?temple=1&return) and choose **Yes** to [travel outside](http://127.0.0.1:5173/?temple=1&return&ride) with Toto. **No** lets you keep exploring. Step away and return to ask again. In Cloudspire, collect the Moonstone at the altar before leaving. The south arch leads back one room and exits from the first chamber. [Revisit a cleared temple](http://127.0.0.1:5173/?temple=2&inside&restored) to walk all five rooms with solved puzzles and defeated enemies. Try [the open stairs](http://127.0.0.1:5173/?temple=1&inside&stairs), [a guardian doorway](http://127.0.0.1:5173/?temple=3&inside&stairs&guardian) or [the exit to Gloamwood](http://127.0.0.1:5173/?temple=2&inside&exit).
 
 Preview the last hit against [Sunplume](http://127.0.0.1:5173/?bell), [Nightglass](http://127.0.0.1:5173/?victory=2) or [Mossfang](http://127.0.0.1:5173/?victory=3). Press **F** to defeat the guardian and watch the next trail gate swing open. In Sunvale, the bell tolls three times first. Press **Esc** or select **Skip** to return to the chamber early. The gate stays open.
 
@@ -148,12 +175,12 @@ Each temple stays locked until you explore its region. Use **V** to scout routes
 
 | Region | Before the temple | First room | Miniboss | Guardian |
 | --- | --- | --- | --- | --- |
-| Sunvale | Search the cottages for three sunstones. | Step on seals in spark order. | Flick & Flare pursue you together. | Dodge Sunplume’s circles. The bell rings on victory. |
+| Sunvale | Find three sunstones outdoors in Sunvale. | Step on seals in spark order. | Flick & Flare pursue you together. | Dodge Sunplume’s circles. The bell rings on victory. |
 | Gloamwood | Light the grove flowers with **E**, from one spark to three. | **E** flips a lamp and its neighbours. Light all three. | Wickmask relocates after a hit. | Nightglass alternates rings and circles. |
 | Orchid Wilds | Hunt the Orchid Wisps at two jungle ruins. Get a clear line of sight. | Use **E** to draw fresh water for each dry orchid and water it. | Dewbell casts pollen rings from her roots. | Dodge Mossfang’s crossing lanes diagonally. |
 | Cloudspire | Find both ridge beacons and light them with **E**. | Jump with **Space** and land on each chime pad. | Rimeclad alternates crossing lanes and rings. | The Aurora Lynx uses all three patterns. Check the altar after the battle. |
 
-Touching a living monster costs half a heart. You have 0.9 seconds after a hit to move clear before you can take damage again. Walk through open doorways to change rooms. **F** targets the nearest visible enemy in front of you within 10 metres. Move off red markings, jump as they fill or use the sword for temporary protection. The centre of a ring is safe. Defeat sends you back to the current room or region entrance. Press **R** to start over for this session.
+Touching a living monster costs half a heart. You have 0.9 seconds after a hit to move clear before you can take damage again. Walk through open doorways to change rooms. **F** targets the nearest visible enemy in front of you within 10 metres. Move off red markings, jump as they fill or use the sword for temporary protection. The centre of a ring is safe. Winning a temple battle preserves your remaining hearts. Losing your last heart triggers [Toto’s rescue](http://127.0.0.1:5173/?temple=1&inside&rescue). You recover at the current room or region entrance with your sunstones and solved puzzles intact. A defeated traveler faces a fresh guardian on the next attempt.
 
 ## Between temples
 
@@ -200,9 +227,11 @@ Open the [studio](http://127.0.0.1:5173/?studio) to preview the game models on a
 | `npm run typecheck` | Check typed scene, content and interface modules without writing files. |
 | `npm test` | Type-check and run every suite in `test/`. Build first so the delivery checks read the current page. |
 
-Vite updates CSS and compatible React components in place. Changes to the game loop or page can reload the tab and reset your adventure. Run `npm run build` to refresh the hosted and offline copies before testing or sharing them.
+Vite updates CSS and compatible React components in place. The regular game saves before a full Vite reload. Save preview runs to a manual slot before editing. Run `npm run build` to refresh the hosted and offline copies before testing or sharing them.
 
 ### Publishing and profiling
+
+To update the [live game](https://moonstone-chronicles.web.app/), run `npm run build` and `npm test` first. Sign in to the Firebase CLI with project access and run `firebase deploy --only hosting --project moonstone-chronicles` from the repository root. The Hosting predeploy hook rebuilds `dist/` before upload. Check the title screen and [try the porch camera](https://moonstone-chronicles.web.app/?home&sit=1&day) after publishing.
 
 For web hosting, publish the contents of `dist/` together. The hosted page requests numbered MP3s as characters speak. For offline play, share the self-contained `index.html` in the project root. Both builds use the same game and dialogue.
 
@@ -213,7 +242,7 @@ Add test suites as `test/*.test.js`. Run an individual suite from the project ro
 ### Source guide
 
 - `web/index.html` is the Vite entry point. It holds the canvas, loading artwork and React mount points. `web/main.js` connects input, audio and the frame loop. The root `index.html` is generated.
-- `game.js` owns movement, collision and interactions. In `web/gameplay/`, edit `regions.ts` for names, clues and encounters, `reaches.js` for progression and combat, and `sites.js` and `crossings.js` for shared layout data.
+- `game.js` owns movement, collision and interactions. In `web/gameplay/`, edit `regions.ts` for names, clues and encounters, `reaches.js` for progression and combat, `temples.js` for rooms and puzzles, `saves.js` for adventure storage, and `sites.js` and `crossings.js` for shared layout data.
 - `web/scenes/stage.js` assembles the world. Use `scenes/sunvale/` for the village, `islands.js` and `wilderness.js` for regions and trails, `dungeon.js` and `doorway.js` for temples, and `encounters.js` for enemy placement and attack effects.
 - `web/rendering/` handles cameras, lighting, the local sky and mesh batching. `streaming.ts` prepares nearby scenes and releases distant geometry. Use `scenery.ts` for repeated static props. Keep animated joints separate.
 - `web/characters/` contains the traveler, companions and shared character models and poses. The `dragon/`, `villagers/` and `monsters/` subfolders contain their models and animations.

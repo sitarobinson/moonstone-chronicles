@@ -17,10 +17,13 @@ export function hudState(game){
  const sleeping=game.sleeping||!!game.porchSeat
  return {
   hp:reaches.won?null:hp,coins,potions:reaches.won?0:potions,sleeping,indoors:!!game.porchSeat||room>=0||game.laneRoom>=0,title:reaches.title,
+  chamber:reaches.temple?reaches.chamberName:'',
+  seals:reaches.temple&&(reaches.wing||reaches.chamber===0)?reaches.sealCount:null,
+  hint:reaches.temple?reaches.task:'',
   inventory:!sleeping&&(game.home.moved||game.home.readyAt>0),
   canDrink:!reaches.won&&hp<100&&game.potionReady<=t,
   bombSeconds:Math.max(0,Math.ceil(game.bombReady-t)),
-  prompt:game.prompt,greeting:!!game.neighbor,
+  carrying:!!game.crateGrip,prompt:game.prompt,greeting:!!game.neighbor,
   warning:warningText(game),regional:reaches.active
  }
 }

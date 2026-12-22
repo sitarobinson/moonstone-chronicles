@@ -23,7 +23,7 @@ export const shots=[
  [40.35,0,'Your father carried it everywhere. He and I mapped Sunvale together.','Lio'],
  [45.15,0,'He used to play those notes. Said the Moonstone would sing them back if it was near.','Lio'],
  [49.15,0,'Here. Take our map. Fill in the missing paths as you go.','Lio'],
- [55.65,0,'To bring back the Moonstone, free the four temples. Start with the three Sunstones hidden in our cottages.','Lio'],
+ [55.65,0,'To bring back the Moonstone, free the four temples. Start with the three Sunstones hidden around Sunvale.','Lio'],
  [63.15,0,'I’ll save the Moonstone, Lio. I promise. I’ll restore all four regions to their former glory.','Traveler','promise'],
  [67.85,0,'We appreciate your help. It’s a crazy time we’re living in.','Lio','thanks']
 ]

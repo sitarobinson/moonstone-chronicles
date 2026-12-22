@@ -9,8 +9,8 @@ import {Compass,trackCompass} from './Compass.tsx'
 import {Notifications,type NotificationList} from './Notifications.tsx'
 
 type Controls=Actions & {
- drink:()=>void,camera:()=>void,restart:()=>void,
- panel:(name?:'map'|'journal'|'pause'|'controls'|'inventory')=>void
+ drink:()=>void,camera:()=>void,
+ panel:(name?:'map'|'journal'|'pause'|'controls'|'inventory'|'saves')=>void
 }
 type State=ReturnType<typeof hudState>
 
@@ -34,11 +34,11 @@ const Toolbar=memo(function Toolbar({panel,camera}:Pick<Controls,'panel'|'camera
 })
 
 // The menu renderer owns #content, including its local state and focus.
-const Panels=memo(function Panels({panel,restart}:Pick<Controls,'panel'|'restart'>){
+const Panels=memo(function Panels({panel}:Pick<Controls,'panel'>){
  return <>
   <div id="tools">
    <button className="key" id="help" aria-label="Controls" onClick={()=>panel('controls')}><kbd>?</kbd><span> Controls</span></button>
-   <button className="key" id="reset" onClick={restart}><kbd>R</kbd> Restart</button>
+   <button className="key" id="save" onClick={()=>panel('saves')} title="Save or load an adventure">Save</button>
   </div>
   <div id="overlay" hidden>
    <section id="panel" role="dialog" aria-modal="true">
@@ -58,13 +58,17 @@ function HUD({state,controls,notices}:{state:State,controls:Controls,notices:Ref
   <div id="arrival" role="status"><span>{state.title}</span><div aria-hidden="true">✦</div></div>
   <Toolbar panel={controls.panel} camera={controls.camera}/>
   <div id="warning" className={regional?'temple':undefined} hidden={!warning}>{warning}</div>
+  {state.chamber&&<div id="chamber">
+   <strong>{state.chamber}{state.seals!==null&&' · '+state.seals+' / 3 seals'}</strong>
+   <div>{state.hint}</div>
+  </div>}
   <Notifications ref={notices}/>
   {state.inventory&&<button id="openInventory" className="key" aria-keyshortcuts="I" onClick={()=>controls.panel('inventory')}>
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5Q3 3 5 3H19Q21 3 21 5V9M6 13H18M6 19V22M18 19V22M3 19V14Q0 9 4 9Q7 9 7 13M17 13Q17 9 20 9Q24 9 21 14V19H3"/></svg>
    <kbd>I</kbd> Furniture
   </button>}
-  <ActionBar actions={controls} indoors={indoors} combat={!sleeping&&hp!==null} bombSeconds={bombSeconds} prompt={prompt} greeting={greeting}/>
-  <Panels panel={controls.panel} restart={controls.restart}/>
+  <ActionBar actions={controls} indoors={indoors} carrying={state.carrying} combat={!sleeping&&!state.carrying&&hp!==null} bombSeconds={bombSeconds} prompt={prompt} greeting={greeting}/>
+  <Panels panel={controls.panel}/>
  </>
 }
 

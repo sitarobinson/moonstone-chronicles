@@ -1,3 +1,5 @@
+import {returnSequence} from '../web/story/return.js'
+import {rescueSequence} from '../web/story/rescue.js'
 import assert from 'node:assert/strict'
 import {FogExp2,PerspectiveCamera,Scene} from 'three'
 import {Game} from '../game.js'
@@ -71,3 +73,80 @@ for(let area=0;area<4;area++){
 }
 update.clear()
 console.log('Passed victory shots, gate motion, trail views, journal notes, skips and final altar')
+
+// Defeating rivals and guardians, ringing the bell, and taking the
+// optional exit must all preserve the exact number of remaining hearts.
+for(let area=0;area<4;area++)for(const skip of [false,true]){
+ const events=[],game=new Game(type=>events.push(type)),r=game.reaches
+ previewRegion(game,new URLSearchParams('victory='+(area+1)))
+ const health=35
+ game.hp=health
+ assert.equal(r.returnSpot,null)
+ r.travel(game,area,{temple:true,room:1})
+ for(const guard of r.trial.guards){
+  guard.hp=1
+  r.hit(game,guard)
+ }
+ assert.equal(r.returnSpot,null)
+ assert.equal(game.hp,health)
+ r.travel(game,area,{temple:true,room:2})
+ r.hit(game,r.boss)
+ assert.equal(game.hp,health)
+ assert.ok(r.returnSpot)
+ game.pos.copy(r.returnSpot)
+ for(let j=0;j<80;j++)game.tick(1/60)
+ const prompts=()=>events.filter(type=>type==='offerReturn').length
+ assert.equal(prompts(),1)
+ game.pos.z+=2
+ game.tick(.01)
+ game.pos.copy(r.returnSpot)
+ game.tick(.01)
+ assert.equal(prompts(),2)
+ const before=scene.children.length
+ let rising=false,empty=false,landed=false
+ const stage={story(actor,view){
+  assert.notEqual(actor,game)
+  if(r.temple&&actor.pos.y>.7&&view.size>0)rising=true
+  if(r.temple&&!view.size)empty=true
+  if(!r.temple&&view.size===1&&actor.lift===0)landed=true
+ }}
+ const clip=returnSequence(stage,{event(){}},game,overlay,skip)
+ if(skip)clip.advance(.1)
+ else{
+  for(let j=0;clip.advance(.05);j++)assert.ok(j<80)
+  assert.ok(rising&&empty&&landed)
+ }
+ clip.close()
+ assert.equal(scene.children.length,before)
+ assert.ok(!r.temple&&!r.road&&!r.returnSpot)
+ assert.ok(game.passage&&game.pos.z< -17)
+ assert.equal(r.area,area)
+ assert.equal(game.hp,health)
+ assert.equal(r.boss.hp,0)
+ assert.equal(r.won,false)
+ assert.ok(game.pet.distanceTo(game.pos)<2)
+}
+{
+ const events=[],g=new Game(type=>events.push(type)),r=g.reaches
+ previewRegion(g,new URLSearchParams('victory=2'))
+ g.hp=10
+ assert.ok(r.damage(g,10))
+ assert.equal(events.at(-1),'rescue')
+ assert.equal(g.hp,100)
+ assert.equal(g.count,3)
+ assert.equal(r.chamber,2)
+ assert.equal(r.boss.hp,r.boss.max)
+ const pos=g.pos.clone(),pet=g.pet.clone(),before=scene.children.length
+ const audio=[],poses=[]
+ const clip=rescueSequence({story(actor){
+  assert.notEqual(actor,g)
+  poses.push(actor.rescue)
+ }},{event:name=>audio.push(name)},g,overlay,false)
+ for(let j=0;clip.advance(.05);j++)assert.ok(j<100)
+ clip.close()
+ assert.ok(poses.some(p=>p.nudge>.8)&&poses.at(-1).rise===1)
+ assert.equal(audio.filter(sound=>sound==='nuzzle').length,1)
+ assert.ok(pos.equals(g.pos)&&pet.equals(g.pet))
+ assert.equal(scene.children.length,before)
+}
+console.log('Passed Toto rescue, no victory healing, return prompts, transport and skips in all four temples')

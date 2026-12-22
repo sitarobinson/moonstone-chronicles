@@ -8,7 +8,8 @@ import {mesh,cyl,orb,group,limb} from '../../world.js'
 import {Scenery} from '../rendering/scenery.ts'
 import {Batch,noise,bough,crown} from './sunvale/valley.js'
 import {stoneSurface,windMaterial} from './sunvale/village.js'
-import {deckWidth} from '../gameplay/crossings.js'
+import {waterMaterial} from '../rendering/water.js'
+import {bankRadius,deckWidth} from '../gameplay/crossings.js'
 import {borders} from '../rendering/trailCamera.js'
 import {summit,islands,span} from '../gameplay/reaches.js'
 
@@ -670,27 +671,24 @@ export function* shores(p,road,i,radius){
 }
 
 export function* lagoon(p,road,time){
- const water=new Batch(),base=new Color(road.water),foam=new Color(0x83e6ee)
+ const water=new Batch(),base=new Color(road.water),shallows=new Color(0x65dadb)
  for(let j=0;j<=240;j++)for(let k=0;k<=160;k++){
   if(!k&&j%20===0)yield
   const x=k*.55-44,z=j*.32-47
-  const wave=noise(.62*x,3*z+.53*sin(x)),deep=noise(.15*x,.17*z)
-  const c=base.clone().multiplyScalar(.42+deep*.79+.31*wave).lerp(foam,.74*wave**6)
-  const m=water.v(x,-1.46+.048*wave,z,c)
+  let nearest=Infinity
+  for(const [a,b] of road.banks)nearest=min(nearest,(x-a)**2+(z-b)**2)
+  // Store proximity in the existing bend channel, sampled once per vertex.
+  const depth=Math.sqrt(nearest)-bankRadius-.43*noise(x,z)
+  const shore=1-MathUtils.smoothstep(depth,-.42,1.46)
+  const c=base.clone().multiplyScalar(.59+.64*noise(.21*x,.16*z)).lerp(shallows,.36*shore)
+  const m=water.v(x,-1.46,z,c,shore)
   if(k&&j)water.quad(m-162,m-1,m,m-161)
  }
  const m=water.finish(p)
+ m.name='Lagoon'
  m.castShadow=false
  m.userData.ownsMaterial=true
- m.material=new MeshStandardMaterial({vertexColors:true,roughness:.34})
- m.material.onBeforeCompile=shader=>{
-  shader.uniforms.clock=time
-  shader.vertexShader='uniform float clock;\n'+shader.vertexShader.replace(
-   '#include <begin_vertex>',`#include <begin_vertex>
-    float swell=sin(position.z*5.+sin(position.x*1.3)+clock*1.4);
-    transformed.y+=.032*swell;
-    vColor.rgb+=vec3(.18,.32,.36)*pow(max(0.,swell*cos(position.x+clock*.56)),8.);`)
- }
+ m.material=waterMaterial(time,{open:true})
 }
 
 // A shallow cup with radiating ribs and a slit facing away from the path.

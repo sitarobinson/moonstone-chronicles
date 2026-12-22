@@ -1,3 +1,4 @@
+import {layout,unlocked} from '../gameplay/temples.js'
 import {
  Color,DirectionalLight,Fog,Frustum,Group,HemisphereLight,MathUtils,Matrix4,Mesh,
  MeshBasicMaterial,PerspectiveCamera,PlaneGeometry,Scene,Vector3,WebGLRenderTarget
@@ -18,15 +19,20 @@ export function doorway(renderer,createMonsters){
  const cool=new Color(0x94baff)
  view.add(sun,ambient,actors)
  const corner=new Vector3(),matrix=new Matrix4(),frustum=new Frustum()
- let screen,previous,last=-1,angle=0
+ let screen,previous,last=-1,angle=0,heading
  return (game,camera,current,dawn,village,sheet,daylight)=>{
   if(screen){screen.visible=false;screen=null}
   const r=game.reaches,i=r.area
   if(camera.isOrthographicCamera||r.road||game.room>=0)return
-  const inside=r.temple,south=inside&&camera.getWorldDirection(corner).z>0
+  const inside=r.temple
   if(!inside&&(!game.passage||game.pos.z> -3))return
-  if(inside&&!south&&!r.onward)return
-  const portal=inside?current.userData.walls[south?2:0]:(i?current.userData:dawn).building
+  // Keep one render target. Pick the open arch the camera faces and
+  // rotate the view down its matching passage in the destination.
+  camera.getWorldDirection(corner)
+  const side=!inside?0:Math.abs(corner.x)>Math.abs(corner.z)?(corner.x<0?1:3):corner.z>0?2:0
+  const south=side===2
+  if(inside&&!r.openSide(side))return
+  const portal=inside?current.userData.walls[side]:(i?current.userData:dawn).building
   if(!portal.visible)return
   const {z,y}=portal.userData.threshold
   portal.updateWorldMatrix(true,false)
@@ -44,14 +50,14 @@ export function doorway(renderer,createMonsters){
   screen.updateWorldMatrix(false,false)
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   if(!frustum.intersectsObject(screen))return
-  const room=inside?r.chamber+(south?-1:1):0
+  const room=inside?r.links[side]:0
   const outside=room<0
   const source=outside?(i?sheet(i,false,-1,null):village):sheet(i,true,room,null)
   screen.visible=true
   // Moving actors update at 15 fps. Stationary views only need a new
   // frame when the player changes the angle or the destination changes.
-  if(previous===source.id&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
-  previous=source.id;last=game.t;angle=shift
+  if(previous===source.id&&side===heading&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
+  previous=source.id;last=game.t;angle=shift;heading=side
   const night=outside?daylight.night:0
   const sky=outside?horizon(new Color(),i,daylight):new Color(0x211c37)
   view.background=sky
@@ -68,7 +74,12 @@ export function doorway(renderer,createMonsters){
   eye.position.set(x-forward*shift*1.3,h+2.7,start)
   eye.lookAt(x+forward*shift*4,h+(south?1.48:room===2?2.69:1.37),start+forward*11)
   sun.position.set(-8,15,-forward*13)
-  actors.visible=room>0
+  if(side%2){
+   const dir=side===1?-1:1
+   eye.position.set(-dir*8.64,room>=3?4.5:2.7,-dir*shift*1.3)
+   eye.lookAt(dir*2.2,room>=3?.46:1.45,dir*shift*4)
+  }
+  actors.visible=room===1||room===2
   if(actors.visible)pose({t:game.t,pos:{x:shrine,z:5},reaches:{
    area:i,chamber:room,temple:true,creatures:room===2?[r.boss]:r.trial.guards
   }})
@@ -91,8 +102,9 @@ export function doorway(renderer,createMonsters){
     show(state.building,false)
     show(state.shortcut,!r.ready)
    }else{
-    state.walls.forEach((wall,j)=>show(wall,j!==(south?0:2)))
-    show(state.bars,!south&&(room===0?!r.trial.lights.every(Boolean):r.trial.guards.some(f=>f.hp)))
+    state.walls.forEach((wall,j)=>show(wall,j!==(side+2)%4))
+    state.clues?.(r.trial,game.t)
+    show(state.bars,!unlocked(r.trial,room,layout[room][0]))
    }
    renderer.setRenderTarget(target)
    renderer.render(view,eye)

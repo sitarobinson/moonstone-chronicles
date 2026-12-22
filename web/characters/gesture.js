@@ -15,10 +15,11 @@ function arm(upper,{elbow,hand},side){
  const lower=new Quaternion(),inverse=new Quaternion()
  const x=new Vector3(),y=new Vector3(),z=new Vector3(),basis=new Matrix4()
  const gripFrame=new Matrix4(),gripAngle=new Quaternion()
+ const flatPalm=new Quaternion().setFromEuler(new Euler(0,-side*PI/2,side*PI/2,'ZXY'))
  // Empty hands hang down with the thumbs pointing forward.
  const hanging=new Quaternion().setFromUnitVectors(vertical,z.set(0,0,-1))
  hanging.premultiply(new Quaternion().setFromEuler(new Euler(.08,0,side*.2)))
- return (target,fold,lift,relax,hold=0,raise=0,angle,gift)=>{
+ return (target,fold,lift,relax,hold=0,raise=0,angle,gift,carry)=>{
   const anchor=gift?.grips[side>0?1:0]
   if(anchor){
    anchor.updateWorldMatrix(true,false)
@@ -61,8 +62,14 @@ function arm(upper,{elbow,hand},side){
   hand.quaternion.setFromRotationMatrix(basis.makeBasis(x,y,z))
   hand.quaternion.slerp(hanging,side>0?1-hold:relax*(1-hold))
   if(anchor)hand.quaternion.slerp(gripAngle,gift.take)
+  if(carry){
+   // Fingers point up, thumbs in and palms flat against the timber.
+   body.getWorldQuaternion(inverse).invert()
+   gripAngle.setFromAxisAngle(vertical,Math.atan2(carry.nx,carry.nz)).multiply(flatPalm)
+   hand.quaternion.slerp(gripAngle.premultiply(inverse),carry.reach)
+  }
   hand.quaternion.premultiply(inverse.copy(lower).invert())
-  poseHand(hand,relax,gift?.take??0)
+  poseHand(hand,carry?lerp(relax,1,carry.reach):relax,gift?.take??0)
  }
 }
 
@@ -71,13 +78,19 @@ export function armGesture({gloves,prop}){
  const left=arm(arms[0],gloves[0],-1),right=arm(arms[1],gloves[1],1)
  const axis=new Vector3(),rest=new Vector3(),ready=new Vector3()
  const swing=new Euler()
+ function carryTarget(grip,side){
+  const {box,lift,reach,nx,nz,depth}=grip
+  const offset=depth+.044
+  ready.set(box.x+nx*offset+nz*side*.36,box.y-box.h+.81+lift,box.z+nz*offset-nx*side*.36)
+  rest.lerp(body.worldToLocal(ready),reach)
+ }
  return (pose,t)=>{
   const {draw,cast,slash,windup,support,spin,walk,run,foot,air,joy,breath,reach,checkIn,alarm,landing}=pose
   const grip=clamp(draw/.24,0,1),close=smoothstep(draw,.105,.24)
   const slide=smoothstep(draw,.24,.63),raise=smoothstep(draw,.63,1)
   const tip=smoothstep(draw,.12,.51)*(1-smoothstep(draw,.66,.99))
   const sway=.037*foot+.014*breath-.025*landing
-  const relax=1-.28*joy-.21*alarm
+  const relax=(1-.28*joy-.21*alarm)*(1-(pose.carry?.reach??0))
 
   // One rigid prop stays in the scene. The guard sits immediately above
   // the opening until the fingers close. Keep both axes coincident until
@@ -124,7 +137,8 @@ export function armGesture({gloves,prop}){
   rest.x+=.072*sin(PI*grip)
   if(pose.gift)body.updateWorldMatrix(true,false)
   if(pose.sit)rest.lerp(ready.set(.54,1.096,-.448),pose.sit)
-  right(rest,grip,slide,relax*(1-close),grip,raise,wand.quaternion,pose.gift)
+  if(pose.carry)carryTarget(pose.carry,1)
+  right(rest,grip,slide,relax*(1-close),grip,raise,wand.quaternion,pose.gift,pose.carry)
 
   rest.set(-.434-.108*air-.183*joy-.092*walk+.077*draw,
    .923+.156*draw+.176*joy+.056*checkIn+.119*walk+.011*breath,
@@ -133,7 +147,8 @@ export function armGesture({gloves,prop}){
   const lowerGrip=axis.set(0,-.216,0).applyQuaternion(wand.quaternion).add(wand.position)
   rest.lerp(lowerGrip,support)
   if(pose.sit)rest.lerp(ready.set(-.54,1.096,-.448),pose.sit)
+  if(pose.carry)carryTarget(pose.carry,-1)
   left(rest,lerp(.26+.45*draw+.21*walk,1,support),.23*draw,
-   relax*(1-.72*draw)*(1-support),support,support,wand.quaternion,pose.gift)
+   relax*(1-.72*draw)*(1-support),support,support,wand.quaternion,pose.gift,pose.carry)
  }
 }

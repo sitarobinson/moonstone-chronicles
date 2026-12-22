@@ -1,10 +1,12 @@
+import {completeWings} from '../gameplay/temples.js'
+import {chests,well,crates,tiles,tileHeight} from '../gameplay/sunstones.js'
 import {seatSide,chairs} from '../gameplay/porch.js'
 import {restoreFurniture} from '../gameplay/furniture.js'
 import {settleWorld} from '../gameplay/lane.js'
 import {MathUtils} from 'three'
 import {gate,entrance,temples} from '../gameplay/reaches.js'
 import {treeSide,orchardCycle,gardenCycle,shelfTime,shelfSize} from '../gameplay/neighbors.js'
-import {sites,lane,lotPoint,world,stairCorners} from '../gameplay/sites.js'
+import {sites,lane,laneX,lotPoint,world,stairCorners} from '../gameplay/sites.js'
 
 export function previewRegion(game,params){
  // Optional walk-up preview. Restart always returns to ordinary play.
@@ -42,6 +44,7 @@ export function previewRegion(game,params){
   game.done=preview>0||r.won
   for(let j=0;j<preview+(victory?1:0);j++){
    r.trials[j].lights.fill(true)
+   completeWings(r.trials[j])
    for(const foe of r.trials[j].guards)foe.hp=0
   }
   for(let j=0;j<preview;j++){
@@ -77,6 +80,18 @@ export function previewRegion(game,params){
     r.survey(game.pos)
    }
   }else if(crossing)r.travel(game,preview-1,{road:true})
+  else if(params.has('return')){
+   const trial=r.trials[preview]
+   trial.lights.fill(true)
+   completeWings(trial)
+   for(const f of trial.guards)f.hp=0
+   r.bosses[preview].hp=0
+   game.done=true
+   r.travel(game,preview,{temple:true,room:2})
+   if(params.has('ride'))game.pos.copy(r.returnSpot)
+   game.pet.copy(game.pos)
+   game.pet.x+=1
+  }
   else if(victory){
    r.bosses[preview].hp=1
    r.travel(game,preview,{temple:true,room:2})
@@ -92,11 +107,15 @@ export function previewRegion(game,params){
    r.survey(game.pos)
    if(params.has('inside')){
     game.enterGate()
-    if(preview===3&&params.has('chimes')){
+    if(params.has('wing')){
+     r.travel(game,preview,{temple:true,room:params.get('wing')==='2'?4:3})
+     game.pos.z=6.4
+    }else if(preview===3&&params.has('chimes')){
      r.trial.lights[0]=r.trial.lights[1]=true
      game.pos.copy(r.plates[2])
     }else if(params.has('stairs')){
      r.trial.lights.fill(true)
+     completeWings(r.trial)
      if(params.has('guardian')){
       r.trial.room=1
       for(const foe of r.trial.guards)foe.hp=0
@@ -119,9 +138,37 @@ export function previewRegion(game,params){
 export function previewVillage(game,params,stage,hud){
  const meet=[...game.neighbors,...game.locals].find(person=>person.name.toLowerCase()===params.get('meet'))
  const shop=Number(params.get('shop'))-1
- if(params.has('lane')&&!game.reaches.active){
+ const facade=shop===6?lane[0]:sites[shop]
+ if(params.has('outside')&&facade&&!game.reaches.active){
+  const [x,z]=facade,side=Math.sign(x)
+  game.pos.set(-side,game.groundAt(-side,z),z)
+  game.pet.copy(game.pos)
+  game.pet.z+=1.4
+  game.yaw=side*Math.PI/2
+  game.face=-game.yaw
+  stage.holdView(game,-.062)
+  stage.frame(game,0)
+  hud()
+ }else if(params.has('treasure')&&!game.reaches.active){
+  const [x,z,yaw]=({
+   well:[chests[well].x-2.2,chests[well].z-.84,Math.PI/2],
+   deck:[tiles.x+2.76,tiles.z,-Math.PI/2],
+   roof:[crates[0].x,crates[0].z+2.25,0]
+  })[params.get('treasure')]??[chests[0].x+1.48,chests[0].z+2.75,-.15]
+  const rooftop=params.get('treasure')==='deck'
+  game.pos.set(x,rooftop?tileHeight(x,z):game.groundAt(x,z),z)
+  const side=params.get('treasure')==='well'?-1.45:1.45
+  const a=x+side*Math.cos(yaw),b=z+side*Math.sin(yaw)
+  if(rooftop)game.pet.set(laneX,game.groundAt(laneX,z),z)
+  else game.pet.set(a,game.groundAt(a,b),b)
+  game.yaw=yaw
+  game.face=-yaw
+  game.pitch=.35
+  stage.frame(game,0)
+  hud()
+ }else if(params.has('lane')&&!game.reaches.active){
   const side=params.get('lane')
-  const x=side==='east'?19:side==='west'?-19:0,z=x?20:14
+  const x=side==='east'?laneX:side==='west'?-laneX:0,z=x?20:14
   game.pos.set(x,game.groundAt(x,z),z)
   game.pet.copy(game.pos)
   game.pet.x+=1.4

@@ -1,3 +1,6 @@
+import {waterMaterial} from '../../rendering/water.js'
+import {chestYaw,well,roof,tileHeight,hoist,treasureBlocked} from '../../gameplay/sunstones.js'
+import {createSunstoneSites} from './sunstoneSites.js'
 import {box,orb,cyl} from '../../../world.js'
 import {
  AdditiveBlending,Int8BufferAttribute,Sprite,SpriteMaterial,
@@ -11,7 +14,7 @@ import {batch} from '../../rendering/batch.js'
 import {surfacePixels} from '../../rendering/grain.js'
 import {chests,lampSites} from '../../../game.js'
 import {gate,trailheads} from '../../gameplay/reaches.js'
-import {clockSite,sites,lane,ranchWidth,ranchDepth,height,world,chestHomes} from '../../gameplay/sites.js'
+import {clockSite,sites,lane,laneDoors,laneX,ranchWidth,ranchDepth,height,world} from '../../gameplay/sites.js'
 import {landmarks} from './landmarks.js'
 import {bellSwing} from '../../story/bell.js'
 import {landscape,plant} from './valley.js'
@@ -19,6 +22,7 @@ import {garden,furniture,favors,lotFloor} from '../../gameplay/lane.js'
 import {rockingChairs,rockChair} from './veranda.js'
 import {ranch,trophy,constructionSite} from './residence.js'
 import {household,placeFurniture,positionItem} from './household.js'
+import {furnitureStyle} from './cottageExterior.js'
 import {cottage,loft,furnishing,houseGift} from './homes.js'
 import {chest,poseSunstone,pickupDuration} from '../treasures.js'
 
@@ -48,11 +52,12 @@ function cottageFinish(panes,litGlass){
 }
 
 // Each pair of doors opens onto a single straight cross street.
-const lanes=[[0,clockSite.z,0,-16],[0,-16,gate.x,-16],[gate.x,-16,gate.x,gate.z],
- [trailheads[0].x,-13,trailheads[0].x,gate.z],[0,lane[0][1],lane[0][0]-3,lane[0][1]],[-22,14,-19,14],[-22,-6,-19,-6],[19,4,23,4]]
+const lanes=[[clockSite.x,clockSite.z,gate.x,gate.z],
+ [trailheads[0].x,-13,trailheads[0].x,gate.z],[0,lane[0][1],lane[0][0]-3,lane[0][1]]]
+for(const [x,z] of laneDoors.slice(1))lanes.push([Math.sign(x)*laneX,z,x,z])
 for(const sign of [-1,1]){
- lanes.push([19*sign,-13,19*sign,21])
- for(const z of [-13,-1.5,9.5,21])lanes.push([0,z,19*sign,z])
+ lanes.push([laneX*sign,-13,laneX*sign,21])
+ for(const z of [-13,-1.5,9.5,21])lanes.push([0,z,laneX*sign,z])
 }
 const footprints=[...sites,...lane]
 for(let i=0;i<sites.length;i++){
@@ -68,6 +73,7 @@ function distance(x,z){
  return d
 }
 function clear(x,z,pad=.15){
+ if(treasureBlocked(x,z,pad,-Infinity))return false
  if(Math.abs(x-clockSite.x)<2.35+pad&&Math.abs(z-clockSite.z)<2.3+pad)return false
  for(const [a,b,r,,,width=1] of footprints){
   const ranch=Math.abs(a)>20
@@ -251,7 +257,7 @@ function cottageSign(root,i,lot){
  const tint='#'+(lot??sites[i])[4].toString(16).padStart(6,'0')
  const wash=ctx.createLinearGradient(0,0,0,224)
  wash.addColorStop(0,tint)
- wash.addColorStop(1,'#26152a')
+ wash.addColorStop(1,'#'+new Color(tint).multiplyScalar(.19).getHexString())
  ctx.fillStyle=wash
  ctx.fillRect(0,0,1024,224)
  ctx.lineWidth=9
@@ -319,7 +325,8 @@ export function createVillage(scene,flowers){
  let clockSecond
  const panes=new MeshBasicMaterial({name:'Window light',vertexColors:true,transparent:true,depthWrite:false})
  const litGlass=new MeshStandardMaterial({...common,name:'Porch glass',emissive:0xffad52})
- const finish=cottageFinish(panes,litGlass)
+ const surface=cottageFinish(panes,litGlass),still=waterMaterial(time)
+ const finish=o=>o.userData.water?still:surface(o)
  const warm=panes.clone(),porch=litGlass.clone()
  // Keep a warm silhouette down the lane. Close to a window, let the
  // actual furniture show through the glass, even on a wide facade.
@@ -340,7 +347,7 @@ export function createVillage(scene,flowers){
   return {root,door,upper:null}
  })
  const houses=lane.map((lot,i)=>{
-  const {root,door}=i?ranch(i):cottage(0,lot)
+  const {root,door}=i?ranch(i):cottage(furnitureStyle,lot)
   root.name=lot[3]
   const paint=i===1?lit:finish
   if(i===0)for(let j=0;j<4;j++)furnishing(root,j)
@@ -385,19 +392,28 @@ export function createVillage(scene,flowers){
  const lamp=new PointLight(0xffdfb8,0,6.6)
  lamp.name='Interior lamp'
  scene.add(lamp)
+ const oak=pigment.clone(),brass=metal.clone()
+ const wetFinish=o=>standard(o)===metal?brass:oak
+ const updateSites=createSunstoneSites(scene,standard,time,wetFinish)
  const facet=new OctahedronGeometry(1)
  const glimmer=new MeshBasicMaterial({color:new Color(2.8,1.65,.42)})
  for(let i=0;i<chests.length;i++){
   chest((key,obj)=>bits[key]=obj,i)
   const c=bits['chest'+i],lid=bits['lid'+i],star=bits['sun'+i]
-  c.remove(lid,star);batch(c,standard);batch(lid,standard);batch(star,()=>glow)
+  const wood=i===well?wetFinish:standard
+  c.remove(lid,star);batch(c,wood);batch(lid,wood);batch(star,()=>glow)
   c.add(lid,star);c.position.copy(chests[i])
   const sparks=bits['sparks'+i]=new Group()
   c.add(sparks)
   for(let j=0;j<10;j++)sparks.add(new Mesh(facet,glimmer))
-  c.position.y+=.945
-  c.rotation.y=sites[chestHomes[i]][2]+PI/2
-  c.scale.setScalar(.61)
+  if(i===roof){
+   // Seat the hinge, lock and contents together on the curved shingles.
+   const {x,z}=c.position
+   const normal=new Vector3(0,1,tileHeight(x,z-.5)-tileHeight(x,z+.5))
+   c.quaternion.setFromUnitVectors(c.up,normal.normalize())
+  }
+  c.rotateY(chestYaw[i])
+  c.scale.setScalar(.78)
   scene.add(c)
  }
  function update(g,cam,now=Date.now(),night=0){
@@ -456,8 +472,17 @@ export function createVillage(scene,flowers){
   bits.clapper.rotation.z=-.62*swing
   const upstairs=g.upstairs&&!cam.isOrthographicCamera
   terrain.visible=!upstairs
+  const raised=hoist(g)
+  const age=t-g.crankAt
+  const wet=age>0?1-MathUtils.smoothstep(age,2.2,7):0
+  oak.color.setScalar(1-.23*wet)
+  oak.roughness=.73-.53*wet
+  brass.roughness=.32-.18*wet
+  updateSites(raised,upstairs,age,g.crates,g.crateGrip)
   for(let i=0;i<chests.length;i++){
-   bits['chest'+i].visible=!upstairs
+   const c=bits['chest'+i]
+   c.visible=!upstairs&&(i!==well||raised>0)
+   if(i===well)c.position.y=chests[i].y-(1-raised)*1.9
    bits['lid'+i].rotation.x=-g.lid[i]*1.87
    const sun=bits['sun'+i],sparks=bits['sparks'+i]
    const age=g.collected[i]?t-g.collectedAt[i]:0

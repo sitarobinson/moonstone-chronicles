@@ -4,8 +4,8 @@ import {mannequin} from '../../characters/wardrobe.js'
 import {Color,Group,LatheGeometry,MeshBasicMaterial,TorusGeometry,Vector2} from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {group,mesh,orb,cyl,limb,faces,pi,sin,cos,box} from '../../../world.js'
-import {totoBed,sites,stairCorners,floor,chestHomes} from '../../gameplay/sites.js'
-import {window,lintel,street,doorDetails} from './cottageExterior.js'
+import {totoBed,sites,stairCorners,floor} from '../../gameplay/sites.js'
+import {window,lintel,street,doorDetails,furnitureStyle,brace} from './cottageExterior.js'
 const dark=0x492a26,oak=0x88502e,pine=0xb6713e,amber=0xf8b752,cream=0xffebc5,fern=0x38713f,iron=0x2b343d
 const geo=new Map()
 function bevel(g,c,x,y,z,w,h,d,r=.035){
@@ -110,7 +110,6 @@ function interiors(g,id,c){
  if(id===5)checkout(g)
  for(let j=0;j<4;j++){
   if(id===4||id===1||id===5&&j===3)continue
-  if(chestHomes.includes(id)&&(j===1||j===2))continue
   const z=-.52+.51*j
   if(id===0||id===5){
    cyl(g,cream,-2.56,.96,z,.255,.224,.043,20)
@@ -195,9 +194,10 @@ export function cottage(id,lot){
  }
  box(g,plaster,0,3.5,3,1.81,1,.19)
  street(g,id,c,plaster,!!lot)
+ shopEmblem(g,id,c)
  const door=entryDoor(id,c)
  if(!lot){interiors(g,id,c);dressing(g,id,c)}
- else if(lot[3]==='Cedar & Peg'){
+ else{
   table(g,0,.02,2.54,.86)
   for(let j=0;j<5;j++)bevel(g,j%2?pine:oak,-.81,.98+.059*j,0,.68,.054,.39)
   for(let j=0;j<6;j++)box(g,j%2?pine:oak,-1.14+j*.32,1.51,-2.78,.29,3+.31*sin(j),.16)
@@ -258,10 +258,7 @@ export function painting(g,id,c,x=-.03,y=2.34,z=-2.858){
  for(let i of [-1,1])for(let j of [-1,1])orb(p,amber,i*.806,j*.654,.086,.056,.056,.026,true)
 }
 
-function dressing(g,id,c){
- painting(g,id,c)
- const p=group(g,-3.32,0,-1.468)
- p.rotation.y=pi/2
+function shopEmblem(g,id,c){
  // Unique silhouette visible from the street.
  const crest=group(g,0,5.39,3.209)
  crest.scale.setScalar(1.105)
@@ -281,18 +278,62 @@ function dressing(g,id,c){
   sign(.174,.115,.152,.296,-.71)
   limb(crest,amber,[0,-.329,.161],[.023,.166,.161],.028)
  }else if(id===2){
-  for(let j=0;j<4;j++)orb(crest,j%2?cream:amber,0,0,.175,.109,j%2?.286:.44,.081,true).rotation.z=j*pi/4
-  orb(crest,0x327f8f,0,0,.239,.083,.083,.052)
+  // A folded map with a dotted route under the armillary sphere.
+  const edge=i=>{
+   const x=.21*i-.315,y=i%2?-.048:.048,z=i%2?.152:.201
+   return [[x,y-.214,z],[x,y+.214,z]]
+  }
+  for(let i=0;i<3;i++){
+   const [a,b]=edge(i),[c,d]=edge(i+1)
+   faces(crest,i===1?amber:cream,[a,c,b,c,d,b])
+  }
+  for(let i=-2;i<=2;i++)orb(crest,oak,i*.087,.064*sin(i*1.45),.214,.022)
+  for(const s of [-1,1])brace(crest,0xbc2633,[.17,s*.068+.061,.238],[.29,.061-s*.068,.238],.037,.033)
  }else if(id===3){
-  for(let i=-2;i<3;i++)sign(0,i*.092,.267,.062,-.14,i%2?amber:cream)
-  limb(crest,cream,[.16,-.326,.2],[-.2,.32,.2],.026)
+  // Dressmaking scissors. Keep the two finger loops open at a distance.
+  for(const s of [-1,1]){
+   ring(crest,amber,s*.16,-.212,.205,.105,.039)
+   limb(crest,amber,[s*.104,-.131,.205],[0,-.011,.205],.036)
+   limb(crest,cream,[0,-.022,.207],[-s*.215,.331,.207],.059,.009,10)
+  }
+  orb(crest,amber,0,-.028,.264,.064,.064,.032)
  }else if(id===4){
-  cyl(crest,amber,0,.029,.184,.146,.275,.361,12)
-  sign(0,-.227,.103,.103)
+  // Pillow, quilt and bedposts below the moonlit cupola.
+  bevel(crest,amber,0,-.105,.195,.721,.086,.103)
+  for(const s of [-1,1]){
+   const h=s<0?.445:.321
+   bevel(crest,amber,s*.321,h/2-.224,.184,.078,h,.081)
+   orb(crest,cream,s*.321,h-.23,.184,.051)
+  }
+  sign(-.171,.039,.117,.075,-.28,cream)
+  bevel(crest,0x614386,.088,.014,.193,.398,.168,.116,.046)
+  bevel(crest,cream,-.07,.014,.25,.072,.152,.044,.018)
+ }else if(id===furnitureStyle){
+  // Two drawers with brass pulls underneath the upholstered chair.
+  for(const side of [-1,1])bevel(crest,amber,side*.235,-.258,.175,.084,.135,.093)
+  bevel(crest,oak,0,-.015,.183,.621,.471,.119)
+  bevel(crest,cream,0,.229,.191,.686,.078,.133)
+  for(const h of [.09,-.117]){
+   bevel(crest,amber,0,h,.244,.552,.173,.07,.028)
+   for(const s of [-1,1])orb(crest,dark,s*.136,h,.293,.038)
+  }
  }else{
-  for(let s of [-1,1])sign(s*.099,-.051,.216,.253,s*.33,0xfa722b)
-  sign(.106,.26,.061,.136,-.78,cream)
+  // Market basket with carrots and leafy greens.
+  ring(crest,cream,0,.022,.16,.262,.028)
+  for(const s of [-1,1]){
+   sign(s*.188,.145,.066,.135,-s*.56,0xa6d84c)
+   sign(s*.077,.16,.076,.167,-s*.27,0x36a856)
+   sign(s*.136,.045,.112,.092,0,s<0?0xf85438:0xffb84b)
+  }
+  for(let j=0;j<4;j++)bevel(crest,j%2?amber:cream,0,-.036-j*.077,.234,.714-j*.073,.076,.095,.03)
+  for(const s of [-1,1])limb(crest,pine,[s*.215,-.286,.286],[s*.272,-.027,.286],.024)
  }
+}
+
+function dressing(g,id,c){
+ painting(g,id,c)
+ const p=group(g,-3.32,0,-1.468)
+ p.rotation.y=pi/2
  // Pleated inner curtains.
  for(const side of [-1,1]){
   const v=group(g,side*3.344,3.128,.07);v.rotation.y=-side*pi/2
@@ -484,7 +525,7 @@ function sittingRoom(g,c){
  const water=group(g,-1.86,0,1.12)
  cyl(water,0x23786c,0,.094,0,.237,.278,.172,32)
  cyl(water,amber,0,.181,0,.246,.25,.041,32)
- cyl(water,0x86dfe3,0,.204,0,.214,.214,.014,32)
+ cyl(water,0x86dfe3,0,.204,0,.214,.214,.014,32).userData.water=true
  const tea=group(g,1.852,0,.63)
  cyl(tea,oak,0,.36,0,.093,.147,.72)
  cyl(tea,dark,0,.072,0,.264,.312,.105,24)
@@ -505,7 +546,9 @@ function bath(g){
  const profile=[[0,.22],[.36,.22],[.52,.295],[.642,.65],[.683,.864],[.732,.885],[.736,.935],[.684,.972],[.603,.939],[.565,.71],[.421,.354],[0,.354]]
  const porcelain=mesh(tub,new LatheGeometry(profile.map(([x,y])=>new Vector2(x,y)),48),0xfffaf0)
  porcelain.scale.z=1.69
- cyl(tub,0x67cfd0,0,.808,0,.576,.576,.012,44).scale.z=1.69
+ const surface=cyl(tub,0x67cfd0,0,.808,0,.576,.576,.012,44)
+ surface.scale.z=1.69
+ surface.userData.water=true
  for(let j=0;j<19;j++)orb(tub,0xdffafa,.372*sin(j*4),.819,.79*cos(j*3),.047+.061*cos(j)**2)
  limb(tub,amber,[0,.08,-1.33],[0,1.37,-1.33],.047)
  limb(tub,amber,[0,1.37,-1.33],[0,1.37,-.941],.047)

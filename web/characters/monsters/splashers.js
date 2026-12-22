@@ -1,13 +1,13 @@
+import {dropMaterial as water} from '../../rendering/water.js'
 import {
  AdditiveBlending,Color,Float32BufferAttribute,MathUtils,MeshBasicMaterial,
- MeshStandardMaterial,SphereGeometry
+ SphereGeometry
 } from 'three'
 import {group,mesh} from '../../../world.js'
 import {createSplasherRig} from '../../rigs/splasher.js'
 import {inhale,spout,mouth} from '../../gameplay/reaches.js'
 import {globe,oval,shine,mint,ink,peach,roundedBody,sweep,plume,smile,storyEyes} from './monsterParts.js'
 
-const water=new MeshStandardMaterial({color:0x29cfff,emissive:0x086faf,roughness:.18})
 const foam=new MeshBasicMaterial({color:0xc6ffff})
 const bead=new SphereGeometry(1,10,7)
 // A broad lower curve tapers into a raised outer corner. The dark edge

@@ -65,6 +65,32 @@ function footfall(impact){
   return soft*exp(-18*i/rate)
  })
 }
+// A shoe brushing off the ground, followed by a softer rustle of cloth.
+function pushOff(){
+ let low=0,mid=0
+ return synth(.18,(t,n)=>{
+  low+=.075*(n-low)
+  mid+=.34*(n-mid)
+  const scuff=Math.min(1,t*130)*exp(-38*t)
+  const fabric=exp(-(((t-.075)/.039)**2))
+  return (1.3*low+.55*mid)*scuff+.42*(mid-low)*fabric
+ })
+}
+
+// Two slightly staggered soles. Short, damped resonances give each
+// contact some weight without turning the impact into a pitched note.
+function touchdown(){
+ let low=0,mid=0
+ return synth(.21,(t,n)=>{
+  low+=.064*(n-low)
+  mid+=.29*(n-mid)
+  const sole=(u,hz)=>u<=0?0:Math.min(1,310*u)*(
+   (.34*sin(tau*hz*u)+.16*sin(tau*hz*1.73*u)+.77*low)*exp(-38*u)+
+   .28*(mid-low)*exp(-64*u))
+  return sole(t,123)+.63*sole(t-.032,106)+.14*low*exp(-14*t)
+ })
+}
+
 // A little breath before the vowel, a rising onset and a rounded falling
 // tail. Keep this greeting gentler than the high barks on finding treasure.
 function woof(){
@@ -121,14 +147,13 @@ function woodenDoor(){
  })
 }
 export function samples(){
- const landing=rush(.13,.11,.014)
  return {
   ...monsterSamples(),
   roar:echo(dragonRoar(rate)),bark:bark(),woof:woof(),mew:mew(),fire:rush(1.85,.031,.15),
   sniff:rush(.137,.43,.073),silk:rush(.294,.19,.091),
   clasp:synth(.205,(t,n)=>.52*(sin(tau*t*682)+.46*sin(tau*t*1871)+.37*n)*exp(-31*t)),
   door:woodenDoor(),
-  landing,step:footfall(landing),jump:rush(.33,.21,.124),
+  landing:touchdown(),step:footfall(rush(.13,.11,.014)),jump:pushOff(),
   wing:rush(.71,.012,.28),
   bird:synth(.21,t=>.42*sin(t*tau*(1820+710*t+45*sin(52*t)))*sin(Math.PI*t/.21)),
   bell:synth(3.7,t=>[293,586,882,1172,1567].reduce((v,f,i)=>v+.21*sin(tau*f*t)*exp(-t*(1.25+i*.52)),0)),
@@ -140,7 +165,7 @@ export function samples(){
 }
 export function soundscape(character={}){
  let speech,pending
- let ctx,master,music,lastLevel,muted=false,wasFiring=false,step=0,jumping=false,wing=0,birds=2
+ let ctx,master,music,lastLevel,muted=false,wasFiring=false,step=0,jumping=false,fallSpeed=0,wing=0,birds=2
  let nextSniff=0,lastWoof=0,lastCall=-1,filter,pan,flightBus,inhaling=false,draw=0
  const barkLevel=.5
  const relative=new Vector3()
@@ -258,7 +283,7 @@ export function soundscape(character={}){
   reset(){
    wasFiring=jumping=inhaling=false
    lastCall=-1
-   draw=step=wing=lastWoof=nextSniff=0;birds=2
+   draw=step=fallSpeed=wing=lastWoof=nextSniff=0;birds=2
    for(const voice of voices)voice.stop()
    voices.clear()
   },
@@ -280,6 +305,7 @@ export function soundscape(character={}){
     play('wing',.18,1.38)
     return
    }
+   if(type==='nuzzle')return play('woof',.14,.91)
    if(type==='door')return play('door',.33)
    if(type==='info')return
    // The opening theme’s D, F sharp and A. The answer rings an octave higher.
@@ -312,6 +338,19 @@ export function soundscape(character={}){
    if(!ctx)return
    puppy(g)
    costume(g)
+   const foot=Math.floor(g.stride/Math.PI)
+   if(g.jump>0){
+    if(!jumping&&g.up>0)play('jump',.17,.94+.12*Math.random())
+    fallSpeed=Math.max(fallSpeed,-g.up)
+   }else if(jumping){
+    if(fallSpeed>1&&g.landed>=0&&g.t-g.landed<.12){
+     const weight=Math.min(1,fallSpeed/10)
+     play('landing',.12+.24*weight,1.09-.15*weight+.06*Math.random())
+    }
+    fallSpeed=0
+   }else if(!g.reaches?.active&&foot!==step)play('step',.074,.88+Math.random()*.2)
+   jumping=g.jump>0
+   step=foot
    if(g.reaches?.active)return
    if(!g.dragonPaused)dragon(g)
    if(firing&&!wasFiring)play('fire',.45)
@@ -324,12 +363,6 @@ export function soundscape(character={}){
     play('bird',.106);play('bird',.093,1.21,.27)
     birds=g.t+5+Math.random()*6
    }
-   if(g.jump>0&&!jumping)play('jump',.23)
-   const foot=Math.floor(g.stride/Math.PI)
-   if(!g.jump&&jumping)play('landing',.39,.65)
-   else if(!g.jump&&foot!==step)play('step',.074,.88+Math.random()*.2)
-   jumping=g.jump>0
-   step=foot
   }
  }
  return audio

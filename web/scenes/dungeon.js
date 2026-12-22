@@ -1,6 +1,7 @@
 import {Color,ExtrudeGeometry,Group,MeshBasicMaterial,Shape,ShapeGeometry} from 'three'
 import {box,cyl,group,limb,mesh,orb} from '../../world.js'
-import {altar,door,innerGate} from '../gameplay/reaches.js'
+import {altar} from '../gameplay/reaches.js'
+import {door,innerGate,layout} from '../gameplay/temples.js'
 
 const {PI,sin,cos}=Math
 const brass=0xe7a756,ink=0x261d36
@@ -242,7 +243,7 @@ export function chamber(p,i,room){
   cyl(base,f.lit,0,.974,0,.72,.72,.021,32)
  }
  for(let j=0;j<4;j++){
-  const wall=new Group(),opening=j===2||j===0&&room<2
+  const wall=new Group(),opening=layout[room][j]!==null
   wall.rotation.y=j*PI/2
   walls.push(wall)
   // Each wall can drop away independently as the camera passes behind it.
@@ -258,7 +259,7 @@ export function chamber(p,i,room){
   }
   box(wall,f.stone,0,6.941,-10.264,21.54,.334,1.432)
   box(wall,brass,0,7.164,-10.264,21.57,.116,1.552)
-  if(opening)wall.userData.threshold=passage(wall,i,j===0)
+  if(opening)wall.userData.threshold=passage(wall,i,j!==2)
   else{
    windowBay(wall,f,0,false)
    for(const s of sides){

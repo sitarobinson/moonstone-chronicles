@@ -18,7 +18,7 @@ function blink(t){
 // Both the muzzle and the soft greeting use the same two accents. Starting
 // to walk cancels the exchange with the heroine.
 export function greeting(g){
- if(g.petResting||g.roaming||g.moving||g.warning||g.t<g.treat||g.t-g.hit<1||g.jump>0)return 0
+ if(g.watchSpot||g.petResting||g.roaming||g.moving||g.warning||g.t<g.treat||g.t-g.hit<1||g.jump>0)return 0
  const t=(g.t-g.lastStep)%27.6
  if(t>=2.37&&t<2.64)return 1
  if(t>=2.72&&t<3.01)return 2

@@ -2,9 +2,9 @@
 // planting, and changing grades at the six houses share a single datum.
 import {BufferGeometry,CatmullRomCurve3,Color,Float32BufferAttribute,Vector3} from 'three'
 import {mesh,limb} from '../../../world.js'
-import {height,grove,lane,ranchWidth,ranchDepth} from '../../gameplay/sites.js'
+import {height,grove,lane,yard,ranchWidth,ranchDepth} from '../../gameplay/sites.js'
 import {porchAt} from '../../gameplay/porch.js'
-import {trailheads} from '../../gameplay/reaches.js'
+import {boundary,trailheads} from '../../gameplay/reaches.js'
 
 const bridge=trailheads[0],pavingEnd=bridge.z+.24
 
@@ -113,8 +113,10 @@ function paving(parent,distance,clear){
 }
 export function plant(parent,distance,clear,flowers){
  const r=stream(97255),field=new Batch()
+ // Keep the loading yard clear when the crates move.
+ const inYard=(x,z)=>z<yard.south+1&&z>yard.north-1&&x>yard.left-1&&x<yard.right+1
  function blade(x,y,z,h,w,a,lean,c,sway){
-  if(!parent||porchAt(x,z)>0)return
+  if(!parent||porchAt(x,z)>0||inYard(x,z))return
   const dx=cos(a),dz=sin(a)
   const root=tint(c,.34),mid=tint(c,.86),tip=c.clone().lerp(new Color(0xffe879),.22)
   const k=field.v(x-w*dz,y,z+w*dx,root,0,[-.32*dz,.91,.32*dx])
@@ -124,13 +126,17 @@ export function plant(parent,distance,clear,flowers){
   field.v(x+dx*lean,y+h,z+dz*lean,tip,sway,[dx*.5,.82,dz*.5])
   field.quad(k,k+2,k+3,k+1);field.f.push(k+2,k+4,k+3)
  }
- function flower(x,z,h,id){
+ const daisy={x:3.54,z:19.08}
+ function flower(x,z,h,id,placed=false){
   const y=height(x,z)-.03,s=.52+r()*.43,l=.18*h,Y=y+h
   // Sample the whole blossom before clipping so the rest of the meadow
   // and Toto's studio route keep the same seed.
   const a=r()*tau,f=.075+.079*r(),count=id===0?8:5
   const bends=Array.from({length:count},()=>.16+r()*.27)
-  if(porchAt(x,z)>0)return
+  if(porchAt(x,z)>0||inYard(x,z))return
+  // Leave the approach to the hand-placed daisy clear even when the
+  // village footprint changes the seeded distribution of flower patches.
+  if(!placed&&Math.hypot(x-daisy.x,z-daisy.z)<.86)return
   const up=[0,1,0]
   let k=field.v(x-.011,y,z,0x316242,0,up)
   field.v(x+.011,y,z,0x316242,0,up)
@@ -155,7 +161,7 @@ export function plant(parent,distance,clear,flowers){
   }
  }
  for(let i=0;i<44000;i++){
-  const x=r()*68-34,z=r()*60-25,d=distance(x,z)
+  const x=(2*r()-1)*boundary.side,z=r()*60-25,d=distance(x,z)
   if(z< -22||d<.02+r()*.17||!clear(x,z)||abs(x)>30&&r()<.52)continue
   const patch=noise(x*.49,z*.49),h=(.13+.32*r())*(.7+.7*patch)*(.68+.39*smooth(d))
   const color=hue(0x409353,0xbdd746,.47*noise(x*.3,z*.3)+.52*r())
@@ -185,7 +191,7 @@ export function plant(parent,distance,clear,flowers){
   }
  }
  // A daisy on the south verge gives Toto a short first visit from spawn.
- flower(3.54,19.08,.36,0)
+ flower(daisy.x,daisy.z,.36,0,true)
  if(parent)field.finish(parent)
 }
 
@@ -281,8 +287,8 @@ function highlands(parent,clear){
     // The northern horizon must clear the marsh even when Sunvale is
     // rendered behind the player on the first crossing.
     const x=D*cos(a),z=D*sin(a)
-    const retreat=smooth(-z/16)*smooth((42-abs(x-bridge.x))/18)
-    const k=ridges.v(x,y,z-60*retreat,tint(c,.85+.17*r()))
+    const retreat=smooth(-z/12)*smooth((42-abs(x-bridge.x))/18)
+    const k=ridges.v(x,y,z-68*retreat,tint(c,.85+.17*r()))
     const l=j===n-1?k+1-n:k+1
     if(i)ridges.quad(k-n,l-n,l,k)
    }
@@ -290,7 +296,7 @@ function highlands(parent,clear){
  }
  for(let i=0;i<690;i++){
   const x=r()*94-47,z=r()*94-47
-  if(z< -22&&abs(x)<36||abs(x)<36&&abs(z)<37||!clear(x,z,3))continue
+  if(abs(x)<boundary.side+2&&z<boundary.south+2||!clear(x,z,3))continue
   const h=3.5+r()**2*10,y=height(x,z)-.48
   const c=hue(0x164947,0x457c63,r())
   const n=14

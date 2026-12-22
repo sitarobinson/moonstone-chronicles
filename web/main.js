@@ -1,6 +1,10 @@
+import {returnSequence} from './story/return.js'
+import {rescueSequence} from './story/rescue.js'
+import {turnDelivery} from './gameplay/sunstones.js'
 import {homecoming} from './story/homecoming.js'
 import {arrangeFurniture,cottagePoint} from './gameplay/furniture.js'
-import {furniture,saveHome,loadHome,favorTask} from './gameplay/lane.js'
+import {adventureSaves} from './gameplay/saves.js'
+import {furniture,favorTask} from './gameplay/lane.js'
 import {performancePanel} from './rendering/performance.ts'
 import {scene} from '../world.js'
 import {createMenus} from './ui/menus.tsx'
@@ -42,19 +46,23 @@ const ready=sounds.ready
 let speaker=null,fitting=null,response=null,interlude=null
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function event(type,msg,i){
- if(type==='loot'||type==='homecoming')save()
+ if(['loot','homecoming','note','rescue','unseal','answer','gate','bell'].includes(type))save()
+ if(type==='offerReturn')return panel('return')
  if(type==='monster')return sounds.monster(game,msg,i)
+ if(type==='tone')return sounds.event('note',i)
  if(type==='note'){
   sounds.event(type,i)
   return toast(msg,'note')
  }
- if(type==='homecoming'||type==='unseal'||type==='answer'||type==='gate'||type==='bell'&&game.reaches.area===0){
+ if(type==='transport'||type==='rescue'||type==='homecoming'||type==='unseal'||type==='answer'||type==='gate'||type==='bell'&&game.reaches.area===0){
   stopInput()
   $('hud').hidden=true
   const overlay=$('interlude')
   overlay.hidden=false
   overlay.style.setProperty('--fade',0)
-  const clip=type==='homecoming'?homecoming(stage,sounds,game,overlay,reduced.matches):
+  const clip=type==='transport'?returnSequence(stage,sounds,game,overlay,reduced.matches):
+   type==='rescue'?rescueSequence(stage,sounds,game,overlay,reduced.matches):
+   type==='homecoming'?homecoming(stage,sounds,game,overlay,reduced.matches):
    type==='answer'?moonstoneAnswer(stage,sounds,game.t,overlay,reduced.matches):
    victorySequence(stage,sounds,game.t,overlay,reduced.matches,game.reaches.area,type==='unseal')
   interlude={clip,msg,type}
@@ -64,6 +72,7 @@ function event(type,msg,i){
   speaker=msg
   return panel('talk')
  }
+ if(type==='threshold'&&interlude)return
  sounds.event(type==='threshold'?'door':type,i==='star'?8:i)
  if(type==='threshold'){
   if(!reduced.matches)
@@ -75,23 +84,34 @@ function event(type,msg,i){
 }
 const params=new URLSearchParams(location.search)
 const game=new Game(event,stage.flowers,!params.has('dragon'))
-let storage
-try{if(!params.size)storage=localStorage}catch{}
-const resumed=storage&&loadHome(game,storage)
-function save(){
- if(storage&&(game.home.moved||game.home.readyAt)&&!saveHome(game,storage)){
-  storage=null
-  toast('Home progress lasts for this session. Storage is unavailable.',1)
+let storage,intro=null,saveWarning=false
+try{storage=localStorage}catch{}
+const files=adventureSaves(game,storage)
+const preview=params.size>0
+const resumed=!preview&&files.load(0)
+function save(force=false){
+ if(preview||intro)return
+ if(files.save(0,force))saveWarning=false
+ else if(!saveWarning){
+  saveWarning=true
+  toast('Autosave paused. Check browser storage or another game tab. Try a manual slot.',1)
  }
 }
-window.addEventListener('pagehide',save)
+window.addEventListener('pagehide',()=>save())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
+if(import.meta.hot)import.meta.hot.on('vite:beforeFullReload',()=>save())
+setInterval(()=>{if(!document.hidden&&!paused)save()},15000)
 previewRegion(game,params)
 game.setClock(Date.now())
 stage.watchSky(game,stage.sky.bearing)
 let paused=false,focus=false,rightMouse=false
+function jump(){
+ if(game.crateGrip)turnDelivery(game)
+ else game.leap()
+}
 const {draw:hud,reset:resetHud,toast}=createHud($('hud'),game,{
- panel,restart,camera:()=>{focus=!focus},
- drink:()=>game.drink(),jump:()=>game.leap(),interact:()=>game.interact(),bomb:()=>game.bomb(),
+ panel,camera:()=>{focus=!focus},
+ drink:()=>game.drink(),jump,interact:()=>game.interact(),bomb:()=>game.bomb(),
  pressSword(){
   if(paused)return false
   game.keys.add('swordTouch')
@@ -108,7 +128,6 @@ mountInterlude($('interlude'),finishScene,()=>interlude?.clip.next?.())
 const storyKey='moonstone.introSeen'
 let seen=false
 try{seen=localStorage.getItem(storyKey)==='1'}catch{}
-let intro=null
 if(params.has('intro')||params.has('creator')||(!params.size&&!resumed&&!seen)){
  const story=createStoryScreen($('story'),{
   begin(){ready();intro.start()},skip:finishIntro,next:()=>intro.next(),customize
@@ -160,20 +179,25 @@ function finishScene(){
  const {clip,msg,type}=interlude
  interlude=null
  clip.close()
+ if(type==='transport')save()
  $('interlude').hidden=true
  $('hud').hidden=false
  stopInput()
  stage.frame(game,0,focus)
  hud()
  if(!reduced.matches)canvas.animate([{opacity:0},{opacity:1}],{duration:360})
- toast(type==='bell'?msg+' · The first note from Father’s journal':msg,'note')
+ toast(type==='bell'?msg+' · The first note from Father’s journal':msg,type==='rescue'?1:'note')
  last=performance.now()
 }
 function restart(){
+ if(!preview&&!confirm('Restart the adventure and replace the autosave? Your manual saves will stay.'))return
+ game.reset()
+ resumeGame()
+}
+function resumeGame(){
  stopInput()
  focus=false
  resetHud()
- game.reset()
  game.setClock(Date.now())
  stage.watchSky(game,stage.sky.select(stage.sky.mode,game.t))
  sounds.reset()
@@ -181,6 +205,7 @@ function restart(){
  stage.frame(game,0,false)
  $('hud').classList.toggle('hidden',false)
  hud()
+ save(true)
  last=performance.now()
 }
 function showFitting(){
@@ -308,12 +333,12 @@ function talk(purchased){
 function showJournal(){
  const r=game.reaches
  const {hp,done,count}=game
- let task=r.active?r.task:done?(r.won?'Sunvale is safe':'Take the west trail · Firefly Marsh'):count<3?'Search cottages for sunstones':'Enter Temple of Dawn'
+ let task=r.active?r.task:done?(r.won?'Sunvale is safe':'Take the west trail · Firefly Marsh'):count<3?'Search Sunvale outdoors for sunstones':'Enter Temple of Dawn'
  if(game.room>=0)task=game.room===4?(game.upstairs?'Bedroom and bath':game.roomKey?'Your room is upstairs':'Check in at reception'):game.upstairs?'Living quarters · Find the stairs':'Explore the shop · Look for stairs'
  if(game.sleeping)task=r.won?'Sleeping':hp<100?'Sleeping · Recovering health':'Sleeping · Fully rested'
  const place=game.room>=0?sites[game.room][3]+(game.room===4&&game.roomKey?' · Room key ✓':''):r.title
  const building=game.home.readyAt>0,settled=building||game.home.moved
- const entry=building?'Rowan is building our cottage on the west lane. Check back at 7 AM local time.':settled?'Our cottage is on the west lane. Grow moonflowers outside or visit Rowan at Cedar & Peg, opposite the bakery.':''
+ const entry=building?'Rowan is building our cottage on the west lane. Check back at 7 AM local time.':settled?'Our cottage is on the west lane. Grow moonflowers outside or visit Rowan at the furniture shop, opposite the bakery.':''
  menus.journal({place:game.laneRoom>=0?[lane[game.laneRoom][3],game.residence].filter(Boolean).join(' · '):place,
   task:building?'Cottage under construction':settled?favorTask(game):task,
   progress:building?'Ready at 7 AM '+(new Date(game.clock).toDateString()===new Date(game.home.readyAt).toDateString()?'today':'tomorrow'):settled?'Reward · 4 coins and '+game.favor.reward:r.active?r.progress:'',
@@ -343,6 +368,20 @@ function panel(type,purchased=false){
  if(paused)focus=false
  $('overlay').hidden=!paused
  if(!paused)return menus.clear()
+ if(type==='return')return menus.offerReturn({
+  unclaimed:game.reaches.area===3&&!game.reaches.won,
+  no:()=>panel(),
+  yes(){
+   panel()
+   if(game.reaches.returnSpot)event('transport','Back at the temple entrance')
+  }
+ })
+ if(type==='saves')return menus.saves({preview,slots:files.slots,save:files.save,load(slot){
+  if(!files.load(slot))return false
+  resumeGame()
+  toast('Adventure loaded · '+game.count+' / 3 sunstones',8)
+  return true
+ }})
  if(listening)return menus.music({volume,current:selection,close:()=>panel(),
   select(index){
    ready()
@@ -374,7 +413,7 @@ function panel(type,purchased=false){
    try{history.replaceState(history.state,'',url)}catch{}
   },close:()=>panel()})
  if(type==='controls')return menus.controls(game.reaches.won)
- menus.pause({muted:sounds.muted,resume:()=>panel(),customize,restart,
+ menus.pause({saves:()=>panel('saves'),muted:sounds.muted,resume:()=>panel(),customize,restart,
   sound:()=>{sounds.toggle();panel('pause')},
   sky:()=>panel('sky'),music:()=>panel('music'),controls:()=>panel('controls')})
 }
@@ -408,6 +447,14 @@ window.onkeydown=e=>{
   else if(k==='m')sounds.toggle()
   return
  }
+ if($('returnYes')){
+  if(k==='escape'||k==='n')panel()
+  else if(k==='y'||k==='e'||k===' '||k==='enter'){
+   e.preventDefault()
+   $(e.target===$('returnNo')?'returnNo':'returnYes').click()
+  }else if(k.startsWith('arrow'))$(document.activeElement===$('returnYes')?'returnNo':'returnYes').focus()
+  return
+ }
  if(k==='r')return restart()
  if(k==='y')return panel($('skyChoices')?null:'sky')
  if(k==='v')return panel(atlas.open?null:'map')
@@ -436,7 +483,7 @@ window.onkeydown=e=>{
  if(k==='f')game.pressSword()
  if(k==='q')game.use()
  if(k==='b')game.bomb()
- if(k===' ')game.leap()
+ if(k===' ')jump()
 }
 window.onkeyup=e=>game.keys.delete(e.key.toLowerCase())
 window.onblur=stopInput
@@ -445,18 +492,17 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
  if(paused||interlude)return
  if(e.button===2)rightMouse=true
- pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,walk:e.pointerType==='touch'&&e.clientX<innerWidth*.5})
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,walk:!game.porchSeat&&e.pointerType==='touch'&&e.clientX<innerWidth*.5})
  canvas.setPointerCapture(e.pointerId)
 }
 canvas.onpointermove=e=>{
  const a=pointers.get(e.pointerId)
  if(!a||paused)return
  if(a.walk){
- game.touchF=(a.y-e.clientY)/60;game.touchR=(e.clientX-a.x)/60
+  game.touchF=(a.y-e.clientY)/60;game.touchR=(e.clientX-a.x)/60
  }else{
- game.yaw+=(e.clientX-a.x)*.005
- game.pitch=MathUtils.clamp(game.pitch+(e.clientY-a.y)*.004,-1.02,.98)
- a.x=e.clientX;a.y=e.clientY
+  game.lookAround((e.clientX-a.x)*.005,(e.clientY-a.y)*.004)
+  a.x=e.clientX;a.y=e.clientY
  }
 }
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{
@@ -514,7 +560,7 @@ function frame(now){
  if(atlas.open)atlas.draw()
  if(!paused){
   game.setClock(Date.now())
-  for(let remaining=dt;remaining>0&&!interlude;remaining-=1/90)game.tick(Math.min(1/90,remaining))
+  for(let remaining=dt;remaining>0&&!paused&&!interlude;remaining-=1/90)game.tick(Math.min(1/90,remaining))
   sounds.tick(game,game.fire)
   const close=stage.frame(game,dt,focus||rightMouse)
   $('hud').classList.toggle('hidden',close)
@@ -541,6 +587,8 @@ else if(visit){
   showFitting()
  }
 }else if(!intro&&params.has('temple')&&params.has('opening')&&game.passage)event('unseal','Temple entrance open')
+else if(params.has('ride')&&game.reaches.returnSpot)event('transport','Back at the temple entrance')
+else if(params.has('rescue')&&!intro&&!game.reaches.won)event('rescue','Toto brought you back to the entrance')
 else if(params.has('map'))panel('map')
 else if(params.has('music')&&!intro)panel('music')
 if(intro){

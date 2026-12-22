@@ -1,6 +1,7 @@
+import {tiles,awning,chestYaw,roof,well,wellSeconds} from '../gameplay/sunstones.js'
 import {Group,MathUtils,OrthographicCamera,PerspectiveCamera,Scene,Vector2,Vector3} from 'three'
 import {scene} from '../../world.js'
-import {world,chestHomes,lane} from '../gameplay/sites.js'
+import {world,lane,yard} from '../gameplay/sites.js'
 import {ground,chests,room} from '../../game.js'
 import {createIslands} from './islands.js'
 import {createMonsters} from './encounters.js'
@@ -13,7 +14,7 @@ import {createFlight} from '../characters/dragon/flight.js'
 import {createFrost} from './frost.js'
 import {residents} from '../characters/villagers/residents.js'
 import {createVillagers,createShopPreview} from '../characters/villagers/villagers.js'
-import {toto} from '../rigs/companion.js'
+import {toto,muzzle} from '../rigs/companion.js'
 import {hero,head} from '../rigs/hero.js'
 import {dragon} from '../rigs/dragon.js'
 import {createCast} from '../characters/cast.js'
@@ -75,10 +76,13 @@ export function createStage(renderer,studio=false,character){
   if(!Number.isFinite(bearing)||g.room>=0||g.laneRoom>=0||g.reaches.temple)return
   g.yaw=bearing*Math.PI/180
   const lift=altitude===undefined?.26:skyElevation(altitude)-.09
+  holdView(g,lift)
+ }
+ function holdView(g,lift){
   lookout.rotation.set(lift,-g.yaw,0,'YXZ')
   outlook={start:g.t,yaw:g.yaw,pitch:g.pitch,area:g.reaches.area,road:g.reaches.road}
  }
- function aimSky(g,close){
+ function aimLookout(g,close){
   if(!outlook)return
   const age=g.t-outlook.start,r=g.reaches
   if(g.moving||g.jump||g.warning||g.fire||g.hurt||r.strike||close||g.room>=0||g.laneRoom>=0||r.temple||
@@ -102,14 +106,22 @@ export function createStage(renderer,studio=false,character){
   camera.updateProjectionMatrix()
   villagers(g,camera)
   environment(g,camera,0,view.tower?view.target:g.pos,view)
-  const party=!g.reaches.active&&!view.tower&&view.gateOpen===undefined&&view.templeOpen===undefined
+  const party=view.transport||view.rescue||!g.reaches.active&&!view.tower&&view.gateOpen===undefined&&view.templeOpen===undefined
   if(party)cast(g,0,false)
-  hero.visible=toto.visible=party
+  hero.visible=toto.visible=party&&view.size!==0
+  if(view.transport){
+   hero.scale.multiplyScalar(view.size)
+   toto.scale.multiplyScalar(view.size)
+  }
   patrol.visible=false
   // The page insert looks over her hands from inside the curls.
   head.visible=!view.pages
   render(0,camera.position.distanceTo(view.target))
   head.visible=true
+  if(view.transport){
+   hero.scale.setScalar(1)
+   toto.scale.setScalar(1)
+  }
  }
  function frame(g,dt,close=false){
   toto.visible=true
@@ -119,7 +131,7 @@ export function createStage(renderer,studio=false,character){
   frontView=frontOrbit(g,frontView,snap?0:dt)
   if(g.reaches.active){
    boom=trailCamera(camera,g,close,boom,frontView,dt)
-   aimSky(g,close)
+   aimLookout(g,close)
    environment(g,camera,dt,p)
    cast(g,dt,camera.userData.atDoor)
    frost(g)
@@ -127,17 +139,32 @@ export function createStage(renderer,studio=false,character){
    return false
   }
   if(g.porchSeat){
-   const {seat,other}=g.porchSeat
+   const {seat,other,yaw,pitch,viewer}=g.porchSeat
    const side=Math.sign(lane[seat.house][0])
-   const x=(seat.x+other.x)/2,z=(seat.z+other.z)/2
-   camera.position.set(x-side*4.85,seat.y+1.93,z)
-   camera.lookAt(x,seat.y+1.46,z)
-   camera.fov=2*Math.atan(Math.max(2,2.93/camera.aspect)/4.85)*180/Math.PI
+   cast(g,dt,false)
+   if(viewer){
+    // Behind the chairs the cottage wall leaves no space for an orbit.
+    // Follow the rocking head and look out across the lane instead.
+    const dog=viewer==='toto',eyes=dog?muzzle:head
+    const turn=(Math.sign(yaw)*Math.PI-yaw)*.68
+    const tilt=.097-pitch+Math.abs(Math.sin(turn))*(dog?.27:-.27)
+    eyes.localToWorld(camera.position.set(0,dog?.09:.04,0))
+    camera.lookAt(camera.position.x-side*Math.cos(turn),camera.position.y+Math.tan(tilt),
+     camera.position.z+side*Math.sin(turn))
+    camera.fov=camera.aspect<1?85:68
+    ;(dog?toto:hero).visible=false
+   }else{
+    const x=(seat.x+other.x)/2,z=(seat.z+other.z)/2
+    const flat=4.85*Math.cos(pitch),pan=side*Math.sin(yaw)
+    camera.position.set(x-side*flat*Math.cos(yaw),seat.y+1.46+4.85*Math.sin(pitch),z-flat*pan)
+    camera.lookAt(x,seat.y+1.46,z-.46*pan)
+    const halfHeight=Math.max(2+.55*Math.abs(pan),2.93/camera.aspect)
+    camera.fov=2*Math.atan(halfHeight/4.85)*180/Math.PI
+   }
    camera.updateProjectionMatrix()
    environment(g,camera,dt)
-   cast(g,dt,false)
    frost(g)
-   render(0,4.85)
+   render(0,viewer?3:4.85)
    return false
   }
   boom=Infinity
@@ -156,7 +183,9 @@ export function createStage(renderer,studio=false,character){
   const person=g.neighbor
   const facing=person&&(person.x-p.x)*forwardX+(person.z-p.z)*forwardZ>
    .8*Math.hypot(person.x-p.x,person.z-p.z)
-  const first=trailBlend<.5&&(zoom<2.84||(!close&&atGate)||facing)
+  const support=g.supportAt(p.x,p.z)
+  const climbing=g.crateGrip||support||p.x>yard.left-1.28&&p.x<yard.right+1.35&&p.z>yard.north-2&&p.z<yard.south+2
+  const first=!climbing&&trailBlend<.5&&(zoom<2.84||(!close&&atGate)||facing)
   const tight=close&&!first
   portrait=snap?Number(tight):MathUtils.damp(portrait,Number(tight),10,dt)
   const narrow=camera.aspect<1
@@ -175,7 +204,26 @@ export function createStage(renderer,studio=false,character){
   }
   shopPullback=snap||!keeper?pullback:MathUtils.damp(shopPullback,pullback,12,dt)
   shopWidth=snap||!keeper?width:MathUtils.damp(shopWidth,width,12,dt)
-  if(g.sleeping){
+  if(climbing){
+   // Compress the side arc between the eaves and the orchard canopy.
+   // Lift the camera as it moves in, preserving the direction of travel.
+   const y=p.y-Math.min(g.jump*.4,.48)
+   // Frame the pair as they turn. Close to the stall, lift the view
+   // on either side so the canopy cannot come between them and the lens.
+   const grip=g.crateGrip,carry=grip?.reach??0
+   const x=grip?MathUtils.lerp(p.x,grip.box.x,carry*.48):p.x
+   const z=grip?MathUtils.lerp(p.z,grip.box.z,carry*.48):p.z
+   const side=forwardX>0?x-tiles.x-tiles.w/2-.3:Math.min(1.8,yard.right+1.7-x)
+   const clearance=Math.max(.74,side)+MathUtils.smoothstep(y,chests[roof].y-1,chests[roof].y)*4
+   const gap=Math.max(.3,Math.abs(z-awning.z)-awning.d/2,Math.abs(x-awning.x)-awning.w/2)
+   const stall=(1-MathUtils.smoothstep(gap,1,4))*(1-MathUtils.smoothstep(y,awning.y-1,awning.y))
+   const span=5.1-3*carry,ahead=1.28*(1-carry)
+   const arm=span/Math.hypot(1,span*forwardX/clearance,1.34*Math.max(0,forwardZ),span*stall/gap)
+   const rise=5.25+1.75*Math.sin(g.pitch)+(5.1-arm)*.47
+   camera.position.set(x-forwardX*arm,y+rise,z-forwardZ*arm)
+   camera.lookAt(x+forwardX*ahead,y+1.51,z+forwardZ*ahead)
+   camera.fov=narrow?75:55
+  }else if(g.sleeping){
    const [x,z]=world(4,.35,-1.49)
    const [a,b]=world(4,1.91,.86)
    camera.position.set(x,p.y+3.12,z)
@@ -240,20 +288,27 @@ export function createStage(renderer,studio=false,character){
    camera.rotateX(framing.y+Math.max(0,-g.pitch-.29)*1.35)
   }
   // Look over the front rim while the stone is waiting to be picked up.
-  const chest=chestHomes.indexOf(g.room)
+  const chest=g.room>=0?-1:chests.findIndex((c,i)=>
+   Math.abs(c.y-p.y)<2.2&&Math.hypot(c.x-p.x,c.z-p.z)<(i===well?3.4:2.6))
   if(chest<0||g.upstairs)peek=0
   else{
    const stone=chests[chest]
    const distance=Math.hypot(stone.x-p.x,stone.z-p.z)
    const age=g.t-g.collectedAt[chest]
    const lifting=age<pickupDuration
-   const target=g.collected[chest]&&!lifting?0:g.lid[chest]*(1-MathUtils.smoothstep(distance,1.78,2.4))
+   const winding=chest===well&&g.crankAt<=g.t&&g.t-g.crankAt<wellSeconds+1.45
+   const fade=chest===well?MathUtils.smoothstep(distance,2.65,3.32):MathUtils.smoothstep(distance,1.85,2.48)
+   const target=g.collected[chest]&&!lifting?0:(winding?1:g.lid[chest])*(1-fade)
    peek=snap?target:MathUtils.damp(peek,target,11,dt)
    if(peek>.001){
     const lift=g.collected[chest]?stoneLift(age):0
-    const [x,z]=world(g.room,-2.08+.62*lift,.245)
-    look.set(x,stone.y+2.43+.26*lift,z)
-    focus.copy(stone).y+=1.23+.72*lift
+    const angle=chestYaw[chest],d=.87+1.04*lift,y=stone.y+2.18-.37*lift
+    if(chest===well){
+     // Show the mechanism from outside, then look into the raised chest.
+     const wide=1-g.lid[chest]
+     look.set(stone.x-d-2.51*wide,y+.62*wide,stone.z+1.11*wide)
+    }else look.set(stone.x+d*Math.sin(angle),y,stone.z+d*Math.cos(angle))
+    focus.copy(stone).y+=.4+.88*lift-(chest===well?.39*(1-g.lid[chest]):0)
     const rotation=camera.quaternion.clone()
     camera.position.lerp(look,peek)
     camera.lookAt(focus)
@@ -274,9 +329,9 @@ export function createStage(renderer,studio=false,character){
    portrait*=1-trailBlend
   }
   camera.updateProjectionMatrix()
-  aimSky(g,close)
+  aimLookout(g,close)
   environment(g,camera,dt)
-  cast(g,dt,first&&!g.sleeping)
+  cast(g,dt,peek>.2||first&&!g.sleeping)
   patrol.visible=!g.dragonPaused
   if(patrol.visible)flight(g,dt)
   frost(g)
@@ -492,7 +547,7 @@ export function createStage(renderer,studio=false,character){
   plan(rect,placed,id,pose)
  }
  return {
-  floorPlan,frame,story,talk,fitting,overhead,sky,watchSky,camera,resize,flowers,previewCharacter,customize:cast.customize,
+  floorPlan,frame,story,talk,fitting,overhead,sky,watchSky,holdView,camera,resize,flowers,previewCharacter,customize:cast.customize,
   scenery:islands.resources,releaseStory:islands.clear,prepareTravel:islands.prepareTravel
  }
 }

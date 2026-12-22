@@ -1,11 +1,15 @@
+import {well} from '../web/gameplay/sunstones.js'
+import {gate,sanctuarySize} from '../web/gameplay/reaches.js'
 import assert from 'node:assert/strict'
 import {Group,Mesh,BoxGeometry,MeshBasicMaterial,InstancedMesh,PerspectiveCamera,FogExp2,Scene} from 'three'
 import {sceneCache,sceneKey,releaseScene} from '../web/rendering/streaming.ts'
 import {geometryBytes} from '../web/rendering/performance.ts'
 import {createIslands} from '../web/scenes/islands.js'
-import {Game,room} from '../game.js'
+import {Game,room,chests} from '../game.js'
 import {createStage} from '../web/scenes/stage.js'
 import {scene as world} from '../world.js'
+import {lotPoint} from '../web/gameplay/sites.js'
+import {chairs,seatSide} from '../web/gameplay/porch.js'
 import {timeZoneSite} from '../web/rendering/sky.js'
 
 const town={kind:'region',area:1},road={kind:'trail',area:1},crypt={kind:'temple',area:1,room:0}
@@ -65,11 +69,29 @@ assert.notEqual(sceneKey({...crypt,room:1}),sceneKey(crypt))
  assert.equal(instances,1)
 }
 
-// Real terrain, trails, all twelve chambers and an immediate second visit.
+// Real terrain, trails, all twenty chambers and an immediate second visit.
 // This counts model buffers. It does not simulate WebGL or estimate FPS.
 const scene=new Scene(),camera=new PerspectiveCamera(),game=new Game()
 scene.fog=new FogExp2(0xffffff,.012)
 const update=createIslands(scene)
+{
+ const wall=scene.getObjectByName('Sunvale perimeter')
+ assert.ok(wall)
+ const half=sanctuarySize.width/2
+ let left=-Infinity,right=Infinity
+ wall.traverse(obj=>{
+  if(!obj.isMesh)return
+  const p=obj.geometry.getAttribute('position')
+  for(let i=0;i<p.count;i++){
+   if(Math.abs(p.getZ(i)-gate.z)>1)continue
+   const x=p.getX(i)-gate.x
+   if(x<0)left=Math.max(left,x)
+   else right=Math.min(right,x)
+  }
+ })
+ // Allow for the small overlap between adjoining blocks of stone.
+ for(const end of [-left,right])assert.ok(Math.abs(end-half)<.03,'Wall meets the temple corner without covering its windows')
+}
 const r=game.reaches
 function show(){
  camera.position.copy(game.pos)
@@ -117,7 +139,7 @@ function tour(){
    peak=Math.max(peak,geometryBytes(scene,update.resources()))
   }
   r.travel(game,area,{temple:true})
-  for(let room=0;room<3;room++){
+  for(let room=0;room<5;room++){
    r.trial.room=room
    show()
    assert.ok(scene.getObjectByName('temple:'+area+':'+room)?.visible)
@@ -164,6 +186,86 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
  assert.equal(walker.room,-1)
  assert.equal(room(walker.pet.x,walker.pet.z),-1)
  console.log('Passed shop camera and companion round trip after character preview')
+
+ // Check both porch orientations, including the keyboard and drag limits.
+ for(const house of [2,3]){
+  const guest=new Game(undefined,stage.flowers,true)
+  const [x,z]=lotPoint(house,chairs[0][0]*seatSide(house),8.16)
+  guest.pos.set(x,guest.groundAt(x,z),z)
+  guest.lookAround(.43,.12)
+  guest.interact()
+  for(let i=0;i<120;i++)guest.tick(1/90)
+  stage.frame(guest,0)
+  const front=stage.camera.position.clone()
+  guest.keys.add('arrowright')
+  for(let i=0;i<50;i++)guest.tick(1/90)
+  guest.keys.clear()
+  stage.frame(guest,0)
+  const right=stage.camera.position.clone()
+  assert.ok(Math.abs(front.z-right.z)>2)
+  guest.lookAround(-1.5,10)
+  stage.frame(guest,0)
+  assert.ok((front.z-right.z)*(front.z-stage.camera.position.z)<0)
+  assert.ok(stage.camera.position.y>front.y)
+  const high=stage.camera.position.clone()
+  guest.lookAround(0,1)
+  stage.frame(guest,0)
+  assert.deepEqual(stage.camera.position,high)
+  guest.lookAround(0,-10)
+  stage.frame(guest,0)
+  assert.ok(stage.camera.position.y<front.y)
+  guest.lookAround(-guest.porchSeat.yaw,.272)
+  const heights={}
+  for(const sign of [-1,1]){
+   guest.lookAround(sign*1.6)
+   const {viewer}=guest.porchSeat
+   guest.lookAround(sign*1.6)
+   stage.frame(guest,0)
+   assert.equal(guest.porchSeat.viewer,viewer)
+   heights[viewer]=stage.camera.position.y
+   guest.lookAround(sign*(Math.PI*2-3.2))
+   stage.frame(guest,0)
+   assert.equal(guest.porchSeat.viewer,null)
+   assert.ok(stage.camera.position.distanceTo(front)<1e-6)
+  }
+  assert.ok(heights.hero>heights.toto+.25)
+  assert.equal(guest.prompt,'Stand up')
+  guest.interact()
+  for(let i=0;i<90;i++)guest.tick(1/90)
+  assert.ok(!guest.porchSeat)
+  assert.deepEqual([guest.yaw,guest.pitch],[.43,.12])
+ }
+ console.log('Passed both seated perspectives, full turns and restored walking view')
+
+ const climber=new Game(undefined,[],true)
+ const pool=world.getObjectByName('Well water')
+ const beads=pool.parent.getObjectByName('Water droplets')
+ const wellSite=chests[well]
+ climber.pos.copy(wellSite)
+ climber.pos.x-=2.2
+ climber.pos.y=climber.groundAt(climber.pos.x,climber.pos.z)
+ stage.frame(climber,0)
+ assert.equal(beads.visible,false)
+ climber.interact()
+ for(const seconds of [1,1.72,8,1.72]){
+  climber.t=climber.crankAt+seconds
+  stage.frame(climber,0)
+  assert.equal(beads.visible,seconds<7)
+  assert.ok(beads.count<=beads.instanceMatrix.count)
+  assert.ok(beads.instanceMatrix.array.every(Number.isFinite))
+  assert.equal(pool.material.userData.wake.value>0,seconds<2)
+ }
+ console.log('Passed the well splash, drips, drying and rewind')
+ const crate=climber.crates[0]
+ climber.pos.set(crate.x,crate.y,crate.z)
+ for(const side of [-1,1]){
+  climber.yaw=side*Math.PI/2
+  stage.frame(climber,0)
+  const eye=stage.camera.position
+  assert.ok(eye.y>crate.y+3)
+  assert.ok(eye.x>crate.x-crate.w/2&&eye.x<crate.x+crate.w)
+ }
+ console.log('Passed rooftop camera clearance on the delivery crates')
 
  // Travel, the map and indoor lighting all share a single sky clock.
  const dome=world.getObjectByName('Local sky')

@@ -60,3 +60,13 @@
 #panel #skyChoices [aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#ffc6651c}
 #skyChoices :disabled{opacity:.5;cursor:default}
 #panel .skyNote{font-size:12px;color:#dfd1cd;margin-bottom:0}
+
+#panel .saveSlot{display:flex;align-items:center;gap:6px;margin:0;border-top:1px solid #baa07555;padding:12px 0}
+.saveSlot span{flex:1}
+.saveSlot strong,#panel .saveSlot+[role=status]{color:var(--gold)}
+.saveSlot small{display:block;color:#e0d3cb}
+#panel .saveSlot button{width:auto;font-size:16px;padding:9px 11px}
+@media(max-width:460px){
+ #panel .saveSlot{flex-wrap:wrap}
+ .saveSlot span{flex-basis:100%}
+}

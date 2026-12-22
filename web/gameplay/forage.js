@@ -1,3 +1,12 @@
+import {clearing} from './sites.js'
+
+// The open lid extends behind the box. Leave another metre for Toto's
+// ears and nose when he leans into a sniff, even before the lid moves.
+export const chestSpace={x:clearing.x,z:clearing.z-.22,r:1.96}
+export function nearChest(x,z){
+ return (x-chestSpace.x)**2+(z-chestSpace.z)**2<chestSpace.r**2
+}
+
 // Search once per visit. A clear path back to the heroine is as important
 // as getting to the flower. Never head through a door, even if it's open.
 function clear(g,chests,from,x,z,avoidHero){
@@ -8,6 +17,8 @@ function clear(g,chests,from,x,z,avoidHero){
  for(let i=1;i<=count;i++){
   const u=from.x+(x-from.x)*i/count,v=from.z+(z-from.z)*i/count
   if(g.solid(u,v,i===1?.22:.27,true))return false
+  // Only Toto walks the outward route. The traveler can stand closer.
+  if(avoidHero&&nearChest(u,v))return false
   if(Math.hypot(u-g.pos.x,v-g.pos.z)<radius)return false
   for(const c of chests){
    const gap=Math.hypot(u-c.x,v-c.z)

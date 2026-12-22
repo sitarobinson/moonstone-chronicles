@@ -14,7 +14,7 @@ export const treeSide=z=>Math.sign(z-sites[5][1])
 export const neighbors=[
  {name:'Pip',role:'Baker',delay:0,room:0,x:bakerX,z:bakerZ,question:'What did Toto find?',
   hello:'Oh, those ears! Toto can hear a honey loaf coming out of the oven from three streets away.',
-  tip:'He dug flour out of a chest at the bakery. There was something shining under it. Take a look inside!',
+  tip:'Toto kept barking at the crates behind the Weaver’s shop. I looked up, and something on the roof winked at me!',
   later:'When the bell rang, every loaf in my oven rose at once. I’ve been giving bread away all morning.',
   advice:'Look for the spring off the wooden walkways in the marsh. A sip will put you right as rain.'},
  {name:'Lio',role:'Mapmaker',room:2,x:mapX,z:mapZ,question:'How do I read the map?',
@@ -34,7 +34,7 @@ export const neighbors=[
   later:'Your room is ready. Shall I take you and Toto upstairs again?'},
  {name:'Bram',role:'Grocer',x:fruitTrees[0][0]+.27,z:fruitTrees[0][1]-1.57,time:0,room:-1,turn:0,question:'What’s in season?',
   hello:'Apples, oranges and pears, all picked right outside the shop!',
-  tip:'There’s a chest by the scale at the grocery. The path to the left of the door leads right to it.',
+  tip:'The old well east of the bell tower has a crank. Give it a turn. I heard something rattling down there.',
   later:'These trees are full of fruit again. I can barely keep up!',
   advice:'Fern sells red potions at Wildmint. I always carry one on a long trip.'}
 ]
@@ -45,7 +45,7 @@ export const replies={
 export function conversation(g,person){
  if(person.local===0&&g.home?.readyAt)return ['I’m still working on your cottage. Want me to set a few pieces aside for you?']
  if(person.local===0)return g.reaches.won?['The cottage keys are yours! What would make it feel like home?']:
-  ['Welcome to Cedar & Peg! I’m Rowan. I make everything here, right down to the little brass handles.',
+  ['I’m Rowan. I make everything here, right down to the little brass handles.',
    'Once the Moonstone is safe, come back and see me about a place of your own.']
  if(person.local!==undefined)return [neighborLine(person,g.home.moved)]
  if(person.room===4){

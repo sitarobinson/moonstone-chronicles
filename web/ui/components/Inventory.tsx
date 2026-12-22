@@ -151,7 +151,7 @@ export function Inventory(props:InventoryProps){
     pieces.length?'Choose a piece to place, move or pack away.':'Your cottage is ready to decorate.')}</div>
    {list(packed,'In storage')}
    {list(pieces.filter(i=>placed[i]),'In your cottage')}
-   {!pieces.length&&<p>Visit Rowan at Cedar &amp; Peg, opposite the bakery, to buy your first piece.</p>}
+   {!pieces.length&&<p>Visit Rowan at the furniture shop, opposite the bakery, to buy your first piece.</p>}
    <button className="key" id="finishDecorating" onClick={close}>Done</button>
   </>:<Arrangement {...props} id={id} back={back} save={save}/>}
  </div>

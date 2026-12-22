@@ -1,3 +1,4 @@
+import {dropMaterial} from '../../rendering/water.js'
 import {
  Color,LatheGeometry,MathUtils,MeshPhysicalMaterial,MeshStandardMaterial,SphereGeometry,
  TorusGeometry,Vector2,Vector3
@@ -128,7 +129,12 @@ export function brewing(scene,character,root,left,right,studio=false){
  limb(can,0x419eb3,[-.12,-.096,0],[-.434,.182,0],.067,.033)
  orb(can,gold,-.434,.182,0,.078,.052,.069)
  bake(can)
- const drops=Array.from({length:9},()=>orb(root,0x78eafa,0,0,0,.023,.047,.023))
+ const bead=new SphereGeometry(1,8,6)
+ const drops=Array.from({length:9},()=>{
+  const drop=mesh(root,bead,dropMaterial)
+  drop.castShadow=drop.receiveShadow=false
+  return drop
+ })
  const garden=group(scene,4.5,ground(4.5,1.85),1.85)
  garden.scale.setScalar(.91)
  garden.rotation.y=pi
@@ -205,7 +211,8 @@ export function brewing(scene,character,root,left,right,studio=false){
   drops.forEach((drop,j)=>{
    const u=(t*1.8+j/9)%1
    drop.visible=!resident.sale&&pouring>.62
-   drop.position.set(tip.x-.17*u+.041*sin(j*9),tip.y-(tip.y-.28)*u*u,tip.z-.11*u)
+   drop.scale.set(.022,.025+.039*u,.022)
+   drop.position.set(tip.x-.17*u+.041*sin(j*9),tip.y-(tip.y-.28)*u*u,tip.z-.11*u+.085*u*sin(j*2))
   })
   const add=ease(40,41.32)
   sprigs.visible=t<25.91||t>=46

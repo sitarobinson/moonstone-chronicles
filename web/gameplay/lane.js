@@ -1,6 +1,7 @@
+import {completeWings} from './temples.js'
 import {scatterCoins} from './coins.js'
 import {porchBlocked} from './porch.js'
-import {lane,floor,lotDepth,ranchWidth,porchDepth} from './sites.js'
+import {lane,floor,lotPoint,lotDepth,ranchWidth,porchDepth} from './sites.js'
 import {regions} from './regions.ts'
 import {furniture,layout,partitions,bathFixtures,restoreFurniture} from './furniture.js'
 export {furniture,layout,partitions,bathFixtures,passages} from './furniture.js'
@@ -14,11 +15,12 @@ export const favors=[
  ['Nell',3,'cloud tuft','Toto’s cushion','Could you bring a tuft of cloud fluff back from a friend in Cloudspire? It’s for Toto.','Go on, Toto. Try out your new cushion at home!','I still put two extra plates on the table out of habit.']
 ].map(([name,area,item,reward,request,thanks,chat])=>({name,area,item,reward,request,thanks,chat}))
 const [storeX,storeZ]=lane[0]
+const sidewalk=i=>lotPoint(i,0,lotDepth(i)+porchDepth+.54)[0]
 export const locals=[
  {name:'Rowan',role:'Furniture maker',x:storeX+.72,z:storeZ,turn:-Math.PI/2,y:floor(storeX,storeZ)},
- {name:'Ivy',role:'Neighbor',house:2,x:19.8,z:.95},
- {name:'Kit',role:'Neighbor',house:2,x:19.78,z:8},
- {name:'Otis',role:'Neighbor',house:3,x:-19.8,z:-9.15}
+ {name:'Ivy',role:'Neighbor',house:2,x:sidewalk(2),z:.95},
+ {name:'Kit',role:'Neighbor',house:2,x:sidewalk(2),z:8},
+ {name:'Otis',role:'Neighbor',house:3,x:sidewalk(3),z:-9.15}
 ]
 const smallTalk=[
  ['I’m Ivy. My daughter Kit and I live in the green cottage. She picked out both windows in the roof.','Kit wants to grow moonflowers like yours. I promised her a little patch of our garden.'],
@@ -34,7 +36,8 @@ export const nightClerk={
  later:'I’ve kept the little lamp on for you. Ready to go upstairs?'
 }
 export const lotFloor=i=>floor(lane[i][0],lane[i][1])+.01
-export const garden={x:-21,z:17.5}
+const [gardenX,gardenZ]=lotPoint(1,-3.5,lotDepth(1)+1.5)
+export const garden={x:gardenX,z:gardenZ}
 const near=(a,b,d)=>Math.hypot(a.x-b.x,a.z-b.z)<d
 export function newHome(){
  return {moved:false,readyAt:0,completed:0,gift:false,owned:furniture.map(()=>false),placed:furniture.map(()=>null),planted:0}
@@ -116,17 +119,21 @@ export function gardenAction(g){
   g.t>=planted?'Gather moonflowers':'Tend moonflowers'
 }
 
-// Only the finished adventure can be resumed here. Previews never write saves.
+// Older builds saved only cottage life under this key.
 const key='moonstone.sunvale'
+export function homeData(g){
+ if(!g.home.moved&&!g.home.readyAt)return null
+ const {completed,gift,owned,planted,readyAt}=g.home
+ const placed=g.home.placed.map(p=>p&&[p.u,p.v,p.turn])
+ return {completed,gift,owned,placed,readyAt,planted:planted>0?Math.max(.01,planted-g.t):planted}
+}
 export function saveHome(g,storage){
- if(!g.home.moved&&!g.home.readyAt)return
+ const home=homeData(g)
+ if(!home)return
  try{
-  const {completed,gift,owned,planted}=g.home
   const pickups=g.coinGroups.flat()
-  const placed=g.home.placed.map(p=>p&&[p.u,p.v,p.turn])
-  storage.setItem(key,JSON.stringify({completed,gift,owned,placed,readyAt:g.home.readyAt,planted:planted>0?Math.max(.01,planted-g.t):planted,
-   coins:g.coins,found:g.reaches.found,pickups:pickups.map(p=>p.taken),coinChoices:pickups.map(p=>p.choice),
-   outfit:g.outfit,totoOutfit:g.totoOutfit,match:g.match}))
+  storage.setItem(key,JSON.stringify({...home,coins:g.coins,found:g.reaches.found,pickups:pickups.map(p=>p.taken),
+   coinChoices:pickups.map(p=>p.choice),outfit:g.outfit,totoOutfit:g.totoOutfit,match:g.match}))
   return true
  }catch{return false}
 }
@@ -139,21 +146,26 @@ export function settleWorld(g){
  for(const boss of r.bosses)boss.hp=0
  for(const trial of r.trials){
   trial.lights.fill(true)
+  completeWings(trial)
   for(const rival of trial.guards)rival.hp=0
  }
  for(const trail of r.trails)trail.fill(1)
  r.restoreMoonstone()
 }
+export function restoreHome(g,s){
+ if(!s||!Number.isSafeInteger(s.completed)||s.completed<0||
+  !Array.isArray(s.owned)||![4,furniture.length].includes(s.owned.length)||!Number.isFinite(s.planted))return false
+ const readyAt=Number.isSafeInteger(s.readyAt)&&s.readyAt>0?s.readyAt:0
+ g.home={moved:!readyAt,readyAt,completed:s.completed,gift:!!s.gift,
+  owned:furniture.map((_,i)=>!!s.owned[i]),planted:s.planted}
+ g.home.placed=restoreFurniture(g.home.owned,readyAt?[]:s.placed)
+ return true
+}
 export function loadHome(g,storage){
  try{
   const s=JSON.parse(storage.getItem(key))
-  if(!s||!Number.isSafeInteger(s.completed)||s.completed<0||!Number.isSafeInteger(s.coins)||s.coins<0||
-   !Array.isArray(s.owned)||![4,furniture.length].includes(s.owned.length)||!Number.isFinite(s.planted))return false
+  if(!Number.isSafeInteger(s?.coins)||s.coins<0||!restoreHome(g,s))return false
   settleWorld(g)
-  const readyAt=Number.isSafeInteger(s.readyAt)&&s.readyAt>0?s.readyAt:0
-  g.home={moved:!readyAt,readyAt,completed:s.completed,gift:!!s.gift,
-   owned:furniture.map((_,i)=>!!s.owned[i]),planted:s.planted}
-  g.home.placed=restoreFurniture(g.home.owned,readyAt?[]:s.placed)
   g.coins=s.coins
   for(const field of ['outfit','totoOutfit'])if(Number.isInteger(s[field])&&s[field]>=0&&s[field]<5)g[field]=s[field]
   g.match=!!s.match

@@ -6,7 +6,7 @@ import {origin,altar,gate,landing,entrance,keeps,blooms,beacons} from '../web/ga
 import {coinRoutes} from '../web/gameplay/coins.js'
 import {tendGarden,canStoredAt} from '../web/gameplay/neighbors.js'
 import {chairs,seatSide,teaTable,porchAt} from '../web/gameplay/porch.js'
-import {clockSite,lane,lotPoint,sites,world,ranchDepth} from '../web/gameplay/sites.js'
+import {clockSite,lane,laneX,lotPoint,sites,world,ranchDepth} from '../web/gameplay/sites.js'
 import {loadHome,saveHome,settleWorld,layout,kitBed,passages,garden,favors,furniture} from '../web/gameplay/lane.js'
 import {hudState} from '../web/ui/hud.js'
 import {conversation} from '../web/gameplay/neighbors.js'
@@ -231,7 +231,7 @@ console.log('Passed friendly wildlife, first return, voiced map exchange and fea
  assert.ok(g.solid(clockSite.x,clockSite.z))
  for(const [x,z] of lane.slice(1))assert.ok(Math.abs(x)-Math.abs(sites[0][0])>=15)
  for(const sign of [-1,1])for(let z=-12;z<=21;z+=.25){
-  assert.ok(!g.solid(sign*19,z),'Clear residential lane at '+[sign*19,z])
+  assert.ok(!g.solid(sign*laneX,z),'Clear residential lane at '+[sign*laneX,z])
  }
 }
 {

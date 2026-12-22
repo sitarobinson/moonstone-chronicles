@@ -1,21 +1,24 @@
 // Meter-space architectural kit. +Z is the street, local Y=0 the finished floor.
 // Keep every first-floor aperture aligned with the existing interior and pawn.
-import {Float32BufferAttribute,PlaneGeometry,Color,DoubleSide,LatheGeometry,MathUtils,TorusGeometry,Vector2,Vector3} from 'three'
+import {Shape,ExtrudeGeometry,Float32BufferAttribute,PlaneGeometry,Color,DoubleSide,LatheGeometry,MathUtils,TorusGeometry,Vector2,Vector3} from 'three'
 import {group,mesh,orb,cyl,limb,faces,pi,sin,cos,box} from '../../../world.js'
+import {roofRun as run,overhang,roofRise as rise,weaverRoof} from '../../gameplay/sites.js'
 const beam=0x573024,edge=0x99532c,shadow=0x352024,brass=0xf8b752,copper=0xd58643,
     ochre=0xd88e43,bone=0xffecc0,iron=0x2b343d
 const guilds=[
  // Each profile is defined by ridge, pitch falloff, roof, trim and window garden.
- {ridge:7.01,bow:1.63,roof:0xd04925,trim:0x7f3726,bloom:0xee4b2d},
+ {ridge:7.01,bow:1.63,roof:0xdc3434,trim:0x85202f,bloom:0xff6847},
  {ridge:7.29,bow:1.43,roof:0x197785,trim:0x185443,bloom:0xba70eb},
  {ridge:6.76,bow:1.21,roof:0x365482,trim:0x2f4263,bloom:0xee852a},
- {ridge:7.28,bow:1.74,roof:0xad3553,trim:0x83304b,bloom:0xffdc46},
- {ridge:6.58,bow:1.17,roof:0x96432b,trim:0x633829,bloom:0xd84b46},
+ {...weaverRoof,roof:0xad3553,trim:0x83304b,bloom:0xffdc46},
+ {ridge:6.58,bow:1.17,roof:0xe7a426,trim:0x86521c,bloom:0xff7352},
  {ridge:6.86,bow:1.53,roof:0x768135,trim:0x3f672e,bloom:0xff617b},
  {ridge:6.42,bow:1.26,roof:0x9159a5,trim:0x552c68,bloom:0xffb039},
  {ridge:6.46,bow:1.28,roof:0x308673,trim:0x174941,bloom:0xfc8baa},
- {ridge:6.37,bow:1.25,roof:0xbb5532,trim:0x713124,bloom:0xffcd51}
+ {ridge:6.37,bow:1.25,roof:0xbb5532,trim:0x713124,bloom:0xffcd51},
+ {ridge:6.94,bow:1.42,roof:0x8051bf,trim:0x462861,bloom:0xffc762}
 ]
+export const furnitureStyle=9
 const tint=(color,value)=>new Color(color).multiplyScalar(value).getHex()
 
 // Prismatic timber lengths follow their actual grain direction in the atlas.
@@ -259,11 +262,6 @@ export function doorDetails(door,c){
 
 // Raised corners meet a dipping ridge. The carpentry, plaster and overlapping
 // tile courses share this curve so each guild can change the shape of its roof.
-const run=4.274,overhang=3.626
-function rise(guild,x,z){
- const t=Math.abs(x)/run
- return 4.035+.143*(z/overhang)**4+(guild.ridge-4.035)*Math.max(0,1-t)**guild.bow+.289*t**13
-}
 function shingles(g,id,s){
  const guild=guilds[id],rows=14,cols=19,pitch=run/rows,step=overhang*2/cols
  for(let row=0;row<rows;row++){
@@ -418,12 +416,120 @@ function chimney(g,id){
   cyl(p,shadow,x,top+h+.085,0,w*.77,w*.77,.011,12)
  }
 }
+// Sit the small trade ornaments towards the front of the ridge so
+// the gable doesn't obscure them when walking down the high street.
+function pedestal(g,guild){
+ const z=2.66,p=group(g,0,rise(guild,0,z),z)
+ cyl(p,beam,0,-.07,0,.36,.51,.61,12)
+ cyl(p,brass,0,.241,0,.402,.385,.094,24)
+ cyl(p,guild.trim,0,.332,0,.292,.369,.108,24)
+ return p
+}
+function appleSpire(p){
+ const profile=[[0,.41],[.23,.37],[.35,.42],[.51,.67],[.59,.94],[.57,1.15],
+  [.48,1.293],[.35,1.356],[.21,1.346],[.079,1.275],[0,1.26]]
+ mesh(p,new LatheGeometry(profile.map(a=>new Vector2(...a)),32),0xe32935)
+ limb(p,beam,[0,1.236,0],[-.105,1.686,0],.078,.051,12)
+ orb(p,0x7bb52e,.222,1.578,0,.345,.159,.092).rotation.z=.43
+ limb(p,0xcded62,[-.03,1.46,.054],[.43,1.68,.049],.02,.008)
+ orb(p,bone,-.31,1.157,.467,.068,.12,.032).rotation.set(-.33,-.49,-.39)
+ orb(p,0xffada0,-.382,.992,.451,.035)
+}
+function threadSpool(parent,x,y,z,scale){
+ const p=group(parent,x,y,z)
+ p.rotation.z=-.24
+ p.scale.setScalar(scale)
+ for(const side of [-1,1]){
+  cyl(p,ochre,0,.542*side,0,.58,.58,.121,28)
+  cyl(p,brass,0,.57*side,0,.59,.59,.036,28)
+  cyl(p,beam,0,.612*side,0,.149,.149,.036,20)
+ }
+ cyl(p,0x0c8f95,0,0,0,.452,.452,.97,32)
+ for(let j=0;j<13;j++){
+  const r=.447+.043*Math.cos(j*pi/6)**2
+  const strand=mesh(p,new TorusGeometry(r,.045,6,24),j%3?0x46d5c0:0x8befe1,0,(j-6)*.073,0)
+  strand.rotation.x=pi/2
+ }
+ // A brass needle, threaded with the loose end from the last turn.
+ limb(p,brass,[-.64,-.48,.48],[.64,.642,.48],.009,.045,10)
+ const eye=group(p,.69,.684,.48)
+ eye.rotation.z=-.84
+ eye.scale.set(1,1.67,1)
+ hoop(eye,brass,0,0,0,.065,.023)
+ const end=[[.41,.25,.29],[.68,.32,.37],[.84,.461,.44],[.83,.633,.47],[.69,.684,.54],[.565,.641,.55]]
+ for(let j=1;j<end.length;j++)limb(p,0x68e5d9,end[j-1],end[j],.023)
+}
+function chairSpire(p){
+ const velvet=0xab76ed
+ cyl(p,brass,0,.393,0,.574,.52,.095,16)
+ for(const side of [-1,1]){
+  for(const z of [-.29,.29]){
+   limb(p,ochre,[side*.356,.43,z],[side*.309,.91,z],.054,.072,10)
+   orb(p,brass,side*.356,.47,z,.074)
+  }
+  limb(p,brass,[side*.35,.91,-.3],[side*.41,1.68,-.37],.058)
+  orb(p,brass,side*.41,1.71,-.37,.081)
+ }
+ box(p,ochre,0,.89,0,.84,.143,.777)
+ orb(p,velvet,0,.975,.025,.474,.128,.435)
+ orb(p,brass,0,1.426,-.366,.425,.429,.112)
+ orb(p,velvet,0,1.426,-.304,.353,.366,.094)
+ for(const s of [-1,1])for(const h of [1.35,1.53])orb(p,brass,s*.116,h,-.215,.031)
+ gemstone(p,0,1.83,-.321,.106)
+}
+function potionSpire(base){
+ const p=group(base,0,.092,0)
+ p.scale.setScalar(.75)
+ const glass=0x89e2db,shine=0xfffaed
+ function turn(color,points){
+  mesh(p,new LatheGeometry(points.map(a=>new Vector2(...a)),32),color)
+ }
+ turn(0xe2244d,[[.18,.371],[.306,.418],[.427,.523],[.51,.68],[.541,.842],[.529,.955]])
+ turn(0xff6683,[[.529,.955],[.52,1.017]])
+ turn(glass,[[.52,1.017],[.461,1.135],[.376,1.225],[.226,1.316],[.194,1.368],[.194,1.556]])
+ cyl(p,brass,0,1.379,0,.236,.233,.08,32)
+ cyl(p,glass,0,1.496,0,.268,.251,.127,32)
+ cyl(p,brass,0,1.554,0,.272,.272,.036,32)
+ cyl(p,0xae542a,0,1.672,0,.197,.162,.216,18)
+ cyl(p,0xe19446,0,1.776,0,.18,.197,.035,18)
+ for(const sign of [-1,1]){
+  const gleam=group(p)
+  gleam.rotation.y=sign*1.26
+  limb(gleam,shine,[-.28,1.163,.35],[-.341,1.014,.397],.041,.053,10)
+  orb(gleam,shine,-.361,.909,.402,.041)
+  orb(gleam,0xff94a2,.268,.709,.423,.064)
+  orb(gleam,0xffbcc2,.189,.605,.392,.033)
+ }
+ const tag=group(p,0,1.167,.52)
+ tag.rotation.z=pi/4
+ box(tag,brass,0,0,0,.204,.204,.086)
+ box(tag,0x0e7065,0,0,.047,.116,.116,.024)
+ for(const side of [-1,1])limb(p,brass,[side*.16,1.39,.142],[0,1.21,.52],.019)
+}
+
+function nightFinial(p,h){
+ const moon=new Shape()
+ moon.moveTo(.18,.448)
+ moon.bezierCurveTo(-.70,.61,-.70,-.61,.18,-.448)
+ moon.bezierCurveTo(-.27,-.31,-.27,.31,.18,.448)
+ const carving=new ExtrudeGeometry(moon,{depth:.105,curveSegments:18,bevelSize:.026,bevelThickness:.023,bevelSegments:3})
+ mesh(p,carving,brass,.08,h+.574,-.05)
+ limb(p,brass,[.063,h,0],[.032,h+.15,0],.054)
+ limb(p,brass,[.247,h+1.02,0],[.247,h+.69,0],.017)
+ orb(p,bone,.247,h+.55,0,.094,.191,.081,true)
+ orb(p,brass,.247,h+.55,0,.191,.073,.079,true)
+}
+
 // Trade silhouettes readable from the road.
-function rooftop(g,id,c){
+function rooftop(g,id){
  const guild=guilds[id]
+ if(id===1)return potionSpire(pedestal(g,guild))
+ if(id===3)return threadSpool(pedestal(g,guild),0,.871,0,.78)
+ if(id===5)return appleSpire(pedestal(g,guild))
+ if(id===furnitureStyle)return chairSpire(pedestal(g,guild))
  const p=group(g,0,guild.ridge,.771)
- if(id===1||id===4||id===5){
-  const patina=id===1?0x22645d:id===4?0x874533:0x668240
+ if(id===4){
+  const patina=0x956119
   cyl(p,beam,0,-.166,0,.619,.7,.587,8)
   cyl(p,edge,0,.197,0,.582,.686,.204,8)
   cyl(p,brass,0,.269,0,.523,.545,.048,8)
@@ -431,14 +537,9 @@ function rooftop(g,id,c){
    const x=.46*sin(j*pi/4),z=.46*cos(j*pi/4)
    cyl(p,beam,x,.549,z,.048,.065,.526)
   }
-  if(id===4){
-   cyl(p,brass,0,.551,0,.106,.238,.377,14)
-   orb(p,copper,0,.337,0,.068)
-  }else{
-   cyl(p,id===1?0x68d4bc:0xffce78,0,.532,0,.426,.421,.546)
-  }
-  const points=id===1?[[.665,.799],[.696,.882],[.511,.967],[.398,1.217],[.189,1.37],[.054,1.614]]
-    :[[.695,.799],[.692,.861],[.384,.992],[.076,id===4?1.662:1.341]]
+  cyl(p,brass,0,.551,0,.106,.238,.377,14)
+  orb(p,copper,0,.337,0,.068)
+  const points=[[.695,.799],[.692,.861],[.384,.992],[.076,1.662]]
   const cap=mesh(p,new LatheGeometry(points.map(a=>new Vector2(...a)),8),patina)
   cap.material.side=DoubleSide
   cyl(p,copper,0,.8,0,.72,.707,.08)
@@ -449,7 +550,7 @@ function rooftop(g,id,c){
   }
   const h=points.at(-1)[1]
   orb(p,brass,0,h,0,.089,.157,.089)
-  if(id===5)orb(p,0x80ad39,.062,h+.172,0,.065,.157,.061,true).rotation.z=-.617
+  nightFinial(p,h)
  }else{
   cyl(p,beam,0,.164,0,.134,.424,.414)
   cyl(p,brass,0,.367,0,.169,.185,.071)
@@ -477,16 +578,6 @@ function rooftop(g,id,c){
    for(const s of [-1,1]){
     limb(rose,brass,[.45*s,0,0],[.945*s,0,0],.044,.025)
     orb(rose,brass,.96*s,0,0,.211,.122,.057,true)
-   }
-  }else{
-   for(let s of [-1,1]){
-    const a=[],b=[],edge=[]
-    for(let k=0;k<=12;k++){
-     const f=k/12,u=1.36*f,z=.158*sin(f*9),y=1.369-(s<0?.632:0)+.218*f*f-.135*sin(pi*f)
-     a.push([s*u,y,z]);b.push([s*u,y-.398*(1-.97*f),z]);edge.push([s*u,y-.047*(1-f),z-.004])
-    }
-    strip(p,s>0?c:0x48a4a8,a,b).userData.fabric=true
-    strip(p,brass,a,edge)
    }
   }
  }
@@ -524,7 +615,7 @@ export function street(g,id,c,plaster,carpenter=false){
     box(corner,stone,0,.196+j*.379,0,width,.359,d).userData.plaster=true
    }
   }
-  awning(g,sign*2.175,c,id)
+  awning(g,sign*2.175,c,carpenter?0:id)
   // One heavier cascade and a shorter return trail the window valance.
   for(let k=0;k<3;k++){
    const length=[.771,1.405,.407][k]*(.96+.39*sin(sign*2.819+id))
@@ -536,6 +627,6 @@ export function street(g,id,c,plaster,carpenter=false){
   }
  }
  entrance(g,id,c)
- chimney(g,id)
- if(!carpenter)rooftop(g,id,c)
+ chimney(g,carpenter?0:id)
+ rooftop(g,id)
 }
