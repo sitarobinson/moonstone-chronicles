@@ -669,8 +669,13 @@ let lampClearance=Infinity
  // The local clock must still move when the simulation hasn't advanced.
  const hours=scene.getObjectsByProperty('name','Hour hand')
  const minutes=scene.getObjectsByProperty('name','Minute hand')
- assert.equal(hours.length,4)
- assert.equal(minutes.length,4)
+ const walls=scene.getObjectsByProperty('name','Wall clock')
+ assert.deepEqual(walls.map(dial=>dial.parent.name),['Ivy & Kit','Otis'])
+ assert.equal(hours.length,4+walls.length)
+ assert.equal(minutes.length,4+walls.length)
+ for(const dial of walls){
+  assert.ok(hours.some(hand=>hand.parent===dial)&&minutes.some(hand=>hand.parent===dial))
+ }
  for(const [h,m,s,hourDegrees,minuteDegrees] of [
   [12,0,0,0,0],[15,30,0,105,180],[15,30,30,105.25,183],[21,45,0,292.5,270],[0,0,0,0,0]
  ]){
@@ -678,16 +683,17 @@ let lampClearance=Infinity
   for(const hand of hours)near(hand.rotation.z,-hourDegrees*Math.PI/180)
   for(const hand of minutes)near(hand.rotation.z,-minuteDegrees*Math.PI/180)
  }
- // At quarter past, every long hand points right as seen from its street.
+ // At quarter past, each long hand points right when facing its dial.
  village(g,camera,new Date(2026,0,1,12,15).getTime())
  for(const hand of minutes){
   const outward=hand.getWorldPosition(new Vector3())
-  outward.set(outward.x-clockSite.x,0,outward.z-clockSite.z).normalize()
+  if(walls.includes(hand.parent))outward.set(0,0,Math.sign(outward.x))
+  else outward.set(outward.x-clockSite.x,0,outward.z-clockSite.z).normalize()
   const right=new Vector3(0,1,0).cross(outward)
   const pointer=new Vector3(0,1,0).applyQuaternion(hand.getWorldQuaternion(new Quaternion()))
   near(pointer.dot(right),1)
  }
- console.log('Passed local time, hour and minute movement, and orientation on all four tower faces')
+ console.log('Passed local time, hand movement and orientation on the tower and both living-room clocks')
  for(const key of ['w','s']){
   g.keys.add(key)
   for(let frame=0;frame<380;frame++){

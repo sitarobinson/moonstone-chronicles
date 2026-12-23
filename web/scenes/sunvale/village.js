@@ -351,8 +351,12 @@ export function createVillage(scene,flowers){
   root.name=lot[3]
   const paint=i===1?lit:finish
   if(i===0)for(let j=0;j<4;j++)furnishing(root,j)
-  if(i>1)household(root,i)
+  const clock=i>1?household(root,i):null
   batch(root,paint,true)
+  if(clock){
+   root.add(clock.pivot)
+   clocks.push(clock)
+  }
   batch(door,paint,true)
   root.add(door)
   if(!i)cottageSign(root,0,lot)

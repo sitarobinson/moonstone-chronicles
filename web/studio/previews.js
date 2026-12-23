@@ -11,10 +11,10 @@ import {sites,lane,laneX,lotPoint,world,stairCorners} from '../gameplay/sites.js
 export function previewRegion(game,params){
  // Optional walk-up preview. Restart always returns to ordinary play.
  const night=params.has('night')
- // Staged daytime visits need an open shop. The lodge and player home
- // stay accessible around the clock, including their sleep previews.
+ // Stage shop visits during business hours. House previews keep the
+ // device time on the wall clocks unless day or night is requested.
  const daytimeShop=params.has('shop')&&Number(params.get('shop'))!==5
- if(night||daytimeShop||['day','meet','brew','harvest','delivery','homecoming','house','lane'].some(key=>params.has(key))){
+ if(night||daytimeShop||['day','meet','brew','harvest','delivery','homecoming','lane'].some(key=>params.has(key))){
   const now=Date.now(),time=new Date(now)
   game.previewOffset=(params.has('closing')?time.setHours(20,59,36,0):time.setHours(night?22:12,0,0,0))-now
  }

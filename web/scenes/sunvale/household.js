@@ -207,11 +207,21 @@ export function household(g,i){
  clock.rotation.y=pi/2
  cyl(clock,cream,0,0,0,.607,.607,.081,32).rotation.x=pi/2
  ring(clock,oak,0,0,.042,.607,.078)
- for(let j=0;j<12;j++){
+ for(let j=0;j<60;j++){
   const mark=group(clock)
-  mark.rotation.z=j*pi/6
-  box(mark,dark,0,.481,.06,.035,.105,.025)
+  mark.rotation.z=j*pi/30
+  if(j%5)box(mark,oak,0,.515,.06,.014,.038,.018)
+  else box(mark,dark,0,.481,.06,.035,.105,.025)
  }
- for(const a of [-.75,1.07])limb(clock,dark,[0,0,.08],[.364*Math.sin(a),.364*Math.cos(a),.08],.025)
- orb(clock,gold,0,0,.113,.058)
+ orb(clock,gold,0,0,.148,.058)
+
+ // Keep the dial in the wall mesh. Only the hands need to turn.
+ const pivot=clock.clone(false)
+ pivot.name='Wall clock'
+ const hour=group(pivot,0,0,.081),minute=group(pivot,0,0,.133)
+ hour.name='Hour hand'
+ minute.name='Minute hand'
+ limb(hour,dark,[0,-.04,0],[0,.29,0],.034,.026,10)
+ limb(minute,dark,[0,-.04,0],[0,.42,0],.021,.014,10)
+ return {pivot,hour,minute}
 }

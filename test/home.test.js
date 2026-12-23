@@ -25,6 +25,12 @@ function hour(h){
  return new Date(2026,11,18,h,0).getTime()
 }
 
+for(const house of ['ivy','otis']){
+ const g=new Game()
+ previewRegion(g,new URLSearchParams('house='+house+'&room=living'))
+ assert.equal(g.previewOffset,0,'Home previews keep local time')
+}
+
 for(const building of [false,true]){
  const g=new Game()
  const params=new URLSearchParams('shop=5&upstairs&sleep')
