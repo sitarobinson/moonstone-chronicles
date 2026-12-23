@@ -60,6 +60,7 @@ function event(type,msg,i){
   const overlay=$('interlude')
   overlay.hidden=false
   overlay.style.setProperty('--fade',0)
+  if(type==='transport'&&game.reaches.canClaimMoonstone)msg='Moonstone restored • Back at the temple entrance'
   const clip=type==='transport'?returnSequence(stage,sounds,game,overlay,reduced.matches):
    type==='rescue'?rescueSequence(stage,sounds,game,overlay,reduced.matches):
    type==='homecoming'?homecoming(stage,sounds,game,overlay,reduced.matches):
@@ -369,7 +370,7 @@ function panel(type,purchased=false){
  $('overlay').hidden=!paused
  if(!paused)return menus.clear()
  if(type==='return')return menus.offerReturn({
-  unclaimed:game.reaches.area===3&&!game.reaches.won,
+  unclaimed:game.reaches.canClaimMoonstone,
   no:()=>panel(),
   yes(){
    panel()

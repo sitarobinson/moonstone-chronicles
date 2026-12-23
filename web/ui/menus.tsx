@@ -173,8 +173,8 @@ export function createMenus(element:HTMLElement){
  return {
   clear:()=>render(null),
   offerReturn:({yes,no,unclaimed}:{yes:Action,no:Action,unclaimed:boolean})=>render(<>
-   <h2>Would you like to return to the entrance?</h2>
-   {unclaimed&&<p>The Moonstone is still on the altar. Choose No to collect it before leaving.</p>}
+   <h2>Return to the entrance?</h2>
+   {unclaimed&&<p>You’ll collect the Moonstone before you leave.</p>}
    <p><button id="returnYes" onClick={yes}>Yes</button></p>
    <p><button id="returnNo" onClick={no}>No</button></p>
   </>),

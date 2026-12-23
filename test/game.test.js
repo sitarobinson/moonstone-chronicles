@@ -1019,8 +1019,23 @@ let lampClearance=Infinity
  seek(1,.65)
  assert.deepEqual(stance(),standing,'Seeking back from a sniff restores the standing pose')
  assert.deepEqual(seek(1,3.07),glance,'Scrubbing back restores the glance')
+ // Carry the sheathed blade home, then leave it on the wall at move-in.
+ g.reset()
+ g.reaches.restoreMoonstone()
+ cast(g,0,false)
+ assert.ok(wand.visible&&sheath.visible&&!g.use())
+ g.startCottage()
+ g.setClock(g.home.readyAt-1)
+ g.tick(1/60)
+ cast(g,0,false)
+ assert.ok(wand.visible&&sheath.visible,'Keep the sword through construction')
+ g.setClock(g.home.readyAt)
+ g.tick(1/60)
+ cast(g,0,false)
+ assert.ok(g.home.moved&&!wand.visible&&!sheath.visible,'The finished cottage takes the sword')
  g.reset()
  assert.deepEqual(render(),start,'Restart restores the initial pose')
+ assert.ok(wand.visible&&sheath.visible)
  console.log('Passed all studio clips, face, draw, wrist, sheath, tracking, scrubbing and pose reset')
 
  // The lips sit at different heights on each face. Their width and

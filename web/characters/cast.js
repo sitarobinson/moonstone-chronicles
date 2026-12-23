@@ -257,7 +257,8 @@ export function createCast(scene,design=original){
    for(const leg of legs)leg.rotation.x+=.14*crouch
   }
   gesturePose(pose,t)
-  gear.belt.visible=gear.sheath.visible=gear.wand.visible=!g.reaches.won&&!rest&&!g.rescue
+  // The Frostblade stays at her hip until the cottage wall display is ready.
+  gear.belt.visible=gear.sheath.visible=gear.wand.visible=!g.home.moved&&!rest&&!g.rescue
   trail(previousSpin,gear.wand)
   head.rotation.set(pose.nod,pose.turn-.32*lag,pose.tilt,'YXZ')
   head.position.z=g.sleeping?-.12:0

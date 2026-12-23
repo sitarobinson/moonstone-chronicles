@@ -97,23 +97,35 @@ for(let area=0;area<4;area++)for(const skip of [false,true]){
  for(let j=0;j<80;j++)game.tick(1/60)
  const prompts=()=>events.filter(type=>type==='offerReturn').length
  assert.equal(prompts(),1)
+ assert.equal(r.canClaimMoonstone,area===3)
+ assert.equal(r.won,false)
  game.pos.z+=2
  game.tick(.01)
  game.pos.copy(r.returnSpot)
  game.tick(.01)
  assert.equal(prompts(),2)
  const before=scene.children.length
- let rising=false,empty=false,landed=false
+ const bells=()=>events.filter(type=>type==='bell').length
+ const previous=bells()
+ let rising=false,empty=false,landed=false,pickup=false
  const stage={story(actor,view){
   assert.notEqual(actor,game)
+  if(actor.storyStone){
+   assert.ok(r.won&&r.temple&&!rising)
+   assert.equal(actor.lift,0)
+   if(actor.storyStone.z>7)pickup=true
+  }
   if(r.temple&&actor.pos.y>.7&&view.size>0)rising=true
   if(r.temple&&!view.size)empty=true
   if(!r.temple&&view.size===1&&actor.lift===0)landed=true
  }}
  const clip=returnSequence(stage,{event(){}},game,overlay,skip)
+ assert.equal(r.won,area===3)
+ assert.equal(r.canClaimMoonstone,false)
  if(skip)clip.advance(.1)
  else{
-  for(let j=0;clip.advance(.05);j++)assert.ok(j<80)
+  for(let j=0;clip.advance(.05);j++)assert.ok(j<110)
+  assert.equal(pickup,area===3)
   assert.ok(rising&&empty&&landed)
  }
  clip.close()
@@ -123,8 +135,24 @@ for(let area=0;area<4;area++)for(const skip of [false,true]){
  assert.equal(r.area,area)
  assert.equal(game.hp,health)
  assert.equal(r.boss.hp,0)
- assert.equal(r.won,false)
+ assert.equal(r.won,area===3)
+ assert.equal(bells()-previous,area===3?1:0)
  assert.ok(game.pet.distanceTo(game.pos)<2)
+}
+{
+ const events=[],g=new Game(type=>events.push(type)),r=g.reaches
+ // A player who declined the prompt can still take the stone by hand.
+ previewRegion(g,new URLSearchParams('temple=4&return'))
+ g.pos.z=-5.3
+ assert.ok(r.canClaimMoonstone)
+ g.interact()
+ assert.ok(r.won&&!r.canClaimMoonstone)
+ g.pos.copy(r.returnSpot)
+ const clip=returnSequence({story(actor){assert.ok(!actor.storyStone)}},{event(){}},g,overlay,false)
+ clip.advance(.5)
+ clip.close()
+ assert.equal(events.filter(type=>type==='bell').length,1)
+ assert.ok(r.won&&!r.temple)
 }
 {
  const events=[],g=new Game(type=>events.push(type)),r=g.reaches

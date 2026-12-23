@@ -221,6 +221,7 @@ export class Reaches{
  get wing(){return this.trial.wings[this.chamber-3]}
  get links(){return layout[this.chamber]}
  get returnSpot(){return this.chamber===2&&!this.boss.hp?returnSpot:null}
+ get canClaimMoonstone(){return this.area===3&&!!this.returnSpot&&!this.won}
  get chamberName(){return roomName(this.area,this.chamber)}
  get sealCount(){return seals.filter(id=>roomClear(this.trial,id)).length}
  openSide(side){return this.temple&&unlocked(this.trial,this.chamber,this.links[side])}
@@ -469,7 +470,7 @@ export class Reaches{
     if(this.area===1)return 'Flip lamp and neighbours'
     if(this.area===2)return j===1?'Draw water':this.trial.lights[j]?'In bloom':'Water orchid'
    }
-   if(this.chamber===2&&this.area===3&&!this.boss.hp&&!this.won&&distance(pos,altar)<2.3)return 'Claim the Moonstone'
+   if(this.canClaimMoonstone&&distance(pos,altar)<2.3)return 'Claim the Moonstone'
    return ''
   }
   if(this.trailhead&&distance(pos,this.trailhead)<2.6)return this.trailHint
@@ -488,11 +489,7 @@ export class Reaches{
     return g.event('info',this.doorHint(side),1)
    }
    if(this.wing)return usePuzzle(g,this.wing)
-   if(this.chamber===2&&this.area===3&&!this.boss.hp&&!this.won&&distance(pos,altar)<2.3){
-    this.restoreMoonstone()
-    g.treat=g.t+2
-    return g.event('bell','Moonstone restored • All four temples are free',8)
-   }
+   if(this.canClaimMoonstone&&distance(pos,altar)<2.3)return this.claimMoonstone(g)
    const j=this.plates.findIndex(p=>distance(pos,p)<2.2)
    if(this.chamber===0&&!this.cleared&&j>=0){
     const trial=this.trial
@@ -578,6 +575,13 @@ export class Reaches{
    else message='Orchid Wisp cleared'
    g.event('loot',message,8)
   }
+ }
+ claimMoonstone(g){
+  if(!this.canClaimMoonstone)return false
+  this.restoreMoonstone()
+  g.treat=g.t+2
+  g.event('bell','Moonstone restored • All four temples are free',8)
+  return true
  }
  restoreMoonstone(){
   this.won=true

@@ -96,7 +96,7 @@ Three notes come back from beyond the north doorway.
 
 The traveler slides a crystal across the ice onto a golden star and waits for a lull in the wind to dash between the flags. Beyond the stairs, Rimeclad guards the way to the final chamber. Past Rimeclad, the Aurora Lynx stands between the traveler and the altar. When the Lynx falls, the familiar gold light appears on the floor.
 
-This time, there’s something to do before leaving. The traveler walks past the light to the altar and lifts the crescent from its resting place. The Moonstone is safe.
+This time, the gold light calls to the Moonstone. If the traveler accepts the journey back, the crescent lifts from the altar and flies to the traveler’s heart. Only then does the light carry the two friends away. The traveler can also stay and take the crescent from the altar by hand. Either way, the Moonstone is safe.
 
 Out on the mountain, the Embers turn to greet the pair. Across all four regions the creatures are friendly again. The traveler opens Father’s journal and draws Toto beside the three notes. He was there for every one.
 
@@ -124,7 +124,7 @@ There’s room for a cottage by the west wall, Lio says. Should he draw it on th
 
 Rowan promises to start that evening. Mira offers to stitch the curtains. For tonight, there’s still a room at Amberlight Lodge, with a little bed beside the big one for Toto.
 
-At seven the next morning, the cottage on the west lane is ready. The rooms are empty except for the Frostblade and its scabbard on the living-room wall.
+The Frostblade still hangs at the traveler’s hip on the walk back to the lodge. At seven the next morning, the cottage on the west lane is ready. The traveler hangs the sword and its scabbard side by side on the bare living-room wall.
 
 There’s furniture to pick out at Rowan’s shop, a bed of moonflowers to tend and a pair of rocking chairs on the porch. The neighbors have a few reasons for the traveler and Toto to take to the road again.
 

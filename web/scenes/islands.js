@@ -729,7 +729,7 @@ export function createIslands(scene,village=group(scene),renderer){
     m.scale.set(.18*size,.34*size,.18*size)
    })
   })
-  beacon.visible=!!r.returnSpot&&!g.storyStone
+  beacon.visible=!!r.returnSpot&&(!g.storyStone||story?.transport)
   if(beacon.visible){
    beacon.position.set(r.returnSpot.x-shrine,0,r.returnSpot.z)
    glow.scale.setScalar(1+.12*sin(3*t))
@@ -739,7 +739,7 @@ export function createIslands(scene,village=group(scene),renderer){
     m.scale.set(.044,.095,.044).multiplyScalar(sin(PI*u))
    })
   }
-  relic.visible=r.chamber===2&&!r.boss.hp&&!r.won&&(i===3||!!g.storyStone)
+  relic.visible=r.canClaimMoonstone||!!g.storyStone
   relic.rotation.set(0,.38*sin(t*1.4),.31+.12*sin(t*2))
   relic.position.set(g.storyStone?.x??0,g.storyStone?.y??2+.23*sin(t*3),altar.z+(g.storyStone?.z??0))
   relic.scale.setScalar(g.storyStone?.size??1)
