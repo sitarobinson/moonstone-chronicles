@@ -13,7 +13,7 @@ import {cauldron} from './cauldron.js'
 import {batch} from '../../rendering/batch.js'
 import {surfacePixels} from '../../rendering/grain.js'
 import {chests,lampSites} from '../../../game.js'
-import {gate,trailheads} from '../../gameplay/reaches.js'
+import {gate,sanctuarySize,trailheads} from '../../gameplay/reaches.js'
 import {clockSite,sites,lane,laneDoors,laneX,ranchWidth,ranchDepth,height,world} from '../../gameplay/sites.js'
 import {landmarks} from './landmarks.js'
 import {bellSwing} from '../../story/bell.js'
@@ -44,36 +44,53 @@ function cottageFinish(panes,litGlass){
   tex.generateMipmaps=tex.needsUpdate=true
   return tex
  }
- const rough=new Uint8Array(albedo.length)
- for(let i=0;i<albedo.length;i+=4)rough[i+1]=albedo[i+3]
+ // The grain atlas already stores linear roughness in the alpha channel.
+ // Use the existing diffuse sample instead of fetching a duplicate texture.
  const finish=new MeshStandardMaterial({...common,map:map(albedo,true),normalMap:map(normal),
-  roughnessMap:map(rough),normalScale:new Vector2(.8,.8)})
+  normalScale:new Vector2(.8,.8)})
+ finish.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
+   'float roughnessFactor=roughness*sampledDiffuseColor.a;')
+ }
  return o=>o.userData.pane?panes:o.userData.litGlass?litGlass:standard(o)===pigment?finish:standard(o)
 }
 
 // Each pair of doors opens onto a single straight cross street.
-const lanes=[[clockSite.x,clockSite.z,gate.x,gate.z],
- [trailheads[0].x,-13,trailheads[0].x,gate.z],[0,lane[0][1],lane[0][0]-3,lane[0][1]]]
-for(const [x,z] of laneDoors.slice(1))lanes.push([Math.sign(x)*laneX,z,x,z])
+const northStreet=-13
+const lanes=[[clockSite.x,clockSite.z,gate.x,gate.z,2],
+ [trailheads[0].x,northStreet,trailheads[0].x,gate.z,2],[0,lane[0][1],lane[0][0]-3,lane[0][1]]]
+// Set the paving slightly in from the clear route past the crates. The
+// narrower side streets leave a grass verge on both sides of each front walk.
+const sideStreetX=laneX-.72
+const [cottageLane,...neighborLanes]=laneDoors.slice(1).map(([x,z])=>[Math.sign(x)*sideStreetX,z,x,z])
+lanes.push(...neighborLanes)
 for(const sign of [-1,1]){
- lanes.push([laneX*sign,-13,laneX*sign,21])
- for(const z of [-13,-1.5,9.5,21])lanes.push([0,z,laneX*sign,z])
+ const x=sideStreetX*sign
+ lanes.push([x,northStreet,x,21])
+ for(const z of [northStreet,-1.5,9.5,21])lanes.push([0,z,x,z])
 }
 const footprints=[...sites,...lane]
 for(let i=0;i<sites.length;i++){
  const [x,z]=world(i,0,3)
  lanes.push([x,z,0,z])
 }
-function distance(x,z){
- let d=Infinity
- for(const [a,b,c,e] of lanes){
-  const t=MathUtils.clamp(((x-a)*(c-a)+(z-b)*(e-b))/((a-c)**2+(b-e)**2),0,1)
-  d=Math.min(d,Math.hypot(x-a-(c-a)*t,z-b-(e-b)*t)-(a===c?2:1.48))
- }
- return d
+function laneDistance(x,z,[a,b,c,e,halfWidth=1.48]){
+ const t=MathUtils.clamp(((x-a)*(c-a)+(z-b)*(e-b))/((a-c)**2+(b-e)**2),0,1)
+ return Math.hypot(x-a-(c-a)*t,z-b-(e-b)*t)-halfWidth
 }
+const roads={
+ street(x,z){
+  // Continue the forecourt beneath the arch for the view back into town.
+  let d=Math.max(Math.abs(x-gate.x)-sanctuarySize.width/2-.4,gate.z-z-sanctuarySize.depth/2,z-northStreet)
+  for(const line of lanes)d=Math.min(d,laneDistance(x,z,line))
+  return d
+ },
+ cottage:(x,z)=>laneDistance(x,z,cottageLane)
+}
+// Movable crates cover the same short grass as the rest of the village.
+const noCrates=[]
 function clear(x,z,pad=.15){
- if(treasureBlocked(x,z,pad,-Infinity))return false
+ if(treasureBlocked(x,z,pad,-Infinity,noCrates))return false
  if(Math.abs(x-clockSite.x)<2.35+pad&&Math.abs(z-clockSite.z)<2.3+pad)return false
  for(const [a,b,r,,,width=1] of footprints){
   const ranch=Math.abs(a)>20
@@ -86,7 +103,7 @@ function clear(x,z,pad=.15){
 // Keep the sniff rehearsal on the same flower route without loading the village.
 export function studioFlowers(){
  const flowers=[]
- plant(null,distance,clear,flowers)
+ plant(null,roads,clear,flowers)
  return flowers
 }
 
@@ -161,7 +178,7 @@ function lamplight(scene,bits){
 
 function outdoors(scene,time,flowers,puppy,lamps){
  const terra=new Group(),forest=new Group(),grass=new Group()
- landscape(terra,forest,grass,distance,clear,flowers)
+ const updateCottageLot=landscape(terra,forest,grass,roads,clear,flowers)
  // Preserve the large indexed leaf and mountain batches in place. Only
  // consolidate the hundreds of small trunks that share the same material.
  const bark=new Group()
@@ -178,7 +195,7 @@ function outdoors(scene,time,flowers,puppy,lamps){
   o.material=wind
  }
  scene.add(terra,forest,bark,grass)
- return terra
+ return {terrain:terra,updateCottageLot}
 }
 let sandstone
 export function stoneSurface(terra,lamps){
@@ -308,7 +325,7 @@ export function createVillage(scene,flowers){
  const tower=new Group()
  const clocks=landmarks(tower,lampSites,(key,obj)=>{bits[key]=batch(obj,standard);scene.add(obj)})
  const lamps=lamplight(scene,bits)
- const terrain=outdoors(scene,time,flowers,puppy,lamps)
+ const {terrain,updateCottageLot}=outdoors(scene,time,flowers,puppy,lamps)
  bits.bell.add(bits.clapper)
  const hands=metal.clone()
  hands.emissive.setHex(0xffbd61)
@@ -341,7 +358,7 @@ export function createVillage(scene,flowers){
  const lit=o=>o.userData.pane?warm:o.userData.litGlass?porch:finish(o)
  const homes=sites.map((site,i)=>{
   const {root,door}=cottage(i)
-  batch(root,i===4?lit:finish,true);batch(door,finish,true)
+  batch(root,i===4?lit:finish,true,14);batch(door,finish,true)
   root.add(door);scene.add(root)
   cottageSign(root,i)
   return {root,door,upper:null}
@@ -352,7 +369,7 @@ export function createVillage(scene,flowers){
   const paint=i===1?lit:finish
   if(i===0)for(let j=0;j<4;j++)furnishing(root,j)
   const clock=i>1?household(root,i):null
-  batch(root,paint,true)
+  batch(root,paint,true,14)
   if(clock){
    root.add(clock.pivot)
    clocks.push(clock)
@@ -430,6 +447,7 @@ export function createVillage(scene,flowers){
   panes.opacity=.71*on
   litGlass.emissiveIntensity=1.27*on
   site.visible=!!g.home.readyAt
+  updateCottageLot(g.cottageStarted)
   houses.forEach(({root,door,rockers},i)=>{
    root.visible=i!==1||g.home.moved
    if(root.visible)rockers.forEach((seat,j)=>rockChair(seat,g.t,2*i+j,g.porchSeat?.seat.house===i))

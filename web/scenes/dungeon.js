@@ -204,10 +204,22 @@ function passage(p,i,north){
   box(p,j===6?brass:f.rock,1.974*cos(a),h+1.974*sin(a),z+.34,j===6?.809:.502,j===6?.364:.034,.059).rotation.z=a
  }
  orb(p,f.lit,0,h+1.98,z+.43,.125,.285,.092,true)
- if(north)return stairs(p,i,z)
- for(const s of sides)box(p,f.stone,s*1.455,.016,z+.74,.115,.032,2.95)
- for(let j=0;j<4;j++)box(p,f.floor,0,0,z-.244-j*.483,3.26,.04,.468)
- return {z:z-1.89,y:.02}
+ const threshold=north?stairs(p,i,z):{z:z-1.89,y:.02}
+ if(!north){
+  for(const s of sides)box(p,f.stone,s*1.455,.016,z+.74,.115,.032,2.95)
+  for(let j=0;j<4;j++)box(p,f.floor,0,0,z-.244-j*.483,3.26,.04,.468)
+ }
+ // Only the arch facing the camera has a live view of the next room.
+ // Continue the passage behind the other thresholds into a lit arcade.
+ const hall=group(p,0,threshold.y,threshold.z)
+ for(let k=0;k<5;k++)box(hall,k%2?f.rock:f.floor,0,-.092,-.44-k*.88,3.36,.178,.87)
+ for(const s of sides){
+  box(hall,f.rock,1.79*s,2.58,-2.18,.32,5.36,4.48)
+  for(const d of [1.53,3.72])box(hall,f.floor,s*1.533,1.51,-d,.24,3.02,.25)
+  lamp(hall,f,s*1.32,2.48,-1.45)
+ }
+ for(const d of [1.53,3.72])arch(hall,f.floor,0,3.01,-d,1.43,.205,.219)
+ return threshold
 }
 export function grille(parent,i,z){
  const p=group(parent,0,0,z+.084),f=finishes[i]
@@ -224,8 +236,16 @@ export function grille(parent,i,z){
 }
 
 export function chamber(p,i,room){
+ const build=buildChamber(p,i,room)
+ let step=build.next()
+ while(!step.done)step=build.next()
+ return step.value
+}
+
+export function* buildChamber(p,i,room){
  const f=finishes[i],walls=[]
  floor(p,i,room)
+ yield
  // The stolen Moonstone leaves an empty lantern pedestal in the crypt.
  if(i===1&&room===2){
   const base=group(p,0,0,altar.z)
@@ -246,7 +266,7 @@ export function chamber(p,i,room){
   const wall=new Group(),opening=layout[room][j]!==null
   wall.rotation.y=j*PI/2
   walls.push(wall)
-  // Each wall can drop away independently as the camera passes behind it.
+  // The preview hides only the wall facing its camera. Keep all four in play.
   for(const s of sides){
    const cut=opening?1.65:0,w=10.66-cut,x=s*(cut+w/2)
    box(wall,f.rock,x,3.332,-10.561,w,6.754,.754)
@@ -267,6 +287,7 @@ export function chamber(p,i,room){
     lamp(wall,f,s*2.13,3.8,-9.53)
    }
   }
+  yield
  }
  return walls
 }

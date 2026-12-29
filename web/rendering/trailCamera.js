@@ -51,6 +51,14 @@ export function frontOrbit(g,previous,dt){
  return dt?MathUtils.damp(previous,facing,8,dt):facing
 }
 
+// Slide along the inside of the chamber instead of passing through a wall.
+// Ease into the limit over the last metre, including on diagonal orbits.
+function insideWall(value,limit){
+ const d=Math.abs(value)-limit
+ if(d<=-1)return value
+ return Math.sign(value)*(limit-Math.max(0,1-d)**2/4)
+}
+
 export function trailCamera(camera,g,close,boom,front,dt){
  const {lerp,smoothstep,damp}=MathUtils
  const p=g.pos,r=g.reaches,exploring=!!r.trail
@@ -69,17 +77,6 @@ export function trailCamera(camera,g,close,boom,front,dt){
  // Pull in immediately, then glide back out after clearing a ridge.
  const distance=exploring&&dt?Math.min(safe,damp(Math.min(boom,desired),desired,7,dt)):safe
  const ratio=distance/desired,z=p.z-distance*dz
- // Some of the entrance paths have a ridge behind them. Use the same
- // eye-level view as Sunvale when there is no room for a trailing shot.
- camera.userData.atDoor=exploring&&doorView>.66&&distance<2.85
- if(camera.userData.atDoor){
-  camera.position.copy(p)
-  camera.position.y+=eyeHeight
-  camera.rotation.set(-g.pitch,-g.yaw,0,'YXZ')
-  camera.fov=camera.aspect<1?81:62
-  camera.updateProjectionMatrix()
-  return distance
- }
  const alpine=r.area===3&&exploring
  const climb=alpine?1-smoothstep(p.z,17,23):0
  const groundY=g.groundAt(p.x,p.z)
@@ -89,25 +86,45 @@ export function trailCamera(camera,g,close,boom,front,dt){
  // Drop to her level on a front orbit. In tight quarters widen the lens,
  // then rise over the obstruction if there is no room left for a full shot.
  const view=front*smoothstep(distance,1.4,2.9)
- const height=lerp(lerp(6.6-2.55*doorView,lift,ratio),eyeHeight+2.1*pitch,view)
+ const height=lerp(lerp(6.6,lift,ratio),eyeHeight+2.1*pitch,view)
  const floor=alpine?summit(z)+lerp(2.65,.45,view):-Infinity
  camera.position.set(p.x-distance*dx,Math.max(groundY+height,floor),z)
- const ahead=2*ratio*(1-view)
+ let ahead=2*ratio*(1-view)
  let aim=lerp(.54+.55*climb+(close?1.3:2.65)*approach*ratio,eyeHeight-.2,view)
- aim=lerp(aim,1.86,doorView)
+ // Lower the sightline with the available clearance to keep her in frame.
+ aim=lerp(aim,1.86,doorView*ratio)
  // Leave room for the guardian's crown above the warning on the floor.
  // Lower the sightline as the player turns away or the guardian falls.
+ let guardian=0
  if(r.chamber===2){
   const boss=r.boss,x=boss.pos.x-p.x,z=boss.pos.z-p.z
   const facing=(x*dx+z*dz)/Math.max(.01,Math.hypot(x,z))
   const active=boss.hp?1:1-smoothstep(g.t-boss.hit,0,.62)
-  aim+=smoothstep(facing,.03,.78)*active*(2.61+.53*smoothstep(x*dx+z*dz,3,8))
+  guardian=smoothstep(facing,.03,.78)*active
+  aim+=guardian*(2.61+.53*smoothstep(x*dx+z*dz,3,8))
+ }
+ let tight=0
+ if(r.temple){
+  // The arches project farther into the room below the cornice. Keep
+  // the party and the guardian framed as the camera runs out of space.
+  const eye=camera.position,limit=7.4+smoothstep(height,7.3,10)
+  eye.x=shrine+insideWall(eye.x-shrine,limit)
+  eye.z=insideWall(eye.z,limit)
+  const behind=(p.x-eye.x)*dx+(p.z-eye.z)*dz
+  tight=1-smoothstep(behind,0,distance)
+  // Look across the entrance hall to the gate, while retaining the
+  // higher reading angle over the puzzle boards in the two wings.
+  const gallery=r.chamber===0&&!close?tight*(1-doorView):0
+  eye.y=Math.max(eye.y-gallery,groundY+lerp(4,8.5+9*guardian,tight))
+  ahead+=tight*guardian*.88+gallery*.96
+  aim+=gallery*1.18
  }
  // Offset toward the board so the controls and their effects stay in view together.
- const shift=board*.33
+ const shift=board*(.33-.17*tight)
  camera.lookAt(lerp(p.x+ahead*dx,shrine,shift),groundY+aim,lerp(p.z+ahead*dz,0,shift))
  if(exploring)camera.rotateX(Math.max(0,-g.pitch-.29)*1.35)
- const wide=camera.aspect<1?73:55
+ const extra=r.chamber===0?7:guardian*10
+ const wide=Math.max(camera.aspect<1?73:55,55+(14+extra)*tight)
  const fit=2*Math.atan(2.25/distance)*180/Math.PI
  camera.fov=lerp(wide,MathUtils.clamp(fit,wide,82),view)
  camera.updateProjectionMatrix()

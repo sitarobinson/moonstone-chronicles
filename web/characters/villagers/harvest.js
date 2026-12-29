@@ -61,7 +61,13 @@ function crate(g){
 }
 export function orchard(scene,studio=false){
  const trees=group(scene)
- if(!studio)fruitTrees.forEach(([x,z],kind)=>tree(trees,x,z,kind))
+ // Each crown has its own bounds. Looking up the street should not
+ // draw all three trees just because one low branch is in view.
+ if(!studio)fruitTrees.forEach(([x,z],kind)=>{
+  const crown=group(scene)
+  tree(crown,x,z,kind)
+  batch(crown,()=>finish,false,10)
+ })
  const crops=fruitTrees.map(([x,z],row)=>{
   const side=treeSide(z),a=x+side*.27,b=z-side*1.57
   const branch=group(scene,a,ground(a,b),b)
@@ -91,7 +97,7 @@ export function orchard(scene,studio=false){
    for(let k=-1;k<=1;k++)orb(bush,0xbb244d,.65*sin(a)+k*.069,.606+.096*cos(k*3),.65*cos(a),.065)
   }
  }
- bake(trees)
+ batch(trees,()=>finish,false,10)
  const [cx,cz]=produceCounter
  const counter=group(scene,cx,ground(cx,cz)+.861,cz)
  counter.visible=!studio

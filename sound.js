@@ -163,7 +163,7 @@ export function samples(){
   chime:synth(.62,t=>.56*(sin(tau*523*t)+.38*sin(tau*1046*t))*exp(-8*t))
  }
 }
-export function soundscape(character={}){
+export function soundscape(character={},MusicWorker){
  let speech,pending
  let ctx,master,music,lastLevel,muted=false,wasFiring=false,step=0,jumping=false,fallSpeed=0,wing=0,birds=2
  let nextSniff=0,lastWoof=0,lastCall=-1,filter,pan,flightBus,inhaling=false,draw=0
@@ -250,7 +250,7 @@ export function soundscape(character={}){
   },
   score(id,level,restored=false){
    if(!ctx)return
-   music??=musicPlayer(ctx,master)
+   music??=musicPlayer(ctx,master,MusicWorker)
    if(level!==lastLevel)music.level(level)
    lastLevel=level
    music.play(id,restored)

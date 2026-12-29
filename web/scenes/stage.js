@@ -6,7 +6,7 @@ import {ground,chests,room} from '../../game.js'
 import {createIslands} from './islands.js'
 import {createMonsters} from './encounters.js'
 import {eyeHeight,frontOrbit,trailCamera} from '../rendering/trailCamera.js'
-import {origin,shrine,gate} from '../gameplay/reaches.js'
+import {origin,shrine,gate,boundary,sanctuarySize} from '../gameplay/reaches.js'
 import {createFloorPlan} from './sunvale/floorPlan.js'
 import {createMeadow} from './sunvale/meadow.js'
 import {touchdown,liftoff,circuit} from '../gameplay/patrol.js'
@@ -62,12 +62,12 @@ export function createStage(renderer,studio=false,character){
  // Sample the wall clock once for the entire view, including both sides of
  // a crossing. The tower always shows real time, even during a sky preview.
  const sky=localSky()
- function environment(g,cam,dt,center,view){
+ function environment(g,cam,dt,center,view,reuseShadow=false){
   const now=Date.now()+(g.previewOffset??0),state=sky.read(g.t,now)
   islands(g,cam,view,state)
   if(villageRoot.visible||g.reaches.temple&&g.reaches.area===0)village(g,cam,now,state.night)
   if(!g.reaches.active&&!cam.isOrthographicCamera)meadow(g,dt,state.night)
-  lighting(cam,g,center,state)
+  lighting(cam,g,center,state,reuseShadow)
  }
  const lookout=new PerspectiveCamera()
  let outlook
@@ -123,17 +123,19 @@ export function createStage(renderer,studio=false,character){
    toto.scale.setScalar(1)
   }
  }
- function frame(g,dt,close=false){
+ function frame(g,dt,close=false,reuseShadow=false){
+  camera.userData.cutTemple=false
   toto.visible=true
   const p=g.pos
   villagers(g,camera)
   const snap=!dt||g.t===0
   frontView=frontOrbit(g,frontView,snap?0:dt)
   if(g.reaches.active){
+   zoom=8
    boom=trailCamera(camera,g,close,boom,frontView,dt)
    aimLookout(g,close)
    environment(g,camera,dt,p)
-   cast(g,dt,camera.userData.atDoor)
+   cast(g,dt,false)
    frost(g)
    render(0,boom)
    return false
@@ -171,21 +173,33 @@ export function createStage(renderer,studio=false,character){
   const forwardX=Math.sin(g.yaw),forwardZ=-Math.cos(g.yaw)
   let reach=g.room>=0||g.laneRoom>=0?0:8-1.6*frontView
   const cos=Math.cos(g.pitch)
+  const inYard=p.x>yard.left-1.28&&p.x<yard.right+1.35&&p.z>yard.north-2&&p.z<yard.south+2
+  // A single crate is below the walking camera. Stacks and the striped
+  // canopy still block the view as she walks beside the Weaver.
+  const clearance=inYard?Math.min(awning.y-.2,p.y+1.5):-Infinity
   for(let d=.035;d<reach;d+=.065){
-   if(g.solid(p.x-forwardX*d*cos,p.z-forwardZ*d*cos,.17,true)){
+   const x=p.x-forwardX*d*cos,z=p.z-forwardZ*d*cos
+   // At the last step the sweep starts inside the arch. Use the walkable
+   // opening while sweeping back into town, still stopping at the pillars.
+   const outOfArch=forwardZ<0&&z<gate.z+boundary.opening&&Math.abs(x-gate.x)<boundary.opening
+   if(g.solid(x,z,.17,!outOfArch,clearance)){
+    // Looking out into Sunvale, cut away the temple behind the camera
+    // just as in the other regions. Still stop at the perimeter walls.
+    if(forwardZ>0&&z<gate.z+boundary.opening&&Math.abs(x-gate.x)<sanctuarySize.width/2-.65){
+     camera.userData.cutTemple=true
+     break
+    }
     reach=Math.max(0,d-.16);break
    }
   }
   zoom=snap?reach:Math.min(reach,MathUtils.damp(zoom,reach,7,dt))
-  // The cottage eaves behind the gate approach obstruct a trailing camera.
   const trailBlend=g.reaches.trailOpen?1-MathUtils.smoothstep(p.distanceTo(g.reaches.trailhead),2,9):0
-  const atGate=forwardZ<-.6&&p.distanceTo(gate)<8
   const person=g.neighbor
   const facing=person&&(person.x-p.x)*forwardX+(person.z-p.z)*forwardZ>
    .8*Math.hypot(person.x-p.x,person.z-p.z)
   const support=g.supportAt(p.x,p.z)
-  const climbing=g.crateGrip||support||p.x>yard.left-1.28&&p.x<yard.right+1.35&&p.z>yard.north-2&&p.z<yard.south+2
-  const first=!climbing&&trailBlend<.5&&(zoom<2.84||(!close&&atGate)||facing)
+  const climbing=g.crateGrip||support||g.jump&&(inYard||g.jump>1.4&&Math.abs(p.x-tiles.x)<tiles.w&&Math.abs(p.z-tiles.z)<6)
+  const first=!climbing&&trailBlend<.5&&(zoom<2.84||facing)
   const tight=close&&!first
   portrait=snap?Number(tight):MathUtils.damp(portrait,Number(tight),10,dt)
   const narrow=camera.aspect<1
@@ -330,7 +344,7 @@ export function createStage(renderer,studio=false,character){
   }
   camera.updateProjectionMatrix()
   aimLookout(g,close)
-  environment(g,camera,dt)
+  environment(g,camera,dt,null,null,reuseShadow)
   cast(g,dt,peek>.2||first&&!g.sleeping)
   patrol.visible=!g.dragonPaused
   if(patrol.visible)flight(g,dt)
@@ -495,17 +509,18 @@ export function createStage(renderer,studio=false,character){
   atlas.position.set(x,76,z)
   atlas.lookAt(x,0,z)
   atlas.updateProjectionMatrix()
-  const previousFog=scene.fog,density=previousFog.density
+  const {near,far}=scene.fog
   skyEffects.visible=false
   try{
    villagers(g,atlas)
    environment(g,atlas,0,g.reaches.active?g.pos:null)
-   scene.fog.density=0
+   scene.fog.near=atlas.far
+   scene.fog.far=atlas.far+1
    render(0,0,atlas)
   }finally{
    skyEffects.visible=true
-   scene.fog=previousFog
-   scene.fog.density=density
+   scene.fog.near=near
+   scene.fog.far=far
   }
  }
  // Borrow the animated cast for the fitting room. Its own camera, sky
@@ -522,7 +537,7 @@ export function createStage(renderer,studio=false,character){
   const [center,span,across,range]={
    pair:[1.46,3.59,3.53,6.8],outfit:[1.46,3.46,2.43,6.4],gear:[.73,1.76,2.02,5.4],
    face:[2.12,1.98,2.03,4.2],pet:[.622,1.83,2.21,3.95],
-   badge:[2.13,1.84,1.84,5],petBadge:[.661,1.42,1.42,4]
+   badge:[2.05,2.34,2.34,5],petBadge:[.661,1.42,1.42,4]
   }[view]
   const scaling=Math.min(width/across,height/span)
   mirror.position.set(0,center+(view==='badge'?0:range*.062),range)

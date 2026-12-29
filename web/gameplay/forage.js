@@ -1,3 +1,4 @@
+import {crossesCoin} from './coins.js'
 import {clearing} from './sites.js'
 
 // The open lid extends behind the box. Leave another metre for Toto's
@@ -18,7 +19,7 @@ function clear(g,chests,from,x,z,avoidHero){
   const u=from.x+(x-from.x)*i/count,v=from.z+(z-from.z)*i/count
   if(g.solid(u,v,i===1?.22:.27,true))return false
   // Only Toto walks the outward route. The traveler can stand closer.
-  if(avoidHero&&nearChest(u,v))return false
+  if(avoidHero&&nearChest(u,v)||crossesCoin(g.pickups,from,u,v))return false
   if(Math.hypot(u-g.pos.x,v-g.pos.z)<radius)return false
   for(const c of chests){
    const gap=Math.hypot(u-c.x,v-c.z)
@@ -44,6 +45,7 @@ export function chooseScent(g,chests,ground){
   const level=ground(x,z),height=y===undefined?.2:y-level
   if(height<.18||height>.57)return
   let rank=Math.hypot(x-aimX,z-aimZ)+.22*length+3*Math.abs(height-.30)
+  if(rank>=score)return
   // Favor the edges of a patch so taller flowers don't hide his face.
   if(y!==undefined)for(const p of nearby){
    if(p.y>level+.32&&(p.x-a)**2+(p.z-b)**2<.75**2)rank+=.24

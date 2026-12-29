@@ -2,9 +2,9 @@
 // planting, and changing grades at the six houses share a single datum.
 import {BufferGeometry,CatmullRomCurve3,Color,Float32BufferAttribute,Vector3} from 'three'
 import {mesh,limb} from '../../../world.js'
-import {height,grove,lane,yard,ranchWidth,ranchDepth} from '../../gameplay/sites.js'
+import {height,grove,cottageTrees,lane,laneX,lotPoint,yard,ranchWidth,ranchDepth} from '../../gameplay/sites.js'
 import {porchAt} from '../../gameplay/porch.js'
-import {boundary,trailheads} from '../../gameplay/reaches.js'
+import {boundary,trailheads,gate,sanctuarySize} from '../../gameplay/reaches.js'
 
 const bridge=trailheads[0],pavingEnd=bridge.z+.24
 
@@ -47,40 +47,62 @@ export class Batch {
  }
 }
 
-function earth(parent,distance){
- const soil=new Batch(),q=300
+function treeShade(trees,x,z){
+ let shade=1
+ for(const [a,b,scale=1] of trees){
+  const r=((x-a)**2+(z-b)**2)/(14*scale*scale)
+  if(r<1)shade*=.59+.41*smooth(r)
+ }
+ return shade
+}
+
+function earth(parent,roads){
+ const soil=new Batch(),q=300,patch=[]
  for(let j=-q/2;j<=q/2;j++)for(let i=-q/2;i<=q/2;i++){
   // Finer samples near the doors, looser spacing on the distant slopes.
   const axis=a=>a*.23+Math.sign(a)*max(abs(a)-104,0)**2*.02
   const x=axis(i)*1.27,z=axis(j)*1.21,v=noise(x*.3,z*.3),fleck=noise(x*2,z*2)
-  const path=distance(x,z)+.32*(fleck-.5)+.36*(v-.5)
+  const street=roads.street(x,z),path=min(street,roads.cottage(x,z))
+  const edge=.32*(fleck-.5)+.36*(v-.5)+.32
   const field=hue(0x3b8051,0xa6bf49,v*.8+.22*fleck)
-  field.lerp(new Color(0x437372),smooth((Math.hypot(x,z)-33)/18))
-  const c=hue(0xb0794d,0xe0b172,v*.5+fleck*.36)
-  c.lerp(field,smooth((path+.32)*1.45))
-  for(const [a,b] of grove){
-   const r=(x-a)**2+(z-b)**2
-   if(r<14)c.multiplyScalar(.59+.41*smooth(r/14))
-  }
-  // Drop the hillside behind the curtain wall to expose the marsh.
-  const bank=smooth((bridge.z-z)/1.2)*smooth((36-abs(x))/8)
+  field.lerp(new Color(0x437372),smooth((Math.hypot(min(abs(x),31),z)-33)/18))
+  const dirt=hue(0xb0794d,0xe0b172,v*.5+fleck*.36)
+  const shade=treeShade(grove,x,z),lotShade=treeShade(cottageTrees,x,z)
+  const before=smooth((street+edge)*1.45),after=smooth((path+edge)*1.45)
+  const paved=before!==after||lotShade<1?dirt.clone().lerp(field,after).multiplyScalar(shade):null
+  const c=dirt.lerp(field,before).multiplyScalar(shade*lotShade)
+  // Drop the hillside at the wall, but keep solid ground underneath
+  // the temple paving when the camera looks out through the cutaway.
+  const base=smooth(sanctuarySize.width/2+1-abs(x-gate.x))*sanctuarySize.depth
+  const bank=smooth((bridge.z-base-z)/1.2)*smooth((36-abs(x))/8)
   const approach=smooth((2.3-abs(x-bridge.x))/.7)*smooth((pavingEnd+1-z)/1.1)
   const y=height(x,z)
   const k=soil.v(x,y+(bridge.y-y)*approach-.022-bank*24,z,c)
+  if(paved)patch.push([k,c,paved])
   if(j>-q/2&&i>-q/2)soil.quad(k-q-2,k-1,k,k-q-1)
  }
- soil.finish(parent)
+ // Restore the grass and tree shade together when returning to an empty lot.
+ const ground=soil.finish(parent)
+ ground.name='Sunvale ground'
+ const colors=ground.geometry.attributes.color
+ return built=>{
+  for(const [k,grass,dirt] of patch)(built?dirt:grass).toArray(colors.array,k*3)
+  colors.needsUpdate=true
+ }
 }
 
 // Clip each polygon against the perpendicular bisectors of its neighbors.
 // Insetting each cell twice gives the worn facets a dark recessed mortar line.
-function paving(parent,distance,clear){
- const rock=new Batch(),random=stream(78235)
+function paving(parent,roads,clear){
+ const street=new Batch(),cottage=new Batch(),random=stream(78235)
+ const omit=(d,limit,r)=>d>limit||r<.04+smooth(d+1)*.39
  const seed=(i,j)=>[i+.76*(hash(i,j)-.5),j+.81*(hash(i+114,j+73)-.5)]
  for(let i=-55;i<=55;i++)for(let j=-68;j<85;j++){
-  const [u,v]=seed(i,j),x=u*.61,z=v*.42,d=distance(x,z),r=random()
-  if(d>.07-.3*random()||!clear(x,z,-.18)||abs(x)>32||z>34||z< -24)continue
-  if(r<.04+smooth(d+1)*.39)continue
+  const [u,v]=seed(i,j),x=u*.61,z=v*.42,r=random(),limit=.07-.3*random()
+  const road=roads.street(x,z),d=min(road,roads.cottage(x,z))
+  if(omit(d,limit,r)||!clear(x,z,-.18)||abs(x)>32||z>34)continue
+  // Keep stones shared by the junction on the permanent street.
+  const rock=omit(road,limit,r)?cottage:street
   // Clip the whole stone, including its bevel, at the first plank.
   const edge=abs(x-bridge.x)<2.5?max(-2,(pavingEnd-z)/.42):-2
   if(edge>=0)continue
@@ -109,15 +131,33 @@ function paving(parent,distance,clear){
    else rock.f.push(k,next,m)
   }
  }
- rock.finish(parent).name='Sunvale paving'
+ street.finish(parent).name='Sunvale paving'
+ const path=cottage.finish(parent)
+ path.name='Cottage paving'
+ path.visible=false
+ return path
 }
-export function plant(parent,distance,clear,flowers){
- const r=stream(97255),field=new Batch()
- // Keep the loading yard clear when the crates move.
+export function plant(parent,roads,clear,flowers){
+ // Reserve the future walkway so flower positions and Toto's routes stay fixed.
+ const distance=(x,z)=>min(roads.street(x,z),roads.cottage(x,z))
+ const r=stream(97255),patches=new Map()
+ let cottage
+ // Keep each tuft and blossom intact. The wind shader then only runs
+ // for patches in view, including on the shared ground around the crates.
+ function patchAt(x,z){
+  if(cottage)return cottage
+  const key=Math.floor(x/16)+32*Math.floor(z/16)
+  if(!patches.has(key))patches.set(key,new Batch())
+  return patches.get(key)
+ }
+ // Let grass grow through the yard, but keep Toto's flower targets
+ // outside the space where the player can stack crates.
  const inYard=(x,z)=>z<yard.south+1&&z>yard.north-1&&x>yard.left-1&&x<yard.right+1
+ const blocked=(x,z)=>!cottage&&porchAt(x,z)>0
  function blade(x,y,z,h,w,a,lean,c,sway){
-  if(!parent||porchAt(x,z)>0||inYard(x,z))return
+  if(!parent||blocked(x,z))return
   const dx=cos(a),dz=sin(a)
+  const field=patchAt(x,z)
   const root=tint(c,.34),mid=tint(c,.86),tip=c.clone().lerp(new Color(0xffe879),.22)
   const k=field.v(x-w*dz,y,z+w*dx,root,0,[-.32*dz,.91,.32*dx])
   field.v(x+w*dz,y,z-w*dx,root,0,[.32*dz,.91,-.32*dx])
@@ -133,11 +173,12 @@ export function plant(parent,distance,clear,flowers){
   // and Toto's studio route keep the same seed.
   const a=r()*tau,f=.075+.079*r(),count=id===0?8:5
   const bends=Array.from({length:count},()=>.16+r()*.27)
-  if(porchAt(x,z)>0||inYard(x,z))return
+  if(inYard(x,z)||blocked(x,z))return
   // Leave the approach to the hand-placed daisy clear even when the
   // village footprint changes the seeded distribution of flower patches.
   if(!placed&&Math.hypot(x-daisy.x,z-daisy.z)<.86)return
   const up=[0,1,0]
+  const field=patchAt(x,z)
   let k=field.v(x-.011,y,z,0x316242,0,up)
   field.v(x+.011,y,z,0x316242,0,up)
   field.v(x+l+.009,Y,z,0x94b947,s,up)
@@ -146,8 +187,8 @@ export function plant(parent,distance,clear,flowers){
   x+=l
   const t=[0xfff4dc,0xff6142,0xa089ff,0xffd03c,0xfffdf3,0x669aff][id]
   const dark=hue(t,0xb2283e,.46)
-  // Keep the center of each blossom available for Toto's nose.
-  flowers?.push({x,y:Y+.024,z})
+  // Only permanent blossoms stay available for Toto after construction.
+  if(!cottage)flowers?.push({x,y:Y+.024,z})
   const center=field.v(x,Y+.024,z,0xffdc47,s,up)
   for(let j=0;j<count;j++){
    const q=a+tau*j/count,dx=cos(q)*f,dz=sin(q)*f,b=bends[j]
@@ -160,20 +201,25 @@ export function plant(parent,distance,clear,flowers){
    field.f.push(center,j===count-1?center+1:k+4,k)
   }
  }
- for(let i=0;i<44000;i++){
-  const x=(2*r()-1)*boundary.side,z=r()*60-25,d=distance(x,z)
-  if(z< -22||d<.02+r()*.17||!clear(x,z)||abs(x)>30&&r()<.52)continue
-  const patch=noise(x*.49,z*.49),h=(.13+.32*r())*(.7+.7*patch)*(.68+.39*smooth(d))
+ function tuft(x,z,d,i,lawn=false){
+  const patch=noise(x*.49,z*.49),h=(.13+.32*r())*(.7+.7*patch)*(.68+.39*smooth(d))*(lawn?.52:1)
   const color=hue(0x409353,0xbdd746,.47*noise(x*.3,z*.3)+.52*r())
   const y=height(x,z)-.059
   for(let j=0;j<4;j++){
    const a=r()*tau
    blade(x+.072*cos(a),y,z+.072*sin(a),h*(.65+r()*.55),.019+r()*.026,a,.067+r()*.22,color,min(1,h*1.86))
   }
-  if(patch>.61&&i%5===0||i%49===0){
+  if(!lawn&&(patch>.61&&i%5===0||i%49===0)){
    const id=Math.floor(noise(x*.24+3,z*.24+6)*5.98)
    flower(x,z,.32+r()*.29,id)
   }
+ }
+ // Keep the seeded town planting stable as the back gardens expand.
+ const samples=44000,depth=60,meadowEdge=38
+ for(let i=0;i<samples;i++){
+  const x=(2*r()-1)*meadowEdge,z=r()*depth-25,d=distance(x,z)
+  if(z< -22||d<.02+r()*.17||!clear(x,z)||abs(x)>30&&r()<.52)continue
+  tuft(x,z,d,i)
  }
  // Larger rosettes line the dirt shoulders and tree bases.
  for(let i=0;i<4200;i++){
@@ -192,7 +238,30 @@ export function plant(parent,distance,clear,flowers){
  }
  // A daisy on the south verge gives Toto a short first visit from spawn.
  flower(daisy.x,daisy.z,.36,0,true)
- if(parent)field.finish(parent)
+ if(!parent)return
+ const margin=boundary.side-meadowEdge
+ for(let i=0;i<samples*margin/meadowEdge;i++){
+  const x=(i%2?1:-1)*(meadowEdge+margin*r()),z=r()*depth-25
+  if(z<boundary.north||r()<.48||!clear(x,z))continue
+  tuft(x,z,distance(x,z),i,true)
+ }
+ for(const patch of patches.values())patch.finish(parent).name='Sunvale meadow'
+
+ // Fill only the gaps left for the cottage, porch and path. Sampling last
+ // keeps the rest of the village identical when the lot changes hands.
+ cottage=new Batch()
+ const width=ranchWidth+.5,back=ranchDepth+.5,front=abs(lane[1][0])-laneX
+ const count=Math.ceil(samples*width*(back+front)/(meadowEdge*depth))
+ for(let i=0;i<count;i++){
+  const [x,z]=lotPoint(1,(2*r()-1)*width,r()*(back+front)-back)
+  const d=roads.street(x,z),edge=.02+r()*.17
+  if(d<edge||abs(x)>30&&r()<.52)continue
+  if(clear(x,z)&&porchAt(x,z)!==1&&roads.cottage(x,z)>=edge)continue
+  tuft(x,z,d,i)
+ }
+ const cover=cottage.finish(parent)
+ cover.name='Cottage meadow'
+ return cover
 }
 
 // A tapered curved branch with fluted bark and a little moss near the roots.
@@ -239,16 +308,25 @@ export function crown(foliage,r,x,y,z,size,palette,fans=89){
    }
   }
  }
-function orchard(parent){
- const r=stream(18823),wood=new Batch(),foliage=new Batch()
- for(const [index,[x,z]] of grove.entries()){
-  const y=height(x,z),s=.92+.23*r(),a=r()*tau
-  // Prune spreading branches in the narrow gardens between the ranches.
-  let spread=1
-  for(const [a,b] of lane.slice(1)){
-   const gap=Math.hypot(max(0,abs(x-a)-ranchDepth),max(0,abs(z-b)-ranchWidth))
-   spread=min(spread,max(.34,(gap-.24)/5.35))
-  }
+// Prune the permanent trees in the narrow gardens between the ranches.
+function gardenSpread(x,z){
+ let spread=1
+ for(const [a,b] of lane.slice(1)){
+  const gap=Math.hypot(max(0,abs(x-a)-ranchDepth),max(0,abs(z-b)-ranchWidth))
+  spread=min(spread,max(.34,(gap-.24)/5.35))
+ }
+ return spread
+}
+function orchard(parent,trees,seed){
+ // Preserve the stream order and tree detail while allowing the camera
+ // and the sun to cull entire groups of trees beyond their field of view.
+ const r=stream(seed),cells=new Map()
+ for(const [index,[x,z,scale]] of trees.entries()){
+  const key=trees===cottageTrees?0:Math.floor(x/18)+32*Math.floor(z/18)
+  if(!cells.has(key))cells.set(key,[new Batch(),new Batch()])
+  const [wood,foliage]=cells.get(key)
+  const y=height(x,z),s=(.92+.23*r())*(scale??1),a=r()*tau
+  const spread=scale??gardenSpread(x,z)
   const b=a+PI*.8,X=x+.32*sin(b),Z=z+.32*cos(b)
   const palette=index%5===0||index===3?[0xc44c79,0xff99ae,0xffefd7]:
    index%3===0?[0x905233,0xe6882b,0xffd557]:[0x12564c,0x72ad37,0xf2dd5c]
@@ -268,7 +346,7 @@ function orchard(parent){
    }
   }
  }
- wood.finish(parent);foliage.finish(parent)
+ return [...cells.values()].flatMap(cell=>cell.map(part=>part.finish(parent)))
 }
 
 function highlands(parent,clear){
@@ -315,10 +393,19 @@ function highlands(parent,clear){
  ridges.finish(parent).name='Sunvale horizon'
  needles.finish(parent)
 }
-export function landscape(ground,outdoors,grass,distance,clear,flowers){
- earth(ground,distance)
- paving(ground,distance,clear)
- plant(grass,distance,clear,flowers)
- orchard(outdoors)
+export function landscape(ground,outdoors,grass,roads,clear,flowers){
+ const colorPath=earth(ground,roads)
+ const path=paving(ground,roads,clear)
+ const cover=plant(grass,roads,clear,flowers)
+ orchard(outdoors,grove,18823)
+ const trees=orchard(outdoors,cottageTrees,5831)
+ for(const mesh of trees)mesh.name='Cottage trees'
  highlands(outdoors,clear)
+ return paved=>{
+  if(path.visible===paved)return
+  path.visible=paved
+  cover.visible=!paved
+  for(const mesh of trees)mesh.visible=!paved
+  colorPath(paved)
+ }
 }

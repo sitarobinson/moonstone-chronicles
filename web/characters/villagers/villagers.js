@@ -344,8 +344,8 @@ function villager(scene,{person,shop:i,local},harvest,fixtures=scene,character){
  if(design)design.clothes(torso,palette)
  else if(outfit)workShirt(torso,palette,outfit)
  else dress(torso,i,coat,accent)
- batch(head,part=>part.parent===locks?hairFinish:finish)
- batch(torso,()=>finish)
+ batch(head,part=>part.parent===locks?hairFinish:finish,false,11)
+ batch(torso,()=>finish,false,11)
  const hands=[-1,1].map(s=>bindArm(s,arm(root,s,palette,design?design.sleeves:outfit)))
  const tools=i===0?group(fixtures,x,ground(x,z),z):group(root)
  if(i===0){
@@ -356,7 +356,7 @@ function villager(scene,{person,shop:i,local},harvest,fixtures=scene,character){
  const work=local!==undefined?null:[bakery,cartography,brewing.bind(null,fixtures,character),sewing,reception,harvest][i](tools,...hands,studio)
  const eyeColor=new Color(design?.iris??[0xff971a,0x448aff,0x34dc52,0xba62ed,0x24c2bd,0x885631][i])
  const face=createFace(head,1,skin,eyeColor,{
-  older:design?.older??(i===1),freckles:design?.freckles,
+  villager:true,older:design?.older??(i===1),freckles:design?.freckles,
   male:!!outfit
  })
  let posed=false
@@ -451,7 +451,7 @@ function villager(scene,{person,shop:i,local},harvest,fixtures=scene,character){
   }
   if(d>12&&posed&&!party)return
   posed=true
-  face({shut:speaking?0:Math.max(0,1-Math.abs(t%4.1-2)*12),smirk:0,curious:.24,resolve:0,
+  face({shut:speaking?0:Math.max(0,1-Math.abs(t%4.1-2)*12),curious:.24,resolve:0,
    alarm:0,hurt:0,joy:speaking?.61:.22,lookX:0,lookY:nod,smile:gift?.09:studio&&!speaking?.28:design?.smile??.77,
    part:party||gift||chat||sale?resident.mouth??0:.07,width:design?.width??.066})
   return bearing
@@ -486,7 +486,7 @@ export function createVillagers(scene,character){
    flower(flowers,j*.19,h,0)
   }
  }
- batch(gardenBeds,()=>finish)
+ batch(gardenBeds,()=>finish,false,11)
  const trees=group(scene),harvest=orchard(trees)
  const cast=villageCast.map(member=>villager(scene,member,harvest,scene,character))
  return (g,cam,talking)=>{

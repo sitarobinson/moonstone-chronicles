@@ -23,6 +23,9 @@ export const lane=[
 ]
 // Ranch houses face the lanes. Local +Z points out of the front door.
 export const ranchWidth=7.2,ranchDepth=5
+// The fence stops short of the house on both sides for walk-in access.
+export const backFence=ranchDepth+8,sideEnd=ranchDepth+3.2
+export const villageSide=cottageX+backFence+3
 export const porchWidth=6.62,porchDepth=2.44
 export const lotDepth=i=>i?ranchDepth:3
 export function lotPoint(i,u,v){
@@ -34,7 +37,14 @@ const buildings=[...sites,...lane]
 // The landscape and collision system share the same trunk positions.
 export const grove=[
  [-27.5,4.6],[28.5,15],[-31.5,4],[25.5,-7],[-25.3,-16],[-30.5,-17],[31.5,-7],[-16.9,26],[9.5,24.5],[15,-17],[-27.5,24.5],
- [-33.5,25],[31.5,24],[28.5,-13],[-34.5,-17],[-34.5,4],[27.5,19],[27.5,29],[-14.7,32]
+ [-33.5,25],[31.5,24],[28.5,-13],[-34.5,-17],[-34.5,4],[27.5,19],[27.5,29],[-14.7,32],
+ [-40,25],[-40,-17],[40,-10],[41,18],[38,25]
+]
+// These trees grow only on the vacant west lot. Leave a gap down the middle.
+export const cottageTrees=[
+ [...lotPoint(1,-4,2.4),.84],
+ [...lotPoint(1,1.75,-2.2),.97],
+ [...lotPoint(1,3.8,6),.78]
 ]
 export const pickupDuration=1.24
 // A level loading yard keeps the wooden crates seated on the ground.
@@ -44,7 +54,7 @@ const hillside=(x,z)=>.118*(20-z)+.032*Math.abs(x)+.35*Math.sin(.36*x+.13*z)+.15
 const grassLevel=hillside(clearing.x,clearing.z)
 export function height(x,z){
  const grade=(a,b)=>.118*(20-b)+.032*Math.abs(a)
- let y=hillside(x,z)+Math.max(0,Math.abs(x)-35)*(.36+.19*Math.sin(.21*z))
+ let y=hillside(x,z)+Math.max(0,Math.abs(x)-villageSide)*(.36+.19*Math.sin(.21*z))
  // Blend the flat patch under the chest into the surrounding meadow.
  const d2=(x-clearing.x)**2+(z-clearing.z)**2
  if(d2<9){
@@ -54,7 +64,7 @@ export function height(x,z){
  for(const lot of buildings){
   const [a,b,yaw,,,width=1]=lot,ranch=Math.abs(a)>20
   const dx=x-a,dz=z-b,u=dx*Math.cos(yaw)-dz*Math.sin(yaw),v=dx*Math.sin(yaw)+dz*Math.cos(yaw)
-  const end=ranch?ranchDepth+(v>0?porchDepth+.16:1.1):3.55
+  const end=ranch?(v>0?ranchDepth+porchDepth+.16:backFence+.5):3.55
   const across=(Math.abs(u)-(ranch?ranchWidth+.35:4*width))/(ranch?2.4:1.8)
   const approach=(Math.abs(v)-end)/(ranch&&v>0?3.4:1.8)
   const f=Math.max(0,Math.min(1,Math.max(across,approach)))

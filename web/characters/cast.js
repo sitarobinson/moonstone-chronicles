@@ -235,7 +235,7 @@ export function createCast(scene,design=original){
    pose.nod=-.29+.17*awake-.14*(1-sit)
    pose.turn=.52*awake
    pose.tilt=.09*nudge-.085*awake
-   Object.assign(pose.face,{shut:1-awake+blink,smirk:0,alarm:0,hurt:0,joy:0,resolve:0,curious:0,
+   Object.assign(pose.face,{shut:1-awake+blink,alarm:0,hurt:0,joy:0,resolve:0,curious:0,
     lookX:-.42,lookY:-.63,smile:-.17+.96*awake,width:.055,part:.11+.12*awake})
   }
   if(g.feasting){

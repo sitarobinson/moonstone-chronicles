@@ -1,5 +1,6 @@
 import {completeWings} from './temples.js'
 import {scatterCoins} from './coins.js'
+import {backyardBlocked} from './backyards.js'
 import {porchBlocked} from './porch.js'
 import {lane,floor,lotPoint,lotDepth,ranchWidth,porchDepth} from './sites.js'
 import {regions} from './regions.ts'
@@ -61,6 +62,7 @@ export function laneBlocked(g,x,z,r,camera){
  for(let i=0;i<lane.length;i++){
   const [a,b]=lane[i],side=Math.sign(a)
   const u=(z-b)*side,v=(a-x)*side
+  if(i&&(i!==1||g.home.moved)&&backyardBlocked(i,u,v,r,camera))return true
   const depth=lotDepth(i),width=i?ranchWidth:3.6
   if(Math.abs(u)>width+.24+r||v< -depth-.31-r||v>depth+(i?porchDepth:1.45)+r)continue
   if(i===1&&!g.home.moved){

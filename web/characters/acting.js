@@ -107,7 +107,6 @@ export function acting(g){
  const glanceEyes=beat(idle,8.27,.11,9.68,.18)*calm
  const sx=g.pet.x-g.pos.x,sz=g.pet.z-g.pos.z
  const side=sx*cos(g.face)-sz*sin(g.face)>0?-1:1
- const smirk=beat(idle,2.37,.33,3.31,.74)*calm
  const watch=beat(idle,5.18,.21,5.92,.52)*calm
  const curious=glance+.63*checkIn+.64*watch
  const saccade=beat(idle,.48,.095,.97,.16)-.65*beat(idle,6.6,.12,7.4,.23)
@@ -116,19 +115,19 @@ export function acting(g){
  const blinkBoth=max(blink(blinkTime-1.31),blink(blinkTime-4.13),blink(blinkTime-6.39),
   blink(blinkTime-6.68),blink(blinkTime-10.28),blink(blinkTime-14.32))
  const laugh=beat(1.4-reveal,.57,.12,.84,.16)*joy
- const shut=max(blinkBoth*(1-max(alarm,joy,smirk,hurt)),beat(hitTime,0,.045,.32,.28),laugh,.66*landing)
+ const shut=max(blinkBoth*(1-max(alarm,joy,hurt)),beat(hitTime,0,.045,.32,.28),laugh,.66*landing)
  const lift=joy*.87+.33*alarm+.2*protect
  const grin=joy*(.94+.06*cos(t*14))
  const face={
-  shut,smirk,curious,resolve,alarm,hurt,joy,
+  shut,curious,resolve,alarm,hurt,joy,
   lookX:clampSigned(calm*.17*saccade+side*.78*puppyEyes-.72*glanceEyes+.46*alarm+.24*brace+.48*belt),
   lookY:clampSigned(-.79*puppyEyes+.51*glanceEyes+.23*watch+.88*alarm+.5*brace+.25*air+.14*joy-.59*belt),
-  ...mouth(grin,smirk,alarm,hurt,resolve,air,walk,run,curious,breath,landing)
+  ...mouth(grin,alarm,hurt,resolve,air,walk,run,curious,breath,landing)
  }
  if(g.sleeping){
   // Part the lips gently, then let them settle between breaths.
   const inhale=beat(t%4.2,0,1.55,1.65,2.05)
-  Object.assign(face,{shut:1,smirk:0,joy:0,alarm:0,curious:0,resolve:0,hurt:0,
+  Object.assign(face,{shut:1,joy:0,alarm:0,curious:0,resolve:0,hurt:0,
    smile:.28-.2*inhale,width:.049-.01*inhale,part:.34*inhale})
  }
  const torque=.39*drive-.19*windup
@@ -141,14 +140,14 @@ export function acting(g){
   nod:.014*sin(t*2.31+.5)+.021*foot+.05*run-.225*checkIn-.1*belt+.121*glance+.063*watch+
      .226*alarm+.105*brace-.062*resolve+.075*air-.12*landing-.14*hurt+.10*joy+.043*joy*sin(11*t),
   turn:.048*breathShift+.405*side*checkIn-.125*belt-.28*glance+.26*alarm+.19*brace-.076*joy-.68*torque,
-  tilt:.029*sin(1.66*t+.8)+.051*foot+.104*side*checkIn-.12*glance+.069*watch+.105*smirk+.108*joy-.103*hurt,
+  tilt:.029*sin(1.66*t+.8)+.051*foot+.104*side*checkIn-.12*glance+.069*watch+.108*joy-.103*hurt,
   reach:lift-.185*walk-.264*run-.12*checkIn-.27*hurt,
   swish:.32*spin+.12*walk*sin(stride-1.05)+.033*sin(t*2.8)+.097*air-.113*landing
  }
 }
 function clampSigned(x){return min(1,max(-1,x))}
-function mouth(grin,smirk,alarm,hurt,resolve,air,walk,run,curious,breath,landing){
- const smile=.23+.56*grin+.14*smirk-.29*resolve-.34*alarm-1.34*hurt+.09*curious+.13*air-.25*landing
- const part=max(.87*grin,.57*alarm,.43*hurt,.29*air,.17*run*(.73+.27*breath),.23*curious*(1-smirk),.09*landing)
- return {smile,part,width:.049+.028*grin+.009*smirk-.021*alarm+.029*hurt-.005*resolve+.002*walk}
+function mouth(grin,alarm,hurt,resolve,air,walk,run,curious,breath,landing){
+ const smile=.23+.56*grin-.29*resolve-.34*alarm-1.34*hurt+.09*curious+.13*air-.25*landing
+ const part=max(.87*grin,.57*alarm,.43*hurt,.29*air,.17*run*(.73+.27*breath),.23*curious,.09*landing)
+ return {smile,part,width:.049+.028*grin-.021*alarm+.029*hurt-.005*resolve+.002*walk}
 }

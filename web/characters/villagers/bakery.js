@@ -40,7 +40,6 @@ function scoring(parent,color){
  for(let j=0;j<3;j++){
   const cut=mesh(parent,new PlaneGeometry(1,1,1,18),color)
   cut.name='Score '+(j+1)
-  cut.frustumCulled=false
   cuts.push(cut)
  }
  const p=new Vector3()

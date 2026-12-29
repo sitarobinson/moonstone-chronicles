@@ -30,7 +30,11 @@ export function sealCrest(parent){
   box(frame,gold,x,h,.115,.68,.68,.08).rotation.z=quarter/2
  }
  bake(frame)
- const stones=seals.map((_,j)=>orb(frame,dark,(j-1)*1.03,-.23*(j-1)**2,.22,.37,.37,.16,true))
+ const stones=seals.map((_,j)=>{
+  const stone=orb(frame,dark,(j-1)*1.03,-.23*(j-1)**2,.22,.37,.37,.16,true)
+  stone.name='Seal gem '+j
+  return stone
+ })
  return trial=>stones.forEach((m,j)=>m.material=roomClear(trial,seals[j])?aquamarine:dark)
 }
 

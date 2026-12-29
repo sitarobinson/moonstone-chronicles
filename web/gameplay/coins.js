@@ -40,3 +40,16 @@ export function scatterCoins(taken,choices){
   return coin
  }))
 }
+
+// The visible coin and the companion's nose both extend beyond their
+// centres. A pet spawned inside this gap can still walk out of it.
+export const coinSpace=1.04
+export function crossesCoin(spots,from,x,z){
+ for(let i=0;i<spots.length;i++){
+  const c=spots[i]
+  if(c.taken)continue
+  const d=(x-c.x)**2+(z-c.z)**2
+  if(d<coinSpace**2&&d<(from.x-c.x)**2+(from.z-c.z)**2)return true
+ }
+ return false
+}

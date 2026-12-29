@@ -1,10 +1,11 @@
 import {puzzles,blowing,gusts} from '../web/gameplay/temples.js'
 import {crates,tiles,tileHeight,awning,stepAt,turnDelivery,well,roof,wellSeconds,hoist} from '../web/gameplay/sunstones.js'
-import {coinRoutes} from '../web/gameplay/coins.js'
+import {coinSpace,coinRoutes} from '../web/gameplay/coins.js'
 import assert from 'node:assert/strict'
-import {Box3,Raycaster,PerspectiveCamera,Scene,Vector3,Quaternion} from 'three'
+import {Box3,Color,Raycaster,PerspectiveCamera,Scene,Vector3,Quaternion} from 'three'
 import {Game,potionPrice,coinSites,chests,destination,grove,lampSites,ground,room} from '../game.js'
-import {totoBed,clockSite,stairCorners,sites,world,lotPoint,laneX,yard} from '../web/gameplay/sites.js'
+import {gardens} from '../web/gameplay/backyards.js'
+import {backFence,ranchWidth,totoBed,clockSite,stairCorners,sites,world,lotPoint,laneX,yard,cottageTrees,ranchDepth,porchDepth} from '../web/gameplay/sites.js'
 import {tracks,score} from '../web/audio/score.js'
 import {renderTrack} from '../web/audio/music.js'
 import {samples,soundscape} from '../sound.js'
@@ -16,7 +17,7 @@ import {answerLine,moonstoneAnswer} from '../web/story/prologue.js'
 import {expression} from '../web/characters/dragon/dragonFace.js'
 import {frontOrbit,trailCamera,trailClearance} from '../web/rendering/trailCamera.js'
 import {crossings} from '../web/gameplay/crossings.js'
-import {shellRadius,releaseTime,dropDelay,landing,farBank,gate,trailOffsets,trailheads,blooms,origin,exit,altar,door,entrance,beacons,keeps,islands,shrine,boundary,innerGate} from '../web/gameplay/reaches.js'
+import {shellRadius,releaseTime,dropDelay,landing,farBank,gate,sanctuarySize,trailOffsets,trailheads,blooms,origin,exit,altar,door,entrance,beacons,keeps,islands,shrine,boundary,innerGate} from '../web/gameplay/reaches.js'
 import {createFlight} from '../web/characters/dragon/flight.js'
 import {hero as heroine,body,head,legs} from '../web/rigs/hero.js'
 import {dragon,wings} from '../web/rigs/dragon.js'
@@ -310,7 +311,7 @@ function moveTo(g,x,z){
  for(const {person} of villageCast){
   const head=scene.getObjectByName(person.name).getObjectByName('Head')
   checkHair(head)
-  const hair=head.children.find(part=>part.material===hairFinish)
+  const hair=head.getObjectByProperty('material',hairFinish)
   const points=hair.geometry.attributes.position.array
   assert.ok(!styles.some(other=>points.length===other.length&&points.every((v,j)=>v===other[j])),
    'Distinct hair for '+person.name)
@@ -625,6 +626,107 @@ let lampClearance=Infinity
  for(let j=0;j<horizon.count;j++){
   const x=horizon.getX(j)-start.x,z=horizon.getZ(j)-trailOffsets[0].z
   assert.ok(Math.abs(x)>20||z< -24||z>landing.z)
+ }
+ function nearby(points,a,b,radius=.25){
+  for(let i=0;i<points.count;i++)if(Math.hypot(points.getX(i)-a,points.getZ(i)-b)<radius)return i
+  return -1
+ }
+ // Both sides of the temple approach stay paved from the columns to the street.
+ const lawns=scene.getObjectsByProperty('name','Sunvale meadow').map(patch=>patch.geometry.attributes.position)
+ assert.ok(lawns.length>1,'Grass patches can be culled independently')
+ for(const {x,z} of crates)assert.ok(lawns.some(lawn=>nearby(lawn,x,z,.85)>=0),'Grass under movable crates')
+ const halfTemple=sanctuarySize.width/2
+ for(const lawn of lawns)for(let i=0;i<lawn.count;i++){
+  const z=lawn.getZ(i)
+  if(z>=gate.z&&z<=-13)assert.ok(Math.abs(lawn.getX(i)-gate.x)>halfTemple,'Grass on the temple forecourt')
+ }
+ for(const side of [-1,1])for(const offset of [halfTemple/2,halfTemple-.3]){
+  for(const depth of [.6,4,7.1])assert.ok(nearby(paving,gate.x+side*offset,gate.z+depth,.55)>=0)
+ }
+ // Break ground and pave the approach together. Earlier saves must
+ // restore the meadow across the whole lot and the approach.
+ {
+  const path=scene.getObjectByName('Cottage paving')
+  const meadow=scene.getObjectByName('Cottage meadow')
+  const trees=scene.getObjectsByProperty('name','Cottage trees')
+  assert.equal(trees.length,2) // Trunks and crowns are batched separately.
+  const groundMesh=scene.getObjectByName('Sunvale ground').geometry.attributes
+  const [x,z]=lotPoint(1,0,6.2)
+  const tufts=meadow.geometry.attributes.position
+  assert.ok(nearby(tufts,...lotPoint(1,0,0))>=0)
+  assert.ok(nearby(tufts,...lotPoint(1,4,6))>=0)
+  assert.ok(nearby(tufts,x,z)>=0)
+  assert.equal(nearby(tufts,-laneX,z),-1)
+  assert.equal(nearby(paving,x,z),-1)
+  assert.ok(nearby(path.geometry.attributes.position,x,z)>=0)
+  assert.ok(nearby(paving,-laneX,z)>=0)
+  // Keep both sides of every porch green, with a paved walk in the middle.
+  const verge=ranchDepth+porchDepth+.85
+  for(const lot of [1,2,3]){
+   const walk=lot===1?path.geometry.attributes.position:paving
+   assert.ok(nearby(walk,...lotPoint(lot,0,verge),.45)>=0)
+   for(const side of [-4,4]){
+    const [u,v]=lotPoint(lot,side,verge)
+    assert.equal(nearby(paving,u,v,.45),-1)
+    assert.equal(nearby(walk,u,v,.45),-1)
+    assert.ok(lawns.some(lawn=>nearby(lawn,u,v,.45)>=0))
+   }
+  }
+  const vertex=nearby(groundMesh.position,x,z)
+  assert.ok(vertex>=0)
+  const surface=()=>new Color().fromBufferAttribute(groundMesh.color,vertex)
+  const grass=surface()
+  assert.ok(meadow.visible&&!path.visible&&grass.g>grass.r)
+  assert.ok(trees.every(tree=>tree.visible))
+  for(const [a,b] of cottageTrees){
+   assert.ok(g.solid(a,b)&&g.solid(a,b,.21)&&g.solid(a,b,.31,true))
+  }
+  assert.ok(!g.solid(...lotPoint(1,0,0)))
+  // The front trunk stands outside the building footprint. Its shadow
+  // and collision should disappear even before the porch is built.
+  const [a,b]=cottageTrees.find(([x])=>x>lotPoint(1,0,5)[0])
+  const trunk=nearby(groundMesh.position,a,b)
+  assert.ok(trunk>=0)
+  const trunkColor=()=>new Color().fromBufferAttribute(groundMesh.color,trunk)
+  const shade=trunkColor()
+  const builder=new Game()
+  builder.reaches.restoreMoonstone()
+  builder.startCottage()
+  village(builder,camera)
+  assert.ok(!meadow.visible&&path.visible&&surface().r>surface().g)
+  assert.ok(trees.every(tree=>!tree.visible))
+  assert.ok(!builder.solid(a,b)&&!builder.solid(a,b,.21)&&!builder.solid(a,b,.31,true))
+  assert.ok(trunkColor().g>shade.g)
+  // Measure the exposed path from the west lane to the front of the deck.
+  const deckHeight=builder.groundAt(x,z)
+  const approach=new Raycaster(new Vector3(-laneX,deckHeight-.03,z),new Vector3(-1,0,0))
+  function front(name){
+   const structure=scene.getObjectByName(name)
+   assert.ok(structure.visible)
+   structure.updateMatrixWorld(true)
+   const [edge]=approach.intersectObject(structure)
+   assert.ok(edge,'Missing porch edge at '+name)
+   return edge.distance
+  }
+  const pathLength=front('Cottage construction')
+  for(const vacant of [g,builder])assert.ok(!vacant.solid(...lotPoint(1,0,-backFence)))
+  assert.ok(!builder.solid(x,z)&&deckHeight>g.groundAt(x,z))
+  builder.finishCottage()
+  village(builder,camera)
+  for(const i of [1,2,3]){
+   const blocked=(u,v)=>builder.solid(...lotPoint(i,u,v))
+   for(let u=-ranchWidth-1;u<=ranchWidth+1;u+=.2)assert.ok(!blocked(u,-6.6),'Side access to garden '+i)
+   for(const side of [-1,1])assert.ok(blocked(side*ranchWidth,-10))
+   assert.ok(blocked(0,-backFence)&&!blocked(0,-backFence+1))
+   for(const [,u,v] of gardens[i])assert.ok(blocked(u,v))
+  }
+  near(front('Your cottage'),pathLength)
+  near(builder.groundAt(x,z),deckHeight)
+  assert.ok(!meadow.visible&&path.visible&&surface().r>surface().g)
+  assert.ok(trees.every(tree=>!tree.visible))
+  village(g,camera)
+  assert.ok(meadow.visible&&!path.visible&&surface().equals(grass))
+  assert.ok(trees.every(tree=>tree.visible)&&trunkColor().equals(shade))
  }
  const rockers=scene.getObjectsByProperty('name','Porch rocking chair')
  assert.equal(rockers.length,6)
@@ -1161,6 +1263,10 @@ let lampClearance=Infinity
     camera.updateMatrixWorld()
     assert.ok(new Vector3(shrine,box.max.y,0).project(camera).y<.85,'Leave headroom for '+entry.name)
     assert.ok(g.pos.clone().project(camera).y>-.85,'Keep the heroine’s feet visible')
+    g.pos.z=5
+    trailCamera(camera,g,false,Infinity,0,0)
+    camera.updateMatrixWorld()
+    assert.ok(g.pos.clone().project(camera).y>-.52,'Keep the party clear of the battle prompt')
    }else assert.ok(size<4.4,'Rivals stay smaller than the guardian')
   }
   for(const [index,[label,duration,action]] of studioClips('monsters',monster).entries()){
@@ -1838,6 +1944,20 @@ function collect(hero,i){
  }
  assert.equal(afterHours.solid(keeps[0].x,keeps[0].z),false)
  console.log('Passed nighttime sunstones, well crank, rooftop access and descent')
+}
+// Jump straight off either exposed roof edge without using the awning.
+for(const [offset,key] of [[1.3,'w'],[-2.8,'a']]){
+ const hero=new Game(undefined,[],true)
+ moveTo(hero,tiles.x+offset,tiles.z)
+ hero.pos.y=tileHeight(hero.pos.x,hero.pos.z)
+ hero.yaw=0
+ hero.leap()
+ walk(hero,.54,key)
+ walk(hero,1.2)
+ assert.ok(key==='w'?hero.pos.z<tiles.z-tiles.d/2-.31:hero.pos.x<tiles.x-tiles.w/2-.31)
+ assert.equal(hero.jump,0)
+ near(hero.pos.y,hero.groundAt(hero.pos.x,hero.pos.z))
+ assert.equal(hero.room,-1)
 }
 function walkToTrail(hero){
  const r=hero.reaches,v=r.trailhead
@@ -3022,6 +3142,27 @@ for(const sign of [1,-1]){
  assert.ok(g.pet.distanceTo(g.pos)<2.2)
 }
 
+// Only the player may cross and collect an unclaimed coin.
+{
+ const g=new Game()
+ const [coin]=g.pickups
+ coin.set(.32,ground(.32,18.9),18.9)
+ const gap=()=>Math.hypot(g.pet.x-coin.x,g.pet.z-coin.z)
+ g.pet.set(-1.12,ground(-1.12,18.9),18.9)
+ for(let i=0;i<120;i++){
+  g.tick(1/60)
+  assert.ok(gap()>=coinSpace-.001)
+ }
+ assert.ok(!coin.taken&&g.pet.x>coin.x+coinSpace,'Pass around the coin')
+ g.pos.copy(coin)
+ g.tick(1/60)
+ assert.ok(coin.taken)
+ g.pet.x=coin.x-1.2
+ g.pet.z=coin.z
+ g.step(g.pet,2.4,0,.21)
+ assert.ok(g.pet.x>coin.x+coinSpace,'Collected coin leaves no obstruction')
+}
+
 // Toto follows the same flower coordinates as the visible meadow.
 {
  const g=new Game(undefined,flowers)
@@ -3072,6 +3213,19 @@ for(const sign of [1,-1]){
  console.log('Passed Toto’s flower visits, tracking, recall, pause, restart and indoor behavior')
 }
 
+
+// The square floor is walkable into each corner, up to the masonry.
+{
+ const g=new Game()
+ for(let area=0;area<4;area++){
+  g.reaches.travel(g,area,{temple:true})
+  for(const x of [-1,1])for(const z of [-1,1]){
+   assert.ok(!g.reaches.blocked(shrine+x*8.6,z*8.6,.31))
+   assert.ok(g.reaches.blocked(shrine+x*9,z*8.6,.31))
+   assert.ok(g.reaches.blocked(shrine+x*8.6,z*9,.31))
+  }
+ }
+}
 
 // Both openings must be clear at eye height. The stairs climb away from
 // the collision boundary, leaving the walkable floor level.

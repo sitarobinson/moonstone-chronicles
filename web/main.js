@@ -5,9 +5,11 @@ import {homecoming} from './story/homecoming.js'
 import {arrangeFurniture,cottagePoint} from './gameplay/furniture.js'
 import {adventureSaves} from './gameplay/saves.js'
 import {furniture,favorTask} from './gameplay/lane.js'
+import {framePacer} from './rendering/frames.js'
 import {performancePanel} from './rendering/performance.ts'
 import {scene} from '../world.js'
 import {createMenus} from './ui/menus.tsx'
+import MusicWorker from './audio/musicWorker.js?worker&inline'
 import {soundscape} from '../sound.js'
 import {MathUtils,PCFShadowMap,WebGLRenderer} from 'three'
 import {Game,potionPrice} from '../game.js'
@@ -38,7 +40,7 @@ if(inStudio)studio(stage,canvas,character)
 else play()
 
 function play(){
-const sounds=soundscape(character)
+const sounds=soundscape(character,MusicWorker)
 let listening=false,selection=-1,volume=60
 try{volume=Number(localStorage.getItem('moonstone.volume')??60)}catch{}
 const ready=sounds.ready
@@ -517,8 +519,14 @@ window.onresize=()=>{
  else if(speaker)frameSpeaker()
 }
 const measure=params.has('perf')?performancePanel(renderer,scene,stage.scenery):null
+const pace=framePacer(renderer.getContext())
 let last=performance.now()
+document.addEventListener('visibilitychange',()=>{
+ pace.reset()
+ last=performance.now()
+})
 function frame(now){
+ if(document.hidden||paused||intro||interlude||editor.open)pace.reset()
  measure?.(now)
  const dt=MathUtils.clamp((now-last)*.001,0,.085)
  last=now
@@ -563,9 +571,13 @@ function frame(now){
   game.setClock(Date.now())
   for(let remaining=dt;remaining>0&&!paused&&!interlude;remaining-=1/90)game.tick(Math.min(1/90,remaining))
   sounds.tick(game,game.fire)
-  const close=stage.frame(game,dt,focus||rightMouse)
-  $('hud').classList.toggle('hidden',close)
-  if(!close)hud()
+  const elapsed=pace.step(now,dt,performance.now())
+  if(elapsed!==undefined){
+   const close=stage.frame(game,elapsed,focus||rightMouse,pace.reuseShadow)
+   pace.submitted(performance.now())
+   $('hud').classList.toggle('hidden',close)
+   if(!close)hud()
+  }
  }
  requestAnimationFrame(frame)
 }

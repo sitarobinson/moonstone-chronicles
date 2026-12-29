@@ -1,11 +1,15 @@
 import {well} from '../web/gameplay/sunstones.js'
-import {gate,sanctuarySize} from '../web/gameplay/reaches.js'
+import {gate,sanctuarySize,door,shrine} from '../web/gameplay/reaches.js'
 import assert from 'node:assert/strict'
-import {Group,Mesh,BoxGeometry,MeshBasicMaterial,InstancedMesh,PerspectiveCamera,FogExp2,Scene} from 'three'
+import {Color,Group,Mesh,SphereGeometry,BoxGeometry,MeshBasicMaterial,InstancedMesh,PerspectiveCamera,Fog,Scene} from 'three'
 import {sceneCache,sceneKey,releaseScene} from '../web/rendering/streaming.ts'
+import {batch} from '../web/rendering/batch.js'
+import {createFace} from '../web/characters/face.js'
 import {geometryBytes} from '../web/rendering/performance.ts'
 import {createIslands} from '../web/scenes/islands.js'
 import {Game,room,chests} from '../game.js'
+import {hero} from '../web/rigs/hero.js'
+import {previewRegion} from '../web/studio/previews.js'
 import {createStage} from '../web/scenes/stage.js'
 import {scene as world} from '../world.js'
 import {lotPoint} from '../web/gameplay/sites.js'
@@ -16,6 +20,68 @@ const town={kind:'region',area:1},road={kind:'trail',area:1},crypt={kind:'temple
 assert.notEqual(sceneKey({kind:'region',area:4}),sceneKey({...crypt,area:0}))
 assert.notEqual(sceneKey(road),sceneKey(town))
 assert.notEqual(sceneKey({...crypt,room:1}),sceneKey(crypt))
+
+// Keep the original geometry and surface data at the window, and avoid
+// drawing all the rings on tiny round details across the street.
+{
+ const goods=new Group(),fruit=new SphereGeometry(1,14,9),paint=new MeshBasicMaterial()
+ for(let i=0;i<12;i++){
+  const berry=new Mesh(fruit,paint)
+  berry.scale.setScalar(.1)
+  berry.position.set(i*.18,1,0)
+  goods.add(berry)
+ }
+ batch(goods,()=>paint,true,12)
+ const detail=goods.getObjectByProperty('isLOD',true),eye=new PerspectiveCamera()
+ const [near,far]=detail.levels.map(level=>level.object)
+ goods.updateMatrixWorld()
+ function view(z){
+  eye.position.z=z
+  eye.updateMatrixWorld()
+  detail.update(eye)
+ }
+ view(24)
+ assert.ok(far.visible&&!near.visible)
+ assert.ok(far.geometry.index.count<near.geometry.index.count/2)
+ assert.equal(near.geometry.index.count,fruit.index.count*12)
+ for(const index of far.geometry.index.array)assert.ok(index<near.geometry.attributes.position.count)
+ for(const key of ['position','normal','color','uv']){
+  assert.equal(far.geometry.attributes[key],near.geometry.attributes[key])
+ }
+ view(5)
+ assert.ok(near.visible&&!far.visible)
+}
+
+// Eyes, brows and lips can move inside a fixed bound. Distant skin uses
+// the same morph targets and returns to the full grid for a conversation.
+{
+ const head=new Group(),camera=new PerspectiveCamera()
+ const animate=createFace(head,1,0xffe8d3,new Color(0x448aff),{villager:true})
+ const face={shut:0,curious:.24,resolve:0,alarm:0,hurt:0,joy:0,lookX:0,lookY:0,smile:.77,part:.07,width:.066}
+ let skin
+ for(const pose of [face,{...face,shut:1,joy:1,part:1}]){
+  animate(pose)
+  head.traverse(node=>{
+   if(!node.isMesh)return
+   const geo=node.geometry,p=geo.attributes.position
+   if(node.morphTargetInfluences)skin=node
+   assert.ok(node.frustumCulled)
+   for(let i=0;i<p.count;i++)
+    assert.ok(Math.hypot(p.getX(i),p.getY(i),p.getZ(i))<=geo.boundingSphere.radius)
+  })
+ }
+ const {geometry}=skin,full=geometry.drawRange.count
+ camera.position.z=20
+ camera.updateMatrixWorld()
+ skin.onBeforeShadow(null,null,camera)
+ assert.deepEqual(geometry.drawRange,{start:full,count:full/4})
+ for(const index of geometry.index.array)assert.ok(index<geometry.attributes.position.count)
+ camera.position.z=2
+ camera.updateMatrixWorld()
+ skin.onBeforeRender(null,null,camera)
+ assert.deepEqual(geometry.drawRange,{start:0,count:full})
+ animate.dispose()
+}
 
 // Simulate the idle scheduler, including a cancelled warm-up and a visit
 // that happens before the scheduled callback has had a chance to run.
@@ -29,8 +95,11 @@ assert.notEqual(sceneKey({...crypt,room:1}),sceneKey(crypt))
  cache.begin()
  const local=cache.visit(town)
  cache.finish(road,2)
+ assert.equal(cache.has(road),false)
+ assert.equal(cache.has(town),true)
  assert.equal(idle.length,1)
  idle.shift()()
+ assert.ok(cache.has(road))
  cache.begin()
  assert.equal(cache.visit(town),local)
  cache.visit(road)
@@ -72,7 +141,8 @@ assert.notEqual(sceneKey({...crypt,room:1}),sceneKey(crypt))
 // Real terrain, trails, all twenty chambers and an immediate second visit.
 // This counts model buffers. It does not simulate WebGL or estimate FPS.
 const scene=new Scene(),camera=new PerspectiveCamera(),game=new Game()
-scene.fog=new FogExp2(0xffffff,.012)
+scene.fog=new Fog(0xffffff,1,124)
+const haze=scene.fog
 const update=createIslands(scene)
 {
  const wall=scene.getObjectByName('Sunvale perimeter')
@@ -100,6 +170,7 @@ function show(){
  camera.lookAt(game.pos)
  update(game,camera)
  scene.updateMatrixWorld()
+ assert.equal(scene.fog,haze,'Moving between the town, bridges and temples keeps the same fog shader')
  assert.ok(update.resources().length<=3)
  if(r.active)assert.ok(update.resources().some(land=>land.visible))
 }
@@ -164,7 +235,7 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
  const stage=createStage({
   capabilities:{maxTextureSize:4096},extensions:{has:()=>false},
   domElement:{width:1280,height:720},setPixelRatio(){},setSize(){},
-  setRenderTarget(){},getContext:()=>({checkFramebufferStatus:()=>1,FRAMEBUFFER_COMPLETE:1}),
+  setRenderTarget(){},getRenderTarget:()=>null,getContext:()=>({checkFramebufferStatus:()=>1,FRAMEBUFFER_COMPLETE:1}),
   render(){}
  })
  const walker=new Game(undefined,stage.flowers,true)
@@ -187,6 +258,118 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
  assert.equal(room(walker.pet.x,walker.pet.z),-1)
  console.log('Passed shop camera and companion round trip after character preview')
 
+ // Keep the normal follow view across the forecourt and through the open arch.
+ const temple=world.getObjectByName('Sunvale temple')
+ for(const open of [false,true]){
+  const visitor=new Game(undefined,stage.flowers,true)
+  visitor.count=open?3:0
+  visitor.face=0 // Walking north, away from the camera.
+  const {camera}=stage
+  for(const distance of [10,8.1,7.9,4,1.2,...(open?[.9,.12]:[])]){
+   const z=gate.z+distance
+   visitor.pos.set(gate.x,visitor.groundAt(gate.x,z),z)
+   visitor.pet.copy(visitor.pos)
+   stage.frame(visitor,0)
+   assert.ok(hero.visible,'Stay in third person approaching the temple')
+   assert.equal(camera.position.z-z,8)
+   assert.equal(camera.fov,53)
+  }
+  // Cut away only the obstructing temple. Turning back restores the facade.
+  visitor.yaw=Math.PI
+  stage.frame(visitor,0)
+  assert.ok(hero.visible&&!temple.visible)
+  visitor.yaw=0
+  stage.frame(visitor,0)
+  assert.ok(temple.visible)
+  assert.ok(visitor.solid(gate.x+2,gate.z))
+ }
+ console.log('Passed locked and open Sunvale temple camera approaches')
+
+ // Walk out at an angle and back out while still looking into the hall.
+ // Holding the same key must keep carrying the traveler away from the door.
+ for(let area=0;area<4;area++)for(const key of ['w','s']){
+  const visitor=new Game(undefined,stage.flowers,true)
+  previewRegion(visitor,new URLSearchParams('temple='+(area+1)+'&inside&exit'))
+  assert.ok(visitor.reaches.temple)
+  // Looking back from the hall must keep the entrance wall and the
+  // opening together, even at the edge of the playable floor.
+  for(const z of [2.41,door.z-.05]){
+   visitor.pos.z=z
+   stage.frame(visitor,0)
+   const entrance=world.getObjectByName('temple:'+area+':0').userData.walls[2]
+   assert.ok(entrance.visible&&entrance.userData.threshold)
+   assert.ok(Math.abs(stage.camera.position.z)<door.z)
+  }
+  const yaw=key==='w'?Math.PI+.12:.12,pitch=.16
+  visitor.yaw=yaw
+  visitor.pitch=pitch
+  visitor.keys.add(key)
+  stage.frame(visitor,0)
+  visitor.tick(1/60)
+  assert.ok(!visitor.reaches.temple&&visitor.reaches.area===area)
+  const start=visitor.pos.z
+  // The other three paths bend around ridges after the first few steps.
+  const frames=area?32:96
+  for(let i=0;i<frames;i++){
+   if(i)visitor.tick(1/60)
+   if(i%4)continue
+   stage.frame(visitor,1/15)
+   assert.deepEqual([visitor.yaw,visitor.pitch],[yaw,pitch])
+   assert.ok(hero.visible,'Stay in third person leaving temple '+area)
+   const {camera}=stage
+   camera.updateMatrixWorld()
+   const feet=visitor.pos.clone(),crown=feet.clone()
+   crown.y+=3.1
+   for(const point of [feet,crown])assert.ok(Math.abs(point.project(camera).y)<.92,'Frame the full traveler at temple '+area)
+   if(!area){
+    const followZ=visitor.pos.z+8*Math.cos(yaw)*Math.cos(pitch)
+    assert.ok(Math.abs(camera.position.z-followZ)<.001)
+    assert.equal(camera.fov,53)
+    if(!i)assert.equal(temple.visible,key==='s')
+   }
+  }
+  assert.ok(visitor.pos.z>start+(area?2.4:7))
+  if(!area)assert.ok(temple.visible)
+ }
+ console.log('Passed forward and backward exits at all four temples')
+
+ const explorer=new Game(undefined,stage.flowers,true)
+ previewRegion(explorer,new URLSearchParams('temple=1&inside&restored&day'))
+ for(const [side,target] of [[0,1],[2,0],[1,3],[3,0],[3,4],[1,0]]){
+  explorer.reaches.crossDoor(explorer,side)
+  assert.equal(explorer.reaches.chamber,target)
+  for(const angle of [0,.88,Math.PI/2,Math.PI]){
+   explorer.yaw=angle
+   stage.frame(explorer,0)
+   const room=world.getObjectByName('temple:0:'+target)
+   assert.ok(room.userData.walls.every(w=>w.visible))
+   const eye=stage.camera.position
+   assert.ok(Math.abs(eye.x-shrine)<9&&Math.abs(eye.z)<9)
+  }
+ }
+ // The three gems light up in west, centre, east order, even after changing rooms.
+ const hall=world.getObjectByName('temple:0:0')
+ const trial=explorer.reaches.trial
+ trial.wings[0].solved=false
+ trial.lights.fill(false)
+ for(const expected of [[false,false,true],[true,false,true],[true,true,true]]){
+  trial.wings[0].solved=expected[0]
+  trial.lights.fill(expected[1])
+  stage.frame(explorer,0)
+  assert.deepEqual([0,1,2].map(j=>hall.getObjectByName('Seal gem '+j)
+   .material.color.getHex()===0x50ffe1),expected)
+  assert.equal(hall.userData.bars.visible,!expected.every(Boolean))
+ }
+ const shopper=new Game(undefined,stage.flowers,true)
+ for(const yaw of [-Math.PI/2,Math.PI/2]){
+  shopper.yaw=yaw
+  shopper.face=-yaw
+  for(const x of [13.9,14.5,16.5,18.9,20.5]){
+   shopper.pos.set(x,shopper.groundAt(x,-13),-13)
+   stage.frame(shopper,0)
+   assert.ok(hero.visible&&stage.camera.fov===53,'Walking past the Weaver should keep the town view')
+  }
+ }
  // Check both porch orientations, including the keyboard and drag limits.
  for(const house of [2,3]){
   const guest=new Game(undefined,stage.flowers,true)

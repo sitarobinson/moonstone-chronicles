@@ -284,7 +284,9 @@ export function treasureBlocked(x,z,r,feet,boxes=crates,ignore){
  }
  const surface=stepAt(x,z,r,boxes,feet,ignore)
  if(surface===tiles){
-  if(Math.abs(z-tiles.z)>tiles.d/2-.08||x<tiles.x-overhang+r)return true
+  // Only the rising slope toward the ridge is a barrier. The exposed
+  // eaves drop to the street once her feet clear the last tile.
+  if(z>tiles.z+tiles.d/2-.08)return true
   return feet<tileHeight(x,z)-.045
  }
  return !!surface&&feet<surfaceHeight(surface,x,z)-.035

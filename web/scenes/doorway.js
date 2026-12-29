@@ -13,6 +13,8 @@ export function doorway(renderer,createMonsters){
  const target=new WebGLRenderTarget(320,416)
  const glass=new MeshBasicMaterial({map:target.texture,fog:false})
  const view=new Scene(),eye=new PerspectiveCamera(54,320/416,.08,84)
+ const interior=new Color(0x211c37)
+ view.fog=new Fog(interior,18,36)
  const sun=new DirectionalLight(0xffead0,2.5)
  const actors=new Group(),pose=createMonsters(actors)
  const ambient=new HemisphereLight(0xe4eeff,0xffc6b9,2)
@@ -20,7 +22,18 @@ export function doorway(renderer,createMonsters){
  view.add(sun,ambient,actors)
  const corner=new Vector3(),matrix=new Matrix4(),frustum=new Frustum()
  let screen,previous,last=-1,angle=0,heading
- return (game,camera,current,dawn,village,sheet,daylight)=>{
+ function addScreen(portal){
+  const {z,y}=portal.userData.threshold
+  if(!portal.userData.view){
+   const plane=new Mesh(new PlaneGeometry(3.32,5.46-y),glass)
+   plane.name='Beyond the doorway'
+   plane.position.set(0,(5.46+y)/2,z+.012)
+   plane.visible=false
+   portal.add(plane)
+   portal.userData.view=plane
+  }
+ }
+ function draw(game,camera,current,dawn,village,sheet,daylight){
   if(screen){screen.visible=false;screen=null}
   const r=game.reaches,i=r.area
   if(camera.isOrthographicCamera||r.road||game.room>=0)return
@@ -39,44 +52,43 @@ export function doorway(renderer,createMonsters){
   const local=portal.worldToLocal(corner.copy(camera.position))
   if(local.z<=z)return
   const shift=MathUtils.clamp(local.x/(local.z-z),-.62,.62)
-  if(!portal.userData.view){
-   const plane=new Mesh(new PlaneGeometry(3.32,5.46-y),glass)
-   plane.name='Beyond the doorway'
-   plane.position.set(0,(5.46+y)/2,z+.012)
-   portal.add(plane)
-   portal.userData.view=plane
-  }
+  addScreen(portal)
   screen=portal.userData.view
   screen.updateWorldMatrix(false,false)
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   if(!frustum.intersectsObject(screen))return
   const room=inside?r.links[side]:0
   const outside=room<0
-  const source=outside?(i?sheet(i,false,-1,null):village):sheet(i,true,room,null)
+  const source=outside?(i?sheet(i,false,-1,null,true):village):sheet(i,true,room,null,true)
+  if(!source){screen.visible=false;return}
   screen.visible=true
   // Moving actors update at 15 fps. Stationary views only need a new
   // frame when the player changes the angle or the destination changes.
   if(previous===source.id&&side===heading&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
   previous=source.id;last=game.t;angle=shift;heading=side
   const night=outside?daylight.night:0
-  const sky=outside?horizon(new Color(),i,daylight):new Color(0x211c37)
+  const sky=outside?horizon(new Color(),i,daylight):interior
   view.background=sky
-  view.fog=new Fog(sky,outside?10:18,outside?42:36)
+  view.fog.color.copy(sky)
+  view.fog.near=outside?10:18
+  view.fog.far=outside?42:36
   sun.intensity=2.5-1.32*night
   sun.color.setHex(0xffead0).lerp(cool,night)
   ambient.intensity=2-.84*night
   ambient.color.setHex(0xe4eeff).lerp(cool,night)
   const x=outside&&!i?gate.x:0,h=outside?(i?i===3?14:0:gate.y):0
   const start=outside?entrance.z+.38:south?-8.8:7.82,forward=south?1:-1
-  // Flick and Flare guard opposite sides of the gallery.
-  eye.fov=room===1&&i===0?82:54
+  // Match the clear opening above each landing. Frame the floor and
+  // both sides of the destination, including the separated twin guards.
+  eye.aspect=3.32/(5.46-y)
+  eye.fov=outside?78:room===1&&i===0?100:room>=3?95:88
   eye.updateProjectionMatrix()
-  eye.position.set(x-forward*shift*1.3,h+2.7,start)
-  eye.lookAt(x+forward*shift*4,h+(south?1.48:room===2?2.69:1.37),start+forward*11)
+  eye.position.set(x-forward*shift*1.3,h+(outside?3.1:4.18),start)
+  eye.lookAt(x+forward*shift*4,h+(room===2?1.9:.75),start+forward*11)
   sun.position.set(-8,15,-forward*13)
   if(side%2){
    const dir=side===1?-1:1
-   eye.position.set(-dir*8.64,room>=3?4.5:2.7,-dir*shift*1.3)
+   eye.position.set(-dir*8.64,room>=3?5.1:4.18,-dir*shift*1.3)
    eye.lookAt(dir*2.2,room>=3?.46:1.45,dir*shift*4)
   }
   actors.visible=room===1||room===2
@@ -116,4 +128,18 @@ export function doorway(renderer,createMonsters){
    glass.visible=true
   }
  }
+ // Both render targets use linear colour. Start compiling the bridge
+ // materials or the view through a door during background scene loading.
+ draw.addScreen=addScreen
+ draw.prepare=(land,world,interior)=>{
+  if(!renderer.compile)return
+  const previous=renderer.getRenderTarget()
+  try{
+   renderer.setRenderTarget(target)
+   renderer.compile(land,eye,interior?view:world)
+  }finally{
+   renderer.setRenderTarget(previous)
+  }
+ }
+ return draw
 }

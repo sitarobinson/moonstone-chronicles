@@ -29,19 +29,15 @@ export function createEditor(stage,canvas,character,finish){
   const img=document.createElement('canvas')
   img.width=img.height=192
   const size=side*canvas.width/innerWidth
-  function capture(name,scale=1,offset=0){
-   const width=size*scale
+  function capture(name){
    const context=img.getContext('2d')
    context.imageSmoothingQuality='high'
-   context.drawImage(canvas,(canvas.width-width)/2,(canvas.height-width)/2+size*offset,width,width,0,0,192,192)
+   context.drawImage(canvas,(canvas.width-size)/2,(canvas.height-size)/2,size,size,0,0,192,192)
    style.setProperty(name,'url('+img.toDataURL()+')')
   }
+  // Use the same front-facing head and shoulders for every traveler.
   pose('badge',box)
   capture('--traveler-badge')
-  // Keep the closer face crop beside the hearts.
-  if(character.gender||character.hair||character.style||character.eyes||character.skin||character.cut||character.color){
-   capture('--badge',.75,.077)
-  }else style.removeProperty('--badge')
   pose('petBadge',box)
   capture('--toto-badge')
  }

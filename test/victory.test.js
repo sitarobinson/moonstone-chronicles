@@ -1,7 +1,7 @@
 import {returnSequence} from '../web/story/return.js'
 import {rescueSequence} from '../web/story/rescue.js'
 import assert from 'node:assert/strict'
-import {FogExp2,PerspectiveCamera,Scene} from 'three'
+import {Fog,PerspectiveCamera,Scene} from 'three'
 import {Game} from '../game.js'
 import {scene} from '../world.js'
 import {crossings} from '../web/gameplay/crossings.js'
@@ -10,7 +10,7 @@ import {victorySequence} from '../web/story/victory.js'
 import {previewRegion} from '../web/studio/previews.js'
 
 const world=new Scene(),camera=new PerspectiveCamera()
-world.fog=new FogExp2(0xffffff,.012)
+world.fog=new Fog(0xffffff,1,124)
 const update=createIslands(world)
 const title={style:{}},overlay={style:{setProperty(){}},querySelector:()=>title}
 

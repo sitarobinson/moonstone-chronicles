@@ -1,6 +1,6 @@
 import {
  BufferAttribute,Color,DoubleSide,DynamicDrawUsage,Float32BufferAttribute,Group,MathUtils,Mesh,
- MeshBasicMaterial,MeshStandardMaterial,PlaneGeometry,ShaderMaterial,Vector2
+ MeshBasicMaterial,MeshStandardMaterial,PlaneGeometry,ShaderMaterial,Sphere,Vector2
 } from 'three'
 
 const {sin,cos,sqrt,abs,max,min,exp,PI}=Math
@@ -63,11 +63,42 @@ function patch(root,cols,lines,mat){
  const p=geo.attributes.position
  p.setUsage(DynamicDrawUsage)
  const mesh=new Mesh(geo,mat)
- mesh.frustumCulled=false
+ // All expressions stay inside the head. A fixed local bound covers
+ // moving lids and lips without recomputing it on each blink.
+ geo.boundingSphere=new Sphere()
+ geo.boundingSphere.radius=.8
  root.add(mesh)
  return mesh
 }
-function skin(root,tone=0xffe8d3,{customSkin,male,freckles,shape:{rows,contour,noseY}}){
+// The same indices fit every villager's skin. Far away, take every
+// other grid line from the original surface, keeping the seam, normals,
+// expressions and UVs. Switch draw ranges without rebuilding GPU buffers.
+let skinGrid
+function distantSkin(mesh){
+ const geo=mesh.geometry,full=geo.index.count
+ if(!skinGrid){
+  const indices=new Uint16Array(full+full/4)
+  indices.set(geo.index.array)
+  const {widthSegments:w,heightSegments:h}=geo.parameters
+  const stride=w+1
+  let i=full
+  for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
+   const a=y*stride+x,b=a+2*stride
+   indices.set([a,b,a+2,b,b+2,a+2],i)
+   i+=6
+  }
+  skinGrid=new BufferAttribute(indices,1)
+ }
+ geo.setIndex(skinGrid)
+ geo.setDrawRange(0,full)
+ mesh.onBeforeRender=mesh.onBeforeShadow=(_,__,camera)=>{
+  const p=mesh.matrixWorld.elements,c=camera.matrixWorld.elements
+  const d2=(p[12]-c[12])**2+(p[13]-c[13])**2+(p[14]-c[14])**2
+  const far=camera.isPerspectiveCamera&&d2>(geo.drawRange.start?12:14)**2
+  geo.setDrawRange(far?full:0,far?full/4:full)
+ }
+}
+function skin(root,tone=0xffe8d3,{villager,customSkin,male,freckles,shape:{rows,contour,noseY}}){
  const material=new MeshStandardMaterial({vertexColors:true,roughness:.69,emissive:0x9b705b})
  // Scale the warm fill with the complexion, including in dim interiors.
  const tint=new Color(tone),warm=new Color(0xf89876),shadow=new Color(0xb45850)
@@ -129,10 +160,11 @@ function skin(root,tone=0xffe8d3,{customSkin,male,freckles,shape:{rows,contour,n
  geo.morphTargetsRelative=true
  geo.morphAttributes.position=[jaw,cheek].map(a=>new Float32BufferAttribute(a,3))
  mesh.updateMorphTargets()
+ if(villager)distantSkin(mesh)
  mesh.castShadow=mesh.receiveShadow=true
  return f=>{
   mesh.morphTargetInfluences[0]=f.part
-  mesh.morphTargetInfluences[1]=max(f.joy,f.smirk*.6,f.hurt)
+  mesh.morphTargetInfluences[1]=max(f.joy,f.hurt)
  }
 }
 
@@ -323,12 +355,11 @@ function eye(root,s,ink,brow,crease,irisColor,{older,male,shape:{depth}}){
  const pinch=stroke(root,ink,20)
  const rim=male?stroke(root,ink):null
  const lashes=patch(root,cols,3,ink).geometry.attributes.position
+ let blink,resolve,hurt,joy,alarm,curious
  return f=>{
   const shut=f.shut
   const open=1-shut
-  const lift=s>0?f.smirk:0
-  const low=s<0?f.smirk:0
-  const squeeze=f.resolve*.33+f.hurt*.45+low*.154+f.joy*.035
+  const squeeze=f.resolve*.33+f.hurt*.45+f.joy*.035
   const wide=.105*f.alarm-.035*f.curious
   const closedLash=(male?.02:.017)+.01*f.hurt
   function edge(u,top){
@@ -339,7 +370,7 @@ function eye(root,s,ink,brow,crease,irisColor,{older,male,shape:{depth}}){
    // Apply the same expression to each resting lid shape.
    const corner=male?-.074-.004*u:-.056-.021*u
    const upper=(male?.082+.006*u:.075+.017*u)+.075*(wide-squeeze)+.025*f.resolve*u
-   const lower=(male?-.098+.004*u:-.102+.022*u)+.008*f.joy+.012*low-.01*f.alarm
+   const lower=(male?-.098+.004*u:-.102+.022*u)+.008*f.joy-.01*f.alarm
    const offset=top?upper*arc**(male?.81:1.14):lower*arc**(male?.46:.84)
    return mix(seam,corner+offset,open)
   }
@@ -350,6 +381,12 @@ function eye(root,s,ink,brow,crease,irisColor,{older,male,shape:{depth}}){
   eye.visible=open>.021
   eye.material.uniforms.gaze.value.set(.30*f.lookX,.245*f.lookY)
   eye.material.uniforms.dilation.value=1+.078*f.joy-.089*f.alarm
+  // Gaze is a shader uniform. Only reshape the cornea and lashes when
+  // an actual change to the lids or brows requires new vertex positions.
+  if(blink===shut&&resolve===f.resolve&&hurt===f.hurt&&
+   joy===f.joy&&alarm===f.alarm&&curious===f.curious)return
+  blink=shut;resolve=f.resolve;hurt=f.hurt
+  joy=f.joy;alarm=f.alarm;curious=f.curious
   for(let i=0;i<=cols;i++){
    const {u,arc,reach,rise}=lashProfile[i]
    const x=s*(center+radius*u),hi=edge(u,true),lo=edge(u,false)
@@ -387,7 +424,7 @@ function eye(root,s,ink,brow,crease,irisColor,{older,male,shape:{depth}}){
   arch(t=>{
    const x=s*((male?.059+.208*t:.072+.174*t)-.021*f.hurt*(1-t))
    const base=(older?.121:male?.078:.109)+.022*sin(PI*(t+.04))+.006*t
-   const y=base+.026*f.alarm+.017*f.curious+.038*lift-.012*low
+   const y=base+.026*f.alarm
      +(.051*f.resolve-.02*f.alarm)*(t-.78)-.013*shut+f.hurt*(.024-.092*t-.023*sin(PI*t))
    const weight=male?((older?.019:.014)+.004*f.hurt)*(1.32-.96*t):(.005+.004*f.hurt)*(1.2-.52*t)
    return [x,y,depth(x,y)-(male?.008:.007),.0006+weight*sin(PI*t)**.64]
@@ -419,13 +456,13 @@ function mouth(root,{depth,noseY},tone=0xffe8d3){
  const p=lips.geometry.attributes.position
  const highlight=stroke(root,new MeshBasicMaterial({color:new Color(0xffccaa).multiplyScalar(new Color(tone).r),side:DoubleSide}),16)
  return f=>{
-  const {part,smirk,smile,width}=f
+  const {part,smile,width}=f
   const h=.005+(.111+.029*f.joy)*part
   const y0=noseY-.078+.025*part-.006*smile
   mat.uniforms.open.value=smoothstep(part,0,.19)
   mat.uniforms.joy.value=f.joy
   mat.uniforms.hurt.value=f.hurt
-  const join=u=>y0+.032*smile*u*u+.024*smirk*max(0,u)**2-.006*smirk*min(0,u)**2+.007*f.hurt*sin(4*u)
+  const join=u=>y0+.032*smile*u*u+.007*f.hurt*sin(4*u)
   function z(x,y){
    return depth(x,y+.018*part*(1-smoothstep(y,-.376,-.19)))-.0045
   }

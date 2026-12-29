@@ -1,5 +1,5 @@
 import {
- Color,DataTexture,DataUtils,DirectionalLight,EquirectangularReflectionMapping,FogExp2,
+ Color,DataTexture,DataUtils,DirectionalLight,EquirectangularReflectionMapping,Fog,
  HalfFloatType,HemisphereLight,LinearFilter,MathUtils,RGBAFormat,Vector3
 } from 'three'
 import {farBank,landing} from '../gameplay/reaches.js'
@@ -62,7 +62,7 @@ export function horizon(out,area,{night,gold},road,z){
 
 export function light(scene,renderer,studio=false){
  if(studio)scene.background=new Color(0xc5c4d3)
- else scene.fog=new FogExp2(0xbedff3,.0125)
+ else scene.fog=new Fog(0xbedff3,1,124)
  const sky=studio?null:skydome(),u=sky?.material.uniforms
  if(sky)scene.add(sky)
  const sun=new DirectionalLight(0xffe5c2,2.84)
@@ -85,10 +85,15 @@ export function light(scene,renderer,studio=false){
  }
  const scratch=new Color(),key=new Vector3(),fill=new Vector3(),directional=new Vector3()
  let last
- return (cam,g,shadowCenter=null,state)=>{
+ return (cam,g,shadowCenter=null,state,reuseShadow=false)=>{
   // The editor and studio keep a neutral backdrop. Temple chambers have
   // their own light, while the outdoor view in their door follows the sky.
   const r=g.reaches,temple=!studio&&r.temple
+  // Refresh on sky changes, jumps and transitions. Elsewhere
+  // the projection moves with the player and must be current every frame.
+  const street=reuseShadow&&!studio&&!r.active&&g.room<0&&g.laneRoom<0&&!g.jump&&
+   !g.porchSeat&&!shadowCenter&&!cam.userData.cutTemple&&state===last
+  sun.shadow.autoUpdate=!street
   if(shadowCenter)sun.target.position.copy(shadowCenter)
   else sun.target.position.set(0,0,0)
   if(sky)sky.visible=!temple

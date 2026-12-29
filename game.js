@@ -1,8 +1,8 @@
 import {chests,well,roof,tiles,surfaceHeight,onRoof,crates,cratePrompt,handleCrate,moveDelivery,releaseDelivery,hoist,stepAt,treasureBlocked} from './web/gameplay/sunstones.js'
-import {scatterCoins} from './web/gameplay/coins.js'
+import {coinSpace,crossesCoin,scatterCoins} from './web/gameplay/coins.js'
 // Sunvale simulation in metres. The renderer reads this state but owns all meshes.
 import {Vector3,MathUtils} from 'three'
-import {totoBed,clockSite,lampLift,stairCorners,sites,height,floor,world,pickupDuration,grove,lane,laneX,yard,laneDoors,lotDepth,lotPoint} from './web/gameplay/sites.js'
+import {totoBed,clockSite,lampLift,stairCorners,sites,height,floor,world,pickupDuration,grove,cottageTrees,lane,laneX,yard,laneDoors,lotDepth,lotPoint} from './web/gameplay/sites.js'
 import {positionAt,circuit,warningLead,breathLength,pulseTravel,pulseWindup,swingTime,protectionCooldown} from './web/gameplay/patrol.js'
 import {Reaches,origin,gate,shrine,summit,boundary,sanctuarySize,entrance,keeps,guardians} from './web/gameplay/reaches.js'
 import {neighbors,tendGarden,bringCanInside,cabinet,shelfTrip,gardenCycle,potionReady,shelfTime,shelfSize,delivery,bakeCycle,harvest,harvestCycle,orchardCycle,fruitTrees,treeSide,fruitBushes} from './web/gameplay/neighbors.js'
@@ -26,6 +26,7 @@ export const lampSites=[[-6.2,9.5,1],[6.2,8.1,-1],[-6.2,-1.5,1],[6.2,-1.5,-1],[-
 // head-width at leaning trunks, plus Bram's low boughs and berry bushes.
 const props=[
  ...grove.map(([x,z])=>[x,z,1.44]),
+ ...cottageTrees.map(([x,z])=>[x,z,1.44,true]),
  ...fruitTrees.map(([x,z])=>[x,z,1.29]),
  ...fruitTrees.map(([x,z])=>[x-.21*treeSide(z),z-.81*treeSide(z),.93]),
  ...fruitBushes.map(([x,z])=>[x,z,.91]),
@@ -202,6 +203,7 @@ export class Game{
   this.home.moved=true
   this.event('loot','Your cottage is ready on the west lane!',8)
  }
+ get cottageStarted(){return this.home.moved||!!this.home.readyAt}
  get laneRoom(){
   if(this.reaches.active)return -1
   const i=laneRoom(this.pos.x,this.pos.z)
@@ -261,7 +263,7 @@ export class Game{
   const lot=laneRoom(x,z)
   if(lot>=0&&(lot!==1||this.home.moved))return lotFloor(lot)
   const porch=porchAt(x,z)
-  if(porch>0&&(porch!==1||this.home.moved))return lotFloor(porch)
+  if(porch>0&&(porch!==1||this.cottageStarted))return lotFloor(porch)
   if(this.reaches.area===3&&!this.reaches.temple)return summit(z)
   const y=ground(x,z)
   if(!this.upstairs||this.room!==4)return y
@@ -619,9 +621,12 @@ export class Game{
   if(onRoof(x,z,feet,r))return false
   if(abs(x-clockSite.x)<2.26+r&&abs(z-clockSite.z)<2.24+r)return true
   if(laneBlocked(this,x,z,r,camera))return true
-  for(const [index,[a,b,size]] of this.obstacles.entries()){
+  // Both movement and camera sweeps probe this list many times a frame.
+  for(let index=0;index<this.obstacles.length;index++){
+   const prop=this.obstacles[index]
+   if(prop[3]&&this.cottageStarted)continue
    if(this.closed&&index>=props.length&&index!==props.length+4)continue
-   if((x-a)**2+(z-b)**2<(size+r-.29)**2)return true
+   if((x-prop[0])**2+(z-prop[1])**2<(prop[2]+r-.29)**2)return true
   }
   for(let i=0;i<homes.length;i++){
    const h=homes[i],a=h.u(x,z),b=h.v(x,z),u=abs(a)
@@ -654,7 +659,9 @@ export class Game{
   const keeper=shop>=0&&(!this.closed||shop===4)?this.neighbors.find(person=>person.room===shop):null
   const combat=p===this.pos&&this.reaches.active
   const feet=p===this.pos?p.y:-Infinity
-  const free=(x,z)=>!this.solid(x,z,r,false,feet)&&(!combat||!this.reaches.occupied(p,x,z))&&(!keeper||
+  const coins=p===this.pet&&!this.upstairs?this.pickups:null
+  const free=(x,z)=>!this.solid(x,z,r,false,feet)&&(!coins||!crossesCoin(coins,p,x,z))&&
+   (!combat||!this.reaches.occupied(p,x,z))&&(!keeper||
    hypot(x-keeper.x,z-keeper.z)>=Math.min(shopDistance,distance(p,keeper)))
   const n=1+Math.floor(hypot(dx,dz)/.075)
   dx/=n
@@ -765,7 +772,8 @@ export class Game{
   const gap=hypot(dx,dz)
   // If a trunk or lamp cuts across the recall route, take the nearest
   // tangent. A straight pursuit can otherwise wedge him against the trunk.
-  if(!scent&&dogRoom<0&&inside<0)for(const [a,b,size] of this.petObstacles){
+  if(!scent&&dogRoom<0&&inside<0)for(const [a,b,size,onLot] of this.petObstacles){
+   if(onLot&&this.cottageStarted)continue
    const u=fromX-a,v=fromZ-b,d=hypot(u,v),r=size-.08
    if(d>r+.6||u*dx+v*dz>=0||hypot(x-a,z-b)<r)continue
    const cross=u*dz-v*dx
@@ -774,6 +782,25 @@ export class Game{
    const inward=Math.sqrt(1-turn*turn)
    dx=gap*(-u*inward-v*turn)/d
    dz=gap*(-v*inward+u*turn)/d
+   break
+  }
+  // Aim along the nearest tangent before touching a coin. If the
+  // shoulder position is occupied, wait on the near side until it clears.
+  if(!this.upstairs)for(const coin of this.pickups){
+   if(coin.taken)continue
+   const u=fromX-coin.x,v=fromZ-coin.z,d=hypot(u,v)
+   if(d>coinSpace+1.18||d<.001||u*dx+v*dz>=0)continue
+   const cross=u*dz-v*dx
+   if(abs(cross)>coinSpace*gap)continue
+   if(hypot(x-coin.x,z-coin.z)<coinSpace){
+    dx=u*(coinSpace+.04-d)/d
+    dz=v*(coinSpace+.04-d)/d
+   }else{
+    const turn=Math.min(1,(coinSpace+.035)/d)*(cross<0?-1:1)
+    const inward=Math.sqrt(1-turn*turn)
+    dx=gap*(-u*inward-v*turn)/d
+    dz=gap*(-v*inward+u*turn)/d
+   }
    break
   }
   const pace=scent?2.3*MathUtils.smoothstep(this.t-scent.started,0,.21):13

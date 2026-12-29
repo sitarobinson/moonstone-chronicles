@@ -5,7 +5,8 @@ import {lane,ranchWidth as w,ranchDepth as d,floor} from '../../gameplay/sites.j
 import {partitions,passages} from '../../gameplay/lane.js'
 import {frostblade} from '../../characters/heroes.js'
 import {batch} from '../../rendering/batch.js'
-import {veranda} from './veranda.js'
+import {backyard} from './backyard.js'
+import {porchDeck,veranda} from './veranda.js'
 import {bevel,entryDoor} from './homes.js'
 import {roof,gable,foundation,entrance,chimney,brace,ivy,window,lintel,hoop} from './cottageExterior.js'
 
@@ -112,14 +113,12 @@ export function ranch(i){
   if(s<0)facade.rotation.y=pi
   foundation(facade,w,s>0,id)
   box(facade,beam,0,3.671,.08,2*w+.18,.198,.247)
-  if(s<0)box(facade,plaster,0,1.89,0,2*w,ceiling,.19)
+  if(s<0)box(facade,plaster,0,1.89,0,1.8,ceiling,.19)
   else box(facade,plaster,0,3.39,0,1.8,.78,.19)
   for(const sign of [-1,1]){
-   if(s>0){
-    for(const [x,y,width,h] of [[2.555,1.89,3.31,ceiling],[6.455,1.89,1.49,ceiling],[4.96,.48,1.5,.96],[4.96,3.275,1.5,1.01]])
-     box(facade,plaster,x*sign,y,0,width,h,.19)
-    window(facade,sign*4.96,0,0,c,id)
-   }
+   for(const [x,y,width,h] of [[2.555,1.89,3.31,ceiling],[6.455,1.89,1.49,ceiling],[4.96,.48,1.5,.96],[4.96,3.275,1.5,1.01]])
+    box(facade,plaster,x*sign,y,0,width,h,.19)
+   window(facade,sign*4.96,0,0,c,id)
    for(const x of [3.31,7.13]){
     box(facade,beam,sign*x,2.137,.091,.197,3.19,.21)
     brace(facade,oak,[sign*x,2.76,.126],[sign*(x-.83),3.64,.126],.133)
@@ -141,6 +140,7 @@ export function ranch(i){
  chimney(group(root,i===3?-7.74:3.02,-.25,.81),1)
  for(const x of i===2?[-3.84,3.84]:[0])dormer(root,x,c)
  porch(root,i,c)
+ backyard(root,i,c)
  rooms(root,c)
  return {root,door:entryDoor('Ranch'+i,c,d)}
 }
@@ -170,6 +170,8 @@ export function trophy(){
 
 export function constructionSite(){
  const g=lot(1)
+ g.name='Cottage construction'
+ porchDeck(g)
  box(g,0x988474,0,-.245,0,2*w,.464,2*d)
  for(let j=-4;j<=4;j++){
   const x=j*1.75

@@ -74,12 +74,13 @@ export function sceneCache(build:Build,release:(land:Group)=>void){
    pinned.clear()
    for(const land of ready.values())land.visible=false
   },
+  has(place:Place){return ready.has(sceneKey(place))},
   visit(place:Place){
    const key=sceneKey(place)
    pinned.add(key)
    if(!ready.has(key)){
     const job=pending?.key===key?pending:start(place)
-    while(!advance(job)){} // Required by the current camera or a doorway.
+    while(!advance(job)){} // Only a physical visit can force completion.
    }
    const land=ready.get(key)!
    ready.delete(key)

@@ -87,7 +87,29 @@ export async function renderTrack(id,yieldToGame,restored=false){
  return {left,right,rate}
 }
 
-export function musicPlayer(ctx,master){
+// Transfer the channels once, without copying a whole arrangement through
+// the animation loop. Keep the sliced path for browsers that block workers.
+async function mix(track,restored,MusicWorker){
+ if(MusicWorker){
+  let worker
+  try{
+   worker=new MusicWorker()
+   return await new Promise((resolve,reject)=>{
+    worker.onmessage=event=>resolve(event.data)
+    worker.onerror=event=>{event.preventDefault();reject(event.error)}
+    worker.onmessageerror=reject
+    worker.postMessage({track,restored})
+   })
+  }catch{
+   // Some offline browsers disallow blob workers.
+  }finally{
+   worker?.terminate()
+  }
+ }
+ return renderTrack(track,()=>new Promise(resolve=>setTimeout(resolve,0)),restored)
+}
+
+export function musicPlayer(ctx,master,MusicWorker){
  const bus=ctx.createGain()
  bus.connect(master)
  const cache=new Map()
@@ -105,7 +127,7 @@ export function musicPlayer(ctx,master){
   if(track<0){retire();return}
   if(current?.id===id)return
   if(!cache.has(id)){
-   cache.set(id,renderTrack(track,()=>new Promise(resolve=>setTimeout(resolve,0)),restored).then(({left,right,rate})=>{
+   cache.set(id,mix(track,restored,MusicWorker).then(({left,right,rate})=>{
     const buffer=ctx.createBuffer(2,left.length,rate)
     buffer.copyToChannel(left,0)
     buffer.copyToChannel(right,1)

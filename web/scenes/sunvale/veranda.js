@@ -101,8 +101,9 @@ function tea(g,c){
  orb(g,gold,0,1.238,-.108,.048)
 }
 
-export function veranda(root,i){
- const g=group(root,0,0,ranchDepth),side=seatSide(i),[trim,tint,c]=roofs[i]
+// Lay the deck with the frame so the paving ends at the same board in both stages.
+export function porchDeck(root){
+ const g=group(root,0,0,ranchDepth)
  const w=porchWidth,d=porchDepth
  box(g,beam,0,-.182,d/2,2*w,.18,d)
  for(let j=0;j<10;j++){
@@ -112,6 +113,12 @@ export function veranda(root,i){
  }
  box(g,oak,0,-.091,d,2*w,.19,.069)
  box(g,honey,0,-.022,d+.02,2*w,.044,.062)
+ return g
+}
+
+export function veranda(root,i){
+ const g=porchDeck(root),side=seatSide(i),[trim,tint,c]=roofs[i]
+ const w=porchWidth,d=porchDepth
  // A woven mat marks the unobstructed route from the lane to the door.
  for(const [y,width,depth,color] of [[.017,1.63,.895,trim],[.03,1.53,.79,cream],[.039,1.45,.715,c]])
   box(g,color,0,y,.919,width,.015,depth)

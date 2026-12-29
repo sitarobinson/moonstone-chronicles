@@ -126,7 +126,6 @@ export function previewRegion(game,params){
      game.yaw=Math.PI
      game.face=-game.yaw
      game.pos.z=2.41
-     game.pos.x-=1.83
     }
     game.pet.copy(game.pos)
     game.pet.x+=1
@@ -167,19 +166,21 @@ export function previewVillage(game,params,stage,hud){
   stage.frame(game,0)
   hud()
  }else if(params.has('lane')&&!game.reaches.active){
-  const side=params.get('lane')
-  const x=side==='east'?laneX:side==='west'?-laneX:0,z=x?20:14
+  const side=params.get('lane'),west=side==='west'
+  // Keep the west lot and its junction in view throughout construction.
+  const x=side==='east'?laneX:west?-laneX:0,z=west?lane[1][1]+3:x?20:14
   game.pos.set(x,game.groundAt(x,z),z)
   game.pet.copy(game.pos)
   game.pet.x+=1.4
-  game.yaw=x?Math.sign(x)*.2:Math.PI
+  game.yaw=west?-.88:x?.2:Math.PI
   game.face=-game.yaw
-  game.pitch=x?.12:-.08
+  game.pitch=west?.58:x?.12:-.08
   stage.frame(game,0)
   hud()
  }else if(!game.reaches.active&&(params.has('house')||shop===6||(shop<0&&!meet&&(params.has('home')||params.has('building'))))){
   const i=shop===6?0:params.has('house')?params.get('house')==='otis'?3:2:1
   const views=new Map([
+   ['backyard',[-1.55,-8.92,1.29]],
    ['porch',[2.04*seatSide(i),11,.38*seatSide(i)]],
    ['living',[-.69,.51,-2.106]],['kitchen',[1.08,1.92,1.63]],['bedroom',[-4.41,-.26,-.23]],
    ['bath',[-1.45,-.5,0]],['laundry',[1.45,-.75,0]],['kit',[4.48,-.24,.27]]
@@ -193,7 +194,7 @@ export function previewVillage(game,params,stage,hud){
   game.pet.copy(game.pos)
   game.pet.z+=1.1
   game.yaw=yaw-lane[i][2]
-  game.pitch=i&&v>5&&params.get('room')!=='porch'?-.09:.105
+  game.pitch=v< -5?.57:i&&v>5&&params.get('room')!=='porch'?-.09:.105
   game.face=-game.yaw
   if(!i||v>3&&v<5)game.laneDoors[i]=1
   if(sit){

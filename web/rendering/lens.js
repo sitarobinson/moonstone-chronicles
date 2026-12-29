@@ -1,6 +1,6 @@
 import {
  DepthTexture,HalfFloatType,LinearMipmapLinearFilter,Mesh,OrthographicCamera,PlaneGeometry,Scene,
- ShaderMaterial,UnsignedByteType,UnsignedIntType,Vector2,WebGLRenderTarget
+ RGBFormat,RGBAFormat,ShaderMaterial,UnsignedByteType,UnsignedInt101111Type,UnsignedIntType,Vector2,WebGLRenderTarget
 } from 'three'
 
 // Multisampled color and depth, followed by a single full-screen pass.
@@ -8,10 +8,17 @@ import {
 // at every canvas size. Keep a simple rendering path for older GPUs.
 export function lens(renderer,scene,camera){
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
+ // The final pass only reads RGB. A packed HDR buffer halves the colour
+ // traffic for both the multisample resolve and the bloom mip chain.
+ const samples=hdr?Math.min(4,renderer.capabilities.maxSamples):0
+ const context=hdr&&renderer.getContext()
+ const packed=hdr&&context.getInternalformatParameter?.(
+  context.RENDERBUFFER,context.R11F_G11F_B10F,context.SAMPLES
+ )?.includes(samples)
  const depth=new DepthTexture(1,1,UnsignedIntType)
  const target=new WebGLRenderTarget(1,1,{
-  samples:hdr?Math.min(4,renderer.capabilities.maxSamples):0,
-  type:hdr?HalfFloatType:UnsignedByteType,depthTexture:depth,
+  samples,format:packed?RGBFormat:RGBAFormat,
+  type:packed?UnsignedInt101111Type:hdr?HalfFloatType:UnsignedByteType,depthTexture:depth,
   generateMipmaps:true,minFilter:LinearMipmapLinearFilter
  })
  const screen=new Scene(),ortho=new OrthographicCamera(-1,1,1,-1,0,1)
@@ -61,11 +68,10 @@ export function lens(renderer,scene,camera){
    float blur=overhead?0.:mix(.21*smoothstep(18.,39.,z),smoothstep(1.25,7.,z-focal),portrait);
    vec3 bloom=vec3(0.);
    vec3 b=vec3(0.);
+   float lod=log2(max(1.,(.0018+.004*blur)/pixel.y));
    for(int j=0;j<8;j++){
     direction=mat2(-.73737,.67549,-.67549,-.73737)*direction;
     vec2 off=unit*direction*sqrt((float(j)+.5)/8.)*(.002+.007*blur);
-    // Wider blur circles integrate progressively larger pixel footprints.
-    float lod=log2(max(1.,(.0018+.004*blur)/pixel.y));
     vec3 q=textureLod(rgb,v+off,lod).rgb;
     b+=q;
     bloom+=max(q-1.08,vec3(0.));
@@ -82,7 +88,7 @@ export function lens(renderer,scene,camera){
   }`
  })
  screen.add(new Mesh(new PlaneGeometry(2,2),fx))
- let enabled=true
+ let enabled=true,prepared=false
  return (portrait,focal,view=camera,source=scene)=>{
   if(enabled){
    const {width:w,height:h}=renderer.domElement
@@ -100,6 +106,16 @@ export function lens(renderer,scene,camera){
    renderer.setRenderTarget(target)
    const gl=renderer.getContext()
    if(resized&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)enabled=false
+   if(enabled&&!prepared&&source===scene){
+    // Warm hidden effects with the same colour target and lights as play.
+    // In particular Pip's scoring marks and steam first appear 20 and
+    // 38 seconds into her routine, even when viewed from the street.
+    renderer.compile?.(source,view)
+    // Three defers program introspection until the first uniform lookup.
+    // Finish that synchronous driver query before the loading screen drops.
+    for(const program of renderer.info?.programs??[])program.getUniforms()
+    prepared=true
+   }
    if(enabled)renderer.render(source,view)
    renderer.setRenderTarget(null)
    if(enabled)renderer.render(screen,ortho)

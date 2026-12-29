@@ -6,13 +6,13 @@ export {regions,temples,guardians,sparks,rivals,galleries,locations}
 import {Vector3,MathUtils} from 'three'
 import {pulseTravel} from './patrol.js'
 import {crossings,onCrossing,seedBeds,landingZ,gateShrubs} from './crossings.js'
-import {height} from './sites.js'
+import {height,villageSide} from './sites.js'
 
 // Separate map sheets keep village interiors and the dragon patrol intact.
 export const origin=400
 export const guardianScale=2.32,guardianHeight=3.33
 // Keep the rendered curtain wall, gate posts and movement bounds aligned.
-export const boundary={side:38,north:-22,south:35,depth:.4,opening:1.47}
+export const boundary={side:villageSide,north:-22,south:35,depth:.4,opening:1.47}
 export const gate=new Vector3(0,height(0,boundary.north),boundary.north)
 export const local=(x,z)=>new Vector3(origin+x,0,z)
 // The three onward trails have their own openings in the north boundary.
@@ -424,8 +424,21 @@ export class Reaches{
  crossDoor(g,side){
   if(!this.openSide(side))return
   const room=this.links[side]
-  if(room===-1)return this.travel(g,this.area,{north:true})
-  const yaw=g.yaw
+  const {yaw,pitch}=g
+  if(room===-1){
+   // The hall and the town share a heading. Keep movement camera-relative
+   // even when the player backs out or crosses the threshold at an angle.
+   const {face,moving,pace}=g
+   this.travel(g,this.area,{north:true})
+   g.yaw=yaw
+   g.pitch=pitch
+   if(moving){
+    g.face=face
+    g.moving=true
+    g.pace=pace
+   }
+   return
+  }
   this.travel(g,this.area,{temple:true,room,north:side===2})
   if(side%2){
    g.pos.set(shrine+(side===1?6:-6),0,0)

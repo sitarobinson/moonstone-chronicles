@@ -2,7 +2,7 @@ import {puzzleRoom,sealCrest} from './puzzleRoom.js'
 import {pool,droplets,dropMaterial} from '../rendering/water.js'
 import {
  AdditiveBlending,BufferGeometry,DataTexture,DoubleSide,
- Float32BufferAttribute,Fog,LineSegments,MathUtils,MeshBasicMaterial,MeshStandardMaterial,PlaneGeometry,Points,
+ Float32BufferAttribute,LineSegments,MathUtils,MeshBasicMaterial,MeshStandardMaterial,PlaneGeometry,Points,
  PointsMaterial,ShaderMaterial,TorusGeometry,QuadraticBezierCurve3,TubeGeometry,Vector2,Vector3
 } from 'three'
 import {sceneCache,releaseScene} from '../rendering/streaming.ts'
@@ -12,7 +12,7 @@ import {basin,forest,shores,lagoon,lilyPad,bromeliad,passRidges,undergrowth,ridg
 import {height} from '../gameplay/sites.js'
 import {borders} from '../rendering/trailCamera.js'
 import {hiddenStar,createCoins} from './treasures.js'
-import {stairs,chamber as buildChamber,grille} from './dungeon.js'
+import {stairs,buildChamber,grille} from './dungeon.js'
 import {doorway} from './doorway.js'
 import {paint,bake,lamp,moon,fire,star} from './materials.js'
 import {moonstone} from './moonstone.js'
@@ -362,9 +362,9 @@ function fountain(p,time,x,z){
  })
 }
 
-function temple(p,i,chamber,time){
+function* temple(p,i,chamber,time){
  const [base,trim]=palettes[i]
- const walls=buildChamber(p,i,chamber)
+ const walls=yield* buildChamber(p,i,chamber)
  if(i===3&&chamber===2){
   cyl(p,night,0,.41,altar.z,.78,1.02,.82,12)
   cyl(p,gold,0,.85,altar.z,.88,.88,.13,12)
@@ -407,11 +407,15 @@ function temple(p,i,chamber,time){
   }
  }
  bake(p)
+ yield
  if(i===2&&chamber===0){
   const v=stations[i][1]
   fountain(p,time,v.x-shrine,v.z)
  }
- walls.forEach(bake)
+ for(const wall of walls){
+  yield
+  bake(wall)
+ }
  p.add(...walls)
  p.userData.walls=walls
  if(chamber<2)p.userData.bars=bake(grille(walls[0],i,innerGate.z))
@@ -456,6 +460,8 @@ export function createIslands(scene,village=group(scene),renderer){
  const throughDoor=doorway(renderer,createMonsters)
  villageWall(village)
  const dawn=sanctuary(village,0,...gate)
+ dawn.building.name='Sunvale temple'
+ throughDoor.addScreen?.(dawn.building)
  dawn.openGate=trailGate(village,0)
  const root=group(scene)
  root.visible=false
@@ -523,14 +529,24 @@ export function createIslands(scene,village=group(scene),renderer){
  const dust=new Points(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(motes,3)),new PointsMaterial({color:0xffeb8c,size:.32,map:halo,transparent:true,depthWrite:false,blending:AdditiveBlending}))
  const rain=orchidRain(time)
  root.add(dust,rain)
- const normalFog=scene.fog,density=normalFog.density
- const mist=new Fog(0,8,17)
+ // Changing Three's fog class changes the shader variant for every
+ // visible surface. Keep a single program and vary only the distances.
+ const mist=scene.fog
  function* build(place,land){
   const {area,kind}=place
-  if(kind==='temple')return temple(land,area,place.room,time)
+  if(kind==='temple'){
+   yield* temple(land,area,place.room,time)
+   yield
+   throughDoor.prepare?.(land,scene,true)
+   return
+  }
   if(kind==='trail')land.userData=yield* crossingScene(land,area,time)
   else land.userData=yield* garden(land,area,time,puppy,area===2?patrolCenters:null)
   land.traverse(m=>{if(m.material===paint)m.material=vegetation})
+  if(kind==='trail'){
+   yield
+   throughDoor.prepare?.(land,scene,false)
+  }
   if(area===2&&kind==='region'){
    land.userData.jungle=true
    for(const {model} of land.userData.trees){
@@ -539,8 +555,15 @@ export function createIslands(scene,village=group(scene),renderer){
   }
  }
  const sheets=sceneCache(build,land=>releaseScene(land,sharedPrimitives))
- function sheet(area,inside,chamber,road){
+ let firstView=true
+ let preview
+ function sheet(area,inside,chamber,road,peek=false){
   const place=road?{kind:'trail',area}:inside?{kind:'temple',area,room:chamber}:{kind:'region',area}
+  // A glance through a doorway must never synchronously build a room.
+  if(peek&&!sheets.has(place)){
+   preview=place
+   return null
+  }
   const land=sheets.visit(place)
   if(!land.parent)root.add(land)
   return land
@@ -556,11 +579,15 @@ export function createIslands(scene,village=group(scene),renderer){
    const side=Math.abs(Math.sin(g.yaw))>.71?(Math.sin(g.yaw)<0?1:3):Math.cos(g.yaw)<0?2:0
    const room=r.links[side]
    if(room!==null&&room>=0&&r.openSide(side))return {kind:'temple',area,room}
-  }else if(g.pos.z<4){
-   if(g.passage&&Math.abs(g.pos.x-(area?entrance.x:gate.x))<8)
+  }else{
+   // The next bridge comes into view at z = -2, even on the route to
+   // the temple. Start it while the party is still walking through town.
+   const bridge={kind:'trail',area}
+   if(g.pos.z<14&&r.trailOpen&&!sheets.has(bridge))return bridge
+   if(g.pos.z<8&&g.passage&&Math.abs(g.pos.x-(area?entrance.x:gate.x))<8)
     return {kind:'temple',area,room:0}
-   if(r.trailOpen)return {kind:'trail',area}
-  }else if(area)return {kind:'trail',area:area-1}
+   if(area&&g.pos.z>=4)return {kind:'trail',area:area-1}
+  }
  }
  // Both surfaces are in view at a town's southern entrance.
  update.prepareTravel=area=>!area||sheets.prepare([{kind:'region',area},{kind:'trail',area:area-1}])
@@ -570,6 +597,13 @@ export function createIslands(scene,village=group(scene),renderer){
  function update(g,camera,story,sky){
   sheets.begin()
   const r=g.reaches,t=g.t,i=r.area,route=g.passage
+  // A resumed adventure can already have both gates open. Include those
+  // two views in the initial shader warmup, without loading locked areas.
+  if(firstView&&renderer?.compile&&!r.active){
+   if(r.trailOpen)sheet(0,false,-1,true)
+   if(route)sheet(0,true,0,null)
+  }
+  firstView=false
   time.value=t
   puppy.value.copy(g.pet);puppy.value.x-=origin
   // Ferns react to each live patrol in the same local space as the terrain.
@@ -589,8 +623,8 @@ export function createIslands(scene,village=group(scene),renderer){
    star.position.y=.095*sin(t*2.4)
    star.rotation.set(0,.32*sin(t*1.9),.095*sin(t*2.4))
   })
-  scene.fog=normalFog
-  normalFog.density=r.temple?.017:density
+  mist.near=1
+  mist.far=r.temple?94:124
   const sunvale=!r.active&&r.trailOpen&&g.pos.distanceTo(r.trailhead)<15
   if((r.trail||sunvale)&&!camera.isOrthographicCamera){
    // Keep the visible radius centred on the party as the camera pulls back.
@@ -600,14 +634,16 @@ export function createIslands(scene,village=group(scene),renderer){
    mist.near=depth+1+4*opening
    mist.far=depth+15+6*opening
    if(sunvale){
-    mist.far+=95*MathUtils.smoothstep(g.pos.distanceTo(r.trailhead),2,15)
+    const clear=MathUtils.smoothstep(g.pos.distanceTo(r.trailhead),2,15)
+    mist.near=MathUtils.lerp(mist.near,1,clear)
+    mist.far=MathUtils.lerp(mist.far,124,clear)
    }
-   scene.fog=mist
   }
   const current=r.active?sheet(i,r.temple,r.chamber,r.road):null
   const walking=!story&&!camera.isOrthographicCamera&&!r.temple
   const marshView=walking&&r.road&&i===0&&g.pos.z>4
   village.visible=!r.active||marshView
+  dawn.building.visible=r.active||!walking||!camera.userData.cutTemple
   village.position.set(0,0,0)
   if(marshView)village.position.sub(trailOffsets[0])
   function show(land,x,y,z){
@@ -693,11 +729,14 @@ export function createIslands(scene,village=group(scene),renderer){
    const {bars,clues}=current.userData
    if(bars)bars.visible=!r.onward
    clues?.(r.trial,t)
-   current.userData.walls.forEach((wall,j)=>wall.visible=camera.isOrthographicCamera||sides[j]<9.6)
+   // Only a scripted shot can put the lens outside the room.
+   current.userData.walls.forEach((wall,j)=>wall.visible=!story||sides[j]<9.6)
   }
+  preview=undefined
   throughDoor(g,camera,current,dawn,village,sheet,sky)
   if(story)sheets.finish(story.next,4)
-  else sheets.finish(upcoming(g),r.active?3:0)
+  // The temple and the first trail share the same approach in Sunvale.
+  else sheets.finish(preview??upcoming(g),r.active?3:r.trailOpen?2:1)
   if(!r.active)return
   const climate=r.road?i+1:i
   rain.visible=i===2&&!r.road&&!r.temple&&!camera.isOrthographicCamera
