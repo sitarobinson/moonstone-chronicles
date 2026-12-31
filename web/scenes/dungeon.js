@@ -1,7 +1,10 @@
-import {Color,ExtrudeGeometry,Group,MeshBasicMaterial,Shape,ShapeGeometry} from 'three'
+import {ExtrudeGeometry,Group,MeshBasicMaterial,Shape,ShapeGeometry} from 'three'
 import {box,cyl,group,limb,mesh,orb} from '../../world.js'
 import {altar} from '../gameplay/reaches.js'
 import {door,innerGate,layout} from '../gameplay/temples.js'
+import {dawnRoom} from '../rendering/dawn.js'
+import {dawnInlay,flagstones} from './templeFloor.js'
+import {cornice,dawnAlcove,dawnWall} from './dawnHall.js'
 
 const {PI,sin,cos}=Math
 const brass=0xe7a756,ink=0x261d36
@@ -18,24 +21,10 @@ const finishes=[
 function carve(shape,depth,bevel=.026){
  return new ExtrudeGeometry(shape,{depth,bevelThickness:bevel,bevelSize:bevel,bevelSegments:1,curveSegments:12})
 }
-const flag=new Shape()
-for(let k=0;k<8;k++){
- const a=(.5+Math.floor(k/2))*PI/2+(k%2?1:-1)*.084
- const x=1.039*cos(a),y=1.039*sin(a)
- if(k)flag.lineTo(x,y)
- else flag.moveTo(x,y)
-}
-const tile=carve(flag,.084)
 function floor(p,i,room){
- const {floor,rock,stone}=finishes[i]
- box(p,rock,0,-.18,0,20,.27,20)
- const shades=Array.from({length:8},(_,k)=>new Color(floor).multiplyScalar(.83+k*.044))
- for(let x=-6;x<6;x++)for(let z=-6;z<6;z++){
-  const n=(x*43+z*31+x*z*7+2352)%8
-  const slab=mesh(p,tile,shades[n],(x+.5)*5/3,-.11,(z+.5)*5/3)
-  slab.rotation.x=-PI/2
-  if(x>-6&&z>-6)box(p,stone,x*5/3,-.017,z*5/3,.154,.031,.154).rotation.y=PI/4
- }
+ flagstones(p,i,room,finishes[i])
+ if(i===0)return dawnInlay(p,room)
+ const {rock,stone}=finishes[i]
  // A continuous stone border follows each wall. Leave the centre legible
  // underneath the attack telegraphs, including when the floor is seen from above.
  for(let j=0;j<4;j++){
@@ -51,7 +40,7 @@ function floor(p,i,room){
  for(let j=0;j<count;j++){
   const ray=group(p)
   ray.rotation.y=2*PI*j/count
-  const r=(room===2?1.36:.98)*(i===0&&j%2?.67:1)
+  const r=room===2?1.36:.98
   for(const s of sides){
    const panel=new Shape()
    panel.moveTo(0,.24);panel.lineTo(s*.48,.99);panel.lineTo(0,2.68*r);panel.closePath()
@@ -164,6 +153,8 @@ function windowBay(p,f,x,banner){
   limb(p,brass,[x-1.09,5.427,z+.271],[x+1.09,5.427,z+.271],.063)
   orb(p,brass,x,3.694,z+.307,.553,1.08,.076,true)
   orb(p,f.lit,x,3.694,z+.378,.283,.721,.078,true)
+ }else if(f===finishes[0]){
+  dawnAlcove(p,x,z)
  }else{
   for(let k=-1;k<=1;k++){
    const h=k?3.76:4.18,a=x+k*.662
@@ -243,7 +234,7 @@ export function chamber(p,i,room){
 }
 
 export function* buildChamber(p,i,room){
- const f=finishes[i],walls=[]
+ const f=finishes[i],walls=[],dawn=dawnRoom(i,room)
  floor(p,i,room)
  yield
  // The stolen Moonstone leaves an empty lantern pedestal in the crypt.
@@ -267,7 +258,8 @@ export function* buildChamber(p,i,room){
   wall.rotation.y=j*PI/2
   walls.push(wall)
   // The preview hides only the wall facing its camera. Keep all four in play.
-  for(const s of sides){
+  if(dawn)dawnWall(wall,room,j,opening)
+  else for(const s of sides){
    const cut=opening?1.65:0,w=10.66-cut,x=s*(cut+w/2)
    box(wall,f.rock,x,3.332,-10.561,w,6.754,.754)
    for(const y of [.32,6.413]){
@@ -277,10 +269,13 @@ export function* buildChamber(p,i,room){
    for(const k of [3.16,6.406,9.66])column(wall,i,k*s)
    for(const k of [4.78,8.03])windowBay(wall,f,k*s,(k<6)===(room===1))
   }
-  box(wall,f.stone,0,6.941,-10.264,21.54,.334,1.432)
-  box(wall,brass,0,7.164,-10.264,21.57,.116,1.552)
-  if(opening)wall.userData.threshold=passage(wall,i,j!==2)
+  if(dawn)cornice(wall,j,opening)
   else{
+   box(wall,f.stone,0,6.941,-10.264,21.54,.334,1.432)
+   box(wall,brass,0,7.164,-10.264,21.57,.116,1.552)
+  }
+  if(opening)wall.userData.threshold=passage(wall,i,j!==2)
+  else if(!dawn){
    windowBay(wall,f,0,false)
    for(const s of sides){
     box(wall,f.floor,s*2.13,3.26,-10.04,.983,5.48,.392)

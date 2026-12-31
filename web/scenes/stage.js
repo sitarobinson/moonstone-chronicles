@@ -21,6 +21,7 @@ import {createCast} from '../characters/cast.js'
 import {stoneLift,pickupDuration} from './treasures.js'
 import {createVillage,studioFlowers} from './sunvale/village.js'
 import {light,skyElevation} from '../rendering/light.js'
+import {atmosphere} from '../rendering/dome.js'
 import {localSky} from '../rendering/sky.js'
 import {lens} from '../rendering/lens.js'
 
@@ -40,8 +41,9 @@ export function createStage(renderer,studio=false,character){
  skyEffects.add(patrol)
  const flight=createFlight(patrol),meadow=studio?null:createMeadow(skyEffects)
  const frost=createFrost(studio?players:scene)
- const lighting=light(scene,renderer,studio),render=lens(renderer,scene,camera)
- const islands=studio?null:createIslands(scene,villageRoot,renderer)
+ const air=atmosphere()
+ const lighting=light(scene,renderer,studio,air),render=lens(renderer,scene,camera)
+ const islands=studio?null:createIslands(scene,villageRoot,renderer,air)
  const roster=new Group(),shops=new Group()
  let poseMonsters,poseShop
  const framing=new Vector2(),offset=new Vector2()
@@ -491,8 +493,8 @@ export function createStage(renderer,studio=false,character){
    camera.lookAt(focus)
    const margin=Math.min(.52,bottom/innerHeight)
    const present=person.sale?.present??0
-   const extent=neighbor?1.555*size:person.sale?1.98-.52*present:mira?1.71:1.8
-   const width=neighbor?1.24*size:person.sale?2.55-1.1*present:mira?1.96:1.55
+   const extent=neighbor?Math.max(1.555*size,.92):person.sale?1.98-.52*present:mira?1.71:1.8
+   const width=neighbor?Math.max(1.24*size,.74):person.sale?2.55-1.1*present:mira?1.96:1.55
    const half=Math.max(extent/(1-margin),width/camera.aspect)
    camera.fov=2*Math.atan(half/camera.position.distanceTo(focus))*180/Math.PI
    camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*margin/2,innerWidth,innerHeight)

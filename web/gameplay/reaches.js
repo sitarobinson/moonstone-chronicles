@@ -265,15 +265,17 @@ export class Reaches{
   return this.sealCount+' / 3 seals · '+missing.map(id=>roomName(this.area,id)).join(' · ')
  }
  get defended(){return this.foes.some(f=>f.hp)}
- get ready(){
+ get ready(){return this.readyFor(this.area)}
+ readyFor(area){
   if(this.won)return true
-  if(this.area===1)return this.lit===3
-  if(this.area===2)return this.wisps.every(f=>!f.hp)
-  return this.area!==3||this.fires.every(Boolean)
+  if(area===1)return this.lit===3
+  if(area===2)return this.wisps.every(f=>!f.hp)
+  return area!==3||this.fires.every(Boolean)
  }
  get title(){return this.road?this.road.name:this.temple?temples[this.area]:regions[this.area]}
  // Keep the departure theme until the player steps off the crossing.
  get musicTrack(){return (this.roadFrom??this.area)+1}
+ springAvailable(area){return !this.won&&!this.rested[area]}
  get growing(){return this.road===crossings[1]&&!this.sprouted.every(Boolean)}
  get task(){
   if(this.growing)return 'Step on both pink seed beds'
@@ -304,8 +306,7 @@ export class Reaches{
  }
  get progress(){
   if(this.growing)return this.sprouted.filter(Boolean).length+' / 2 · Grow the last bridge'
-  if(this.road&&this.won)return 'V for trail'
-  if(this.road)return this.rested[this.area]?'Spring visited · V for trail':'Find the spring · V for trail'
+  if(this.road)return this.springAvailable(this.area)?'Find the spring · V for trail':'V for trail'
   if(this.temple){
    const count=this.sealCount+' / 3 seals'
    if(this.chamber===2)return guardians[this.area]+(this.boss.hp?' · '+this.battle:' defeated')
@@ -896,7 +897,7 @@ export class Reaches{
     g.event('loot',this.growing?'Lotus awakened · Find its twin':'A lily bridge grew in the northeast',8)
    })
    const [x,z]=this.road.rest
-   if(!this.won&&!this.rested[this.area]&&Math.hypot(pos.x-origin-x,pos.z-z)<2.25){
+   if(this.springAvailable(this.area)&&Math.hypot(pos.x-origin-x,pos.z-z)<2.25){
     this.rested[this.area]=true
     g.hp=100
     g.treat=t+1.4

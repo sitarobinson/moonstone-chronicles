@@ -19,13 +19,18 @@ export function pairs(parent,data){
  const stands=group(parent)
  const cards=data.pads.map(({x,z},j)=>{
   const u=x-shrine
-  box(stands,brass,u,.09,z,2.43,.18,2.83)
-  box(stands,navy,u,.186,z,2.21,.036,2.59)
-  for(const a of [-1,1])for(const b of [-1,1])
-   box(stands,gold,u+a*.91,.223,z+b*1.09,.21,.051,.21).rotation.y=PI/4
+  const setting=group(stands,u,0,z)
+  setting.scale.z=2.83/2.43
+  cyl(setting,brass,0,.09,0,1.215,1.215,.18,36)
+  cyl(setting,navy,0,.186,0,1.105,1.105,.036,36)
+  for(let k=0;k<4;k++){
+   const a=k*PI/2
+   orb(setting,gold,.95*sin(a),.223,.95*cos(a),.082,.048,.143,true).rotation.y=a
+  }
   const hidden=group(parent,u,.235,z)
-  for(let k=0;k<3;k++)box(hidden,0x9275bd,0,0,0,.77-k*.29,.055+k*.014,.77-k*.29).rotation.y=k*PI/4
-  orb(hidden,star,0,.08,0,.134,.08,.134)
+  cyl(hidden,0x9275bd,0,0,0,.579,.64,.079,32)
+  orb(hidden,star,-.071,.057,0,.392,.042,.392)
+  orb(hidden,0x9275bd,.092,.083,-.055,.358,.044,.358)
   bake(hidden)
   const icon=group(parent,u,1.07,z),id=data.symbols[j],c=colors[id]
   if(id===0){
@@ -115,20 +120,25 @@ export function scales(parent,data){
 export function glacier(parent,data){
  const board=group(parent)
  box(board,sapphire,0,.045,-1.51,10.11,.14,10.11)
+ // A single sheet of ice. Frost marks the available landing spots
+ // and the paired edge marks make each row and column easy to follow.
+ box(board,0x89ccf5,0,.15,-1.51,9.84,.16,9.84)
+ for(let j=0;j<5;j++)for(const s of [-1,1]){
+  orb(board,ice,iceX(j),.232,-1.51+s*4.72,.08,.013,.19,true)
+  orb(board,ice,s*4.72,.232,iceZ(5*j),.19,.013,.08,true)
+ }
  for(let i=0;i<25;i++){
   const x=iceX(i),z=iceZ(i)
-  box(board,i%2?ice:0x80c4eb,x,.15,z,1.92,.16,1.92)
   if(iceBlocks.includes(i)){
    cyl(board,sapphire,x,.32,z,.82,.91,.22,8)
    for(const a of [-1,0,1]){
     const h=a===0?1.02:.6
     orb(board,a?0x477ddd:0x779cff,x+.43*a,.35+h*.57,z+.26*a,h*.58,h,h*.55,true).rotation.z=-a*.31
    }
-  }
-  if(i===iceGoal){
+  }else if(i===iceGoal){
    cyl(board,brass,x,.25,z,.93,.95,.051,16)
    for(let k=0;k<4;k++)orb(board,star,x,.29,z,.19,.031,.83,true).rotation.y=k*PI/4
-  }
+  }else orb(board,0xc5f0ff,x,.231,z,.141,.012,.141,true)
  }
  data.pads.forEach(({x,z},j)=>{
   cyl(board,brass,x-shrine,.11,z,1.06,1.15,.19,12)

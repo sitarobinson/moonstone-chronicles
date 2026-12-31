@@ -3,9 +3,9 @@
     "Toto and I came to Sunvale for one night. We’d been on the road for years.",
     "I wanted to see the places Father drew in his journal.",
     "He wrote about the little creatures who kept him company.",
-    "I’ll save the Moonstone, Lio. I promise. I’ll restore all four regions to their former glory.",
-    "That night… someone… someone stole the Moonstone!",
-    "By dawn, our friends had turned on us.",
+    "Toto and I will stay until we put this right, Lio. I promise. We’ll bring back the Moonstone and restore all four regions.",
+    "We didn’t know it yet, but that night someone stole the Moonstone.",
+    "By dawn, Father’s gentle creatures had turned wild.",
     "I opened Father’s journal again. Had I missed something?",
     "There, beside his sketch of the Moonstone… three little notes.",
     "What did Toto find?",
@@ -25,27 +25,34 @@
     "Here you are. The paw prints are Toto’s. He found a few shortcuts.",
     "Yes! We’d love to live here. Draw us a little garden too, won’t you?",
     "May I see the furniture?",
-    "What are you working on?"
+    "What are you working on?",
+    "Any advice for the road?"
   ],
   "Lio": [
     "Wait… I know that journal.",
     "Your father carried it everywhere. He and I mapped Sunvale together.",
     "He used to play those notes. Said the Moonstone would sing them back if it was near.",
     "Here. Take our map. Fill in the missing paths as you go.",
-    "To bring back the Moonstone, free the four temples. Start with the three Sunstones hidden around Sunvale.",
-    "I was drawing the village when a blue dragon sneezed on my ink. See that big blue lake? That’s my house.",
-    "Press V and choose Local map. Tap a cottage to zoom in. A check marks a sunstone you’ve collected.",
+    "The four temples keep the old songs. Wake them, and the Moonstone may hear. Start with the three Sunstones hidden around Sunvale.",
+    "The village fits on one sheet. Everything past the west gate is still blank paper.",
+    "Tap a cottage to zoom in. A check marks a sunstone you’ve collected.",
     "I’ve left the far side of the marsh blank. You’ll have to draw that bit for me.",
     "Walk a little way down each fork. Your local map remembers the paths you’ve seen, even after you turn back.",
     "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
     "The Moonstone is home! We saved two seats at the feast for you and Toto.",
-    "We appreciate your help. It’s a crazy time we’re living in.",
+    "Strange days. I’m glad you’re here.",
     "May I see our map? I’ve been itching to find out where that last path went.",
     "All four regions, in your own hand. Thank you. Your father would have loved those paw prints.",
     "There’s room for a cottage by the west wall. Shall I draw it on the map?",
-    "Could you bring me a lantern seed from a friend in Gloamwood? I’ll light your porch.",
+    "Could you ask one of the Gloamwood creatures for a lantern seed? They’re friendly again now. I’ll light your porch.",
     "There we are. Now you’ll always find your way home.",
-    "Your map hangs beside your father’s. I left the paw prints in."
+    "Your map hangs beside your father’s. I left the paw prints in.",
+    "Three sunstones! I’ll ink a little sun on the temple doors.",
+    "Watch the gems above the stairs. Light all three and the way opens.",
+    "The crypt was empty? Then whoever took it kept walking east. I’ve never mapped past the Delta.",
+    "In the Wilds, your father marked two ruins with a little orchid. One southwest, one northeast.",
+    "Three notes. Your father would be humming them right now.",
+    "Cloudspire has a ridge on each side of the path. Light a beacon on both and the temple will know you’re coming."
   ],
   "Pip": [
     "Oh, those ears! Toto can hear a honey loaf coming out of the oven from three streets away.",
@@ -56,14 +63,20 @@
     "The Moonstone is home! We saved two seats at the feast for you and Toto.",
     "Toto! I saved you the heel of the very first honey loaf.",
     "Let’s feast! Bram, our grocer, made supper for the whole village!",
-    "Will you ask a friend in Gloamwood for a moonberry? I have a new tart recipe.",
+    "Will you ask one of the Gloamwood creatures for a moonberry? I have a new tart recipe.",
     "I left a tray of tarts at your cottage. Tell me what you think!",
-    "I can tell when Toto’s coming. I hear those little feet on the steps."
+    "I can tell when Toto’s coming. I hear those little feet on the steps.",
+    "All three! I knew it. I’ve put a loaf in to celebrate.",
+    "The temple’s at the top of the lane, under the copper dome. Take a snack. Fighting is hungry work.",
+    "Fern says the lanterns in the crypt hummed. My starter’s been bubbling in threes ever since.",
+    "Toto barked at the west window all morning. I think he knows where you’re going next.",
+    "You smell like rain, and Toto smells like a wet rug. Come in and warm up.",
+    "The pass gets icy. Take the left bridge first. Lio told me, and Lio’s never wrong about a road."
   ],
   "Fern": [
     "Toto has a knack for finding wildmint. He has a knack for rolling in it, too.",
     "You can buy from me here or in the garden. A red potion costs three coins and restores 2¼ hearts.",
-    "Three little flowers in Gloamwood have started glowing again. They always wake up in the same order.",
+    "Your father pressed a Gloamwood flower in my herb book. Beside it he drew one spark, then two, then three.",
     "Count the sparks floating over the flowers. Start with one spark, then two, then three.",
     "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
     "The Moonstone is home! We saved two seats at the feast for you and Toto.",
@@ -73,17 +86,23 @@
     "Thank you for your purchase. Best of luck out there!",
     "A red potion costs three coins and restores two and a quarter hearts.",
     "A little creature brought me wildmint this morning. It put the whole sprig in my hand.",
-    "Ask a friend in the Orchid Wilds for a cutting. I’ll plant it by your windows.",
+    "Ask one of the Orchid Wilds creatures for a cutting. I’ll plant it by your windows.",
     "Those orchids love the morning sun. Watch for them by your windows!",
-    "That little sprig of wildmint has taken over my garden."
+    "That little sprig of wildmint has taken over my garden.",
+    "Going into the temple? I’d rather sell you a potion than patch you up.",
+    "Mind the Splashers in the Wilds. They spray, but they don’t chase. Just step aside.",
+    "It’s cold enough up there to freeze a potion. Keep one in an inside pocket."
   ],
   "Mira": [
-    "I saved a little fabric from each dress. Shall we make Toto a matching cape?",
+    "I’ve saved fabric from every outfit I’ve made. Shall we make Toto a cape to match?",
     "Look at that cape, Toto. How did you get snow in the lining?",
     "I’ll stitch the curtains. Welcome home, neighbor!",
     "The creatures in Cloudspire spin the softest snow silk. Bring some and I’ll weave you a rug.",
-    "A soft new rug for two pairs of tired feet. Well, three if we count Toto’s.",
-    "Toto keeps falling asleep in my basket of yarn."
+    "A soft rug for tired feet. All six of them, counting Toto’s.",
+    "Toto keeps falling asleep in my basket of yarn.",
+    "Marsh mud on the hem already! Bring it by and I’ll brush it out.",
+    "Someone came in last week wanting a hooded cloak in a hurry. Paid with coins I’d never seen.",
+    "Cloudspire? You’ll want wool. That cape is lovely, but it’s mostly lace."
   ],
   "Nell": [
     "Would you like the room upstairs? I’ve made up a little bed for Toto beside yours.",
@@ -91,23 +110,29 @@
     "I’m glad! I could hear Toto snoring all the way down here.",
     "Your room is ready. Shall I take you and Toto upstairs again?",
     "Welcome home, you two! We heard the bell all the way up in the attic.",
-    "You came for one night. I keep hoping you’ll stay. How would you like to live here?",
-    "Could you bring a tuft of cloud fluff back from a friend in Cloudspire? It’s for Toto.",
+    "You promised you’d stay until the Moonstone was safe. Well, it’s safe now, and I’d miss you two terribly. How would you like to make Sunvale your home?",
+    "Could you bring a tuft of cloud fluff from one of the Cloudspire creatures? It’s for Toto.",
     "Go on, Toto. Try out your new cushion at home!",
-    "I still put two extra plates on the table out of habit."
+    "I still set two places at breakfast. Habits form fast in Sunvale."
   ],
   "Bram": [
     "Apples, oranges and pears, all picked right outside the shop!",
-    "The old well east of the bell tower has a crank. Give it a turn. I heard something rattling down there.",
+    "Morning! The sun obelisk by the bell tower sits on brass rails. Grandad swore it used to move.",
     "These trees are full of fruit again. I can barely keep up!",
-    "Fern sells red potions at Wildmint. I always carry one on a long trip.",
+    "Fern’s potions have saved me on more than one long trip. I always carry one.",
     "All three sunstones! Look for the copper dome at the north wall. The doors should be open now.",
     "The Moonstone is home! We saved two seats at the feast for you and Toto.",
     "I hope you brought an appetite. I’ve been peeling apples since dawn!",
     "Pass the apple pie down this way. And mind the little nose under the table!",
     "I’d love to grow sunfruit here. Could you ask a friend in the Orchid Wilds for a pip?",
     "Your very own sunfruit tree! I’ll be over in time for the first crop.",
-    "I’ve started keeping a basket of apples by the door for travelers."
+    "I’ve started keeping a basket of apples by the door for travelers.",
+    "An apple for each sunstone! Well, one. Toto ate the other two.",
+    "In Gloamwood, things drop from the sky. Watch for shadows and keep moving.",
+    "Pip says you came back from the forest without a scratch. Toto, maybe one.",
+    "I traded through the Delta once. Stand on the pink seed beds, both of them, and the lily pads will grow you a bridge.",
+    "I packed you chestnuts for the mountain. Wrap them up, they cool fast.",
+    "The Embers up there throw fire. Run sideways, never straight back."
   ],
   "Father": [
     "“As long as the Moonstone shines, even the loneliest road has a friend.”"
@@ -138,6 +163,10 @@
     "I’m Kit! Mum and I live in the green house. See that red wagon? I built it with Rowan!",
     "Mum says Toto can come play any time. I’ll give him a ride in my wagon!",
     "Can Toto come over to play tomorrow?"
+  ],
+  "Poppy": [
+    "I’m staying with my grandpa Otis for a little while.",
+    "Kit and I painted a heart on your door, so Toto knows which house is his!"
   ],
   "Otis": [
     "Just me in the red cottage. I used to travel too. Then I planted a pear tree and stayed to see it flower.",

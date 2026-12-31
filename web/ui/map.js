@@ -1,9 +1,6 @@
 import {exits,roomName} from '../gameplay/temples.js'
-import {worldChart} from './worldMap.js'
-import {destination,chests} from '../../game.js'
-import {crossings} from '../gameplay/crossings.js'
-import {landing,farBank,regions,gate,boundary,origin,shrine,temples,rivals,exit,altar,entrance,guardians} from '../gameplay/reaches.js'
-import {clockSite,sites,lane,world} from '../gameplay/sites.js'
+import {worldChart,worldView,worldPosition,surveyChart,drawChart,sheets,placeAt,worldLandmarks} from './worldMap.js'
+import {regions,shrine,altar} from '../gameplay/reaches.js'
 import {MathUtils} from 'three'
 
 const {clamp}=MathUtils
@@ -23,15 +20,17 @@ const gem='<i class="map-gem"></i>'
 
 // Orthographic projection in CSS pixels. The same scale drives camera
 // bounds, marker placement and the inverse transform for pointer zoom.
-export function mapView(width,height,x,z,zoom,village=false){
- const halfWidth=boundary.side+4
- const base=village?Math.min(width/(2*halfWidth),height/66):Math.min(width/56,height/56)
- const scale=base*zoom
- const dx=Math.max(0,(village?halfWidth:30)-width/(2*scale)),dz=Math.max(0,(village?33:31)-height/(2*scale))
+export function mapView(width,height,x,z,zoom){
+ const scale=Math.min(width,height)/56*zoom
+ const dx=Math.max(0,30-width/(2*scale)),dz=Math.max(0,31-height/(2*scale))
  x=clamp(x,-dx,dx)
- const center=village?6.5:2.5
- z=center+clamp(z-center,-dz,dz)
+ z=2.5+clamp(z-2.5,-dz,dz)
  return {x,z,scale,screen:(a,b)=>[width/2+(a-x)*scale,height/2+(b-z)*scale]}
+}
+
+const icons={
+ house,bell,check,taken:check,gate:'<i class="direction">↑</i>',temple:'✦',spring:'♨',place:'✧',
+ lock:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="9" width="12" height="9" rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3M10 12v3"/></svg>'
 }
 
 export function createMap(game,stage,close){
@@ -39,172 +38,241 @@ export function createMap(game,stage,close){
  root.id='atlas'
  root.setAttribute('role','dialog')
  root.setAttribute('aria-modal','true')
- root.setAttribute('aria-label','Adventure maps')
+ root.setAttribute('aria-label','Adventure map')
  root.hidden=true
- root.innerHTML=`<div id="chart"></div><button class="key" id="atlasSwitch"></button><div id="atlasPins"></div>
-  <div id="atlasTitle"><small>✦ &nbsp; SUNVALE</small><h2>Village map</h2><span></span></div>
+ root.innerHTML=`<div id="chart"></div><div id="atlasPins"></div>
+  <div id="atlasTitle"><small></small><h2></h2><span></span></div>
   <button id="atlasClose" class="key"><kbd>V</kbd> Back to game &nbsp; ×</button>
   <div id="windrose">${compass}</div>
-  <div id="atlasLegend">${arrow} You ${house} Cottage ${check} Sunstone taken</div>
+  <button class="key" id="atlasSwitch"></button>
+  <button class="key" id="locate" title="Zoom to your position">⌖ &nbsp; Find me</button>
   <div id="atlasTools">
    <button title="Zoom out" aria-label="Zoom out">−</button>
-   <button title="Show the whole village">Fit</button>
+   <button>Fit</button>
    <button title="Zoom in" aria-label="Zoom in">+</button>
   </div>`
  document.body.append(root)
- const veil=document.createElement('canvas')
- veil.width=veil.height=64
- veil.className='veil'
- const ink=veil.getContext('2d')
- const markers=root.querySelector('#atlasPins')
- root.insertBefore(veil,markers)
  const back=root.querySelector('#atlasClose')
- back.onclick=close
- let zoom=1,x=0,z=2.5,drag,dirty=false
+ const markers=root.querySelector('#atlasPins')
+ const chart=root.querySelector('#chart')
+ const toggle=root.querySelector('#atlasSwitch')
+ const locate=root.querySelector('#locate')
+ const status=root.querySelector('#atlasTitle span')
+ const title=root.querySelector('#atlasTitle h2')
+ const [out,reset,plus]=root.querySelectorAll('#atlasTools button')
  const pins=[]
- function place(a,b,kind,label,icon){
+ let zoom=1,x=0,z=0,drag,dirty=false,destination=null
+ back.onclick=close
+
+ function layout(){
+  if(chart.hidden)return mapView(innerWidth,innerHeight,x,z,zoom)
+  return worldView(chart.clientWidth,chart.clientHeight,x,z,zoom)
+ }
+ function fit(){x=0;z=chart.hidden?2.5:0;zoom=1;dirty=true}
+ function focus(a,b){
+  x=a;z=b
+  zoom=chart.hidden?Math.max(zoom,2):Math.max(zoom,16/layout().base)
+  dirty=true
+ }
+ function inspect(sheet,position){
+  const v=layout()
+  const w=root.clientWidth-36,h=root.clientHeight-180
+  const size=sheet===sheets[0]?98:60
+  const width=v.wide?70:size,height=v.wide?size:70
+  const scale=clamp(Math.min(w/width,h/height),5.9,13)
+  zoom=Math.max(1.1,scale/v.base)
+  x=sheet.x
+  z=sheet.z+(sheet===sheets[0]?2:-3)
+  if(position){
+   if(size*scale>(v.wide?h:w))x=position[0]
+   if(70*scale>(v.wide?w:h))z=position[1]
+  }
+  dirty=true
+ }
+ locate.onclick=()=>{
+  const r=game.reaches
+  inspect(sheets[2*r.area+Number(!!r.road)],worldPosition(game))
+ }
+ function place(a,b,kind,label,icon,active=false){
   const pin=document.createElement('button')
   pin.className='pin '+kind
+  pin.classList.toggle('active',active)
   pin.title=label
   pin.setAttribute('aria-label',label)
   pin.innerHTML=icon
-  pin.onclick=()=>{
-   zoom=Math.max(zoom,2)
-   x=a;z=b;dirty=true
-  }
+  pin.onclick=()=>focus(a,b)
   pins.push({a,b,pin,kind})
   markers.append(pin)
   return pin
  }
- function populate(){
-  markers.replaceChildren()
-  pins.length=0
-  const objective=game.reaches.discovered(game.objective)?game.objective:null
-  const target=(a,b)=>objective&&Math.hypot(objective.x-a,objective.z-b)<.1
-  const r=game.reaches
-  const offset=r.temple?shrine:r.active?origin:0
-  root.querySelector('#atlasTitle h2').textContent=r.title
-  root.querySelector('#atlasTitle small').textContent=r.road?regions[r.area]+' ↔ '+regions[r.area+1]:'✦  AREA '+(r.area+1)+' / 4'
-  root.querySelector('#atlasLegend').innerHTML=r.active?arrow+' You '+gem+' Objective '+check+' Cleared':arrow+' You '+house+' Cottage '+check+' Sunstone taken'
-  if(!r.temple&&!r.road&&r.trailhead&&(r.trailOpen||r.discovered(r.trailhead))){
-   const v=r.trailhead,title=crossings[r.area].name+(r.trailOpen?'':' · Locked')
-   place(v.x-offset,v.z,'home gate',title,'↑ <span>'+title+'</span><em>'+title+'</em>').classList.toggle('active',objective===v)
-  }
-  if(r.active){
-   const marker=(v,name,icon)=>place(v.x-offset,v.z,'stone',name,icon)
-   if(r.road){
-    for(const [v,title] of [[landing,regions[r.area]],[farBank,regions[r.area+1]]]){
-     if(r.discovered(v))place(0,v.z,'home gate',title,title).classList.toggle('active',objective===v)
-    }
-   }else if(r.temple){
-    r.links.forEach((id,j)=>{
-     if(id===null)return
-     const name=id===-1?'Leave temple':roomName(r.area,id)
-     marker(exits[j],name,r.openSide(j)?['↑','←','↓','→'][j]:'✕').classList.toggle('active',objective===exits[j])
-    })
-    if(r.returnSpot)marker(r.returnSpot,'Return to the entrance','✧')
-    if(r.chamber===0)r.plates.forEach((p,j)=>marker(p,'Trial',r.trial.lights[j]?check:'✧'))
-    if(r.chamber===2&&r.area===3&&!r.boss.hp)marker(altar,'Moonstone',r.won?check:'☽').classList.toggle('active',objective===altar)
-   }else{
-    const title=temples[r.area]+(r.ready?'':' · Locked')
-    if(r.discovered(entrance))place(0,entrance.z,'home gate',title,(r.boss.hp?'✦':check)+'<span>'+title+'</span><em>'+title+'</em>')
-    if(r.discovered(exit))marker(exit,'Return','↩')
-   }
-   if(r.temple)for(const f of r.foes)if(f.hp)marker(f.pos,f.boss?guardians[r.area]:f.name??rivals[r.area],'✦')
-   if(!r.road&&objective&&objective!==r.trailhead&&objective!==altar&&!exits.includes(objective))marker(objective,'Next objective',gem).classList.add('active')
-   root.querySelector('#atlasTitle span').textContent=r.task
-  }else{
-   const title=temples[0]+(game.count<3?' · Locked':'')
-   const arch=place(gate.x,gate.z,'home gate',title,(game.done?check:'✦')+'<span>'+title+'</span><em>'+title+'</em>')
-   arch.classList.toggle('active',objective===gate)
-   sites.forEach(([a,b,,name],i)=>{
-    const selected=i===game.room||target(...world(i,0,3.4))
-    const short=['Bakery','Apothecary','Mapmaker','Weaver','Lodge','Grocery'][i]
-    const label=house+'<span>'+name+'</span><em>'+short+'</em>'
-    const mark=place(a,b,'home',name,label)
-    mark.classList.toggle('active',selected)
-   })
-   lane.forEach(([a,b,,name],i)=>{
-    if(i===1&&!game.home.moved&&!game.home.readyAt)return
-    const title=i===1&&game.home.readyAt?'Building your cottage':name
-    place(a,b,'home',title,house+'<span>'+title+'</span><em>'+title+'</em>')
-   })
-   chests.forEach(({x,z},i)=>{
-    if(game.collected[i])place(x,z,'objective','Sunstone taken',check)
-   })
-   const tower=place(clockSite.x,clockSite.z,'home tower','Sunvale Bell',(game.done?check:bell)+'<span>Sunvale Bell</span><em>Bell</em>')
-   tower.classList.toggle('active',objective===destination)
-   root.querySelector('#atlasTitle span').textContent=game.home.readyAt?'Cottage under construction':game.home.moved?'Home · '+game.home.completed+' favors':game.count+'/3 sunstones'
-  }
-  const you=place(game.pos.x-offset,game.pos.z,'player','Your position',arrow)
-  you.style.transform='translate(-50%, -50%) rotate('+game.yaw+'rad)'
+
+ // Indoor rooms don't share the outdoor coordinate system. Keep their
+ // doors and puzzle clues, but never draw a marker tracking an opponent.
+ function roomMap(){
+  const r=game.reaches,objective=game.objective
+  const label=id=>id===1?'Trial hall':id===2?'Guardian chamber':roomName(r.area,id)
+  const marker=(v,name,icon)=>place(v.x-shrine,v.z,'stone',name,icon,objective===v)
+  r.links.forEach((id,j)=>{
+   if(id===null)return
+   const name=id===-1?'Leave temple':label(id)
+   marker(exits[j],name,r.openSide(j)?['↑','←','↓','→'][j]:'✕')
+  })
+  if(r.returnSpot)marker(r.returnSpot,'Return to the entrance','✧')
+  if(r.chamber===0)r.plates.forEach((p,j)=>marker(p,'Trial',r.trial.lights[j]?check:'✧'))
+  if(r.chamber===2&&r.area===3&&!r.boss.hp)marker(altar,'Moonstone',r.won?check:'☽')
+  if(objective&&objective!==altar&&!exits.includes(objective)&&!r.plates.includes(objective)&&
+    !r.creatures.some(f=>f.pos===objective))marker(objective,'Next objective',gem)
+  const you=place(game.pos.x-shrine,game.pos.z,'player','Your position',arrow)
+  you.style.transform='translate(-50%,-50%) rotate('+game.yaw+'rad)'
+  title.textContent=r.title
+  root.querySelector('#atlasTitle small').textContent=label(r.chamber)
+  status.textContent=r.task
  }
- const chart=root.querySelector('#chart')
- let destination=null
+
  function cancelTravel(){
   destination?.removeAttribute('aria-busy')
   destination=null
  }
  chart.onclick=e=>{
   const button=e.target.closest('button[data-area]')
-  if(!button)return
-  cancelTravel()
-  destination=button
-  button.setAttribute('aria-busy','true')
-  root.querySelector('#atlasTitle span').textContent='Traveling to '+regions[Number(button.dataset.area)]+'…'
+  if(button){
+   cancelTravel()
+   destination=button
+   button.setAttribute('aria-busy','true')
+   status.textContent='Traveling to '+regions[Number(button.dataset.area)]+'…'
+   return
+  }
+  const area=e.target.closest('.chartPlace')
+  if(!area||area.classList.contains('unknown')||root.classList.contains('detail'))return
+  inspect(sheets[area.dataset.sheet])
  }
- const toggle=root.querySelector('#atlasSwitch')
+
  function switchView(world){
   cancelTravel()
   drag=null
   root.classList.toggle('world',world)
   chart.hidden=!world
-  veil.hidden=world||!game.reaches.trail
-  toggle.textContent=world?'Local map · '+game.reaches.title:'World map'
-  if(!world){
-   fit()
-   populate()
-   return
-  }
-  chart.innerHTML=worldChart(game)
-  root.querySelector('#atlasTitle h2').textContent='World map'
+  locate.hidden=!world
+  toggle.hidden=!game.reaches.temple
+  toggle.textContent=world?'Temple room':'World map'
+  reset.title=world?'Fit the whole world':'Fit the temple room'
+  markers.replaceChildren()
+  pins.length=0
+  measured=''
+  fit()
+  if(!world)return roomMap()
+  chart.innerHTML=worldChart(game,arrow)
+  surveyChart(chart,game)
+  title.textContent='World map'
   root.querySelector('#atlasTitle small').textContent='✦  '+game.reaches.visited.filter(Boolean).length+' / 4 REGIONS'
-  root.querySelector('#atlasTitle span').textContent='Select a discovered region to travel'
+  status.textContent='Zoom in for landmarks'
+  for(const {x,z,name,short,icon,active} of worldLandmarks(game)){
+   const label=short?'<span>'+name+'</span><em>'+short+'</em>':''
+   place(x,z,'home '+icon,name,icons[icon]+label,active)
+  }
  }
  toggle.onclick=()=>switchView(chart.hidden)
- function layout(){return mapView(innerWidth,innerHeight,x,z,zoom,!game.reaches.active)}
- function fit(){x=0;z=2.5;zoom=1;dirty=true}
- function magnify(factor,cx=innerWidth/2,cy=innerHeight/2){
-  const before=layout()
-  zoom=clamp(zoom*factor,1,4.5)
-  const diff=1/before.scale-1/layout().scale
-  x=before.x+(cx-innerWidth/2)*diff
-  z=before.z+(cy-innerHeight/2)*diff
+
+ function pan(view,dx,dy){
+  x=view.x+(view.wide?dy:dx)
+  z=view.z+(view.wide?-dx:dy)
   dirty=true
  }
- const [out,reset,plus]=root.querySelectorAll('#atlasTools button')
+ function magnify(factor,cx,cy){
+  const before=layout()
+  zoom=clamp(zoom*factor,1,chart.hidden?4.5:22/before.base)
+  const after=layout()
+  if(!chart.hidden&&cx===undefined&&before.scale<after.scale){
+   const anchor=before.screen(...worldPosition(game))
+   if(anchor[0]>0&&anchor[0]<root.clientWidth&&anchor[1]>75&&anchor[1]<root.clientHeight-75){
+    cx=anchor[0];cy=anchor[1]
+   }
+  }
+  const diff=1/before.scale-1/after.scale
+  pan(before,(cx===undefined?0:cx-root.clientWidth/2)*diff,(cy===undefined?0:cy-root.clientHeight/2)*diff)
+ }
  out.onclick=()=>magnify(.75)
  reset.onclick=fit
- plus.onclick=()=>magnify(4/3)
+ plus.onclick=()=>zoom===1&&!chart.hidden?locate.click():magnify(4/3)
+ root.onkeydown=e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return
+  const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+  if(!direction||zoom===1)return
+  e.preventDefault()
+  const view=layout(),step=64/view.scale
+  pan(view,direction[0]*step,direction[1]*step)
+ }
  root.onwheel=e=>{
   e.preventDefault()
-  if(chart.hidden)magnify(Math.exp(-e.deltaY*.0018),e.clientX,e.clientY)
+  magnify(Math.exp(-e.deltaY*.0018),e.clientX-root.offsetLeft,e.clientY-root.offsetTop)
  }
  root.onpointerdown=e=>{
-  if(!chart.hidden||e.target.closest('button'))return
+  if(e.target.closest('button'))return
   drag=e
-  root.setPointerCapture(e.pointerId)
  }
  root.onpointermove=e=>{
   if(drag?.pointerId!==e.pointerId)return
+  if(!root.hasPointerCapture(e.pointerId)){
+   if(Math.hypot(e.clientX-drag.clientX,e.clientY-drag.clientY)<5)return
+   root.setPointerCapture(e.pointerId)
+  }
   const v=layout()
-  x=v.x-(e.clientX-drag.clientX)/v.scale
-  z=v.z-(e.clientY-drag.clientY)/v.scale
+  pan(v,(drag.clientX-e.clientX)/v.scale,(drag.clientY-e.clientY)/v.scale)
   drag=e
-  dirty=true
  }
- root.onlostpointercapture=()=>{drag=null}
- window.addEventListener('resize',()=>{dirty=true})
+ root.onpointerup=root.onpointercancel=root.onlostpointercapture=()=>{drag=null}
+ chart.onfocusin=e=>{
+  if(zoom===1||!e.target.matches(':focus-visible'))return
+  const rect=e.target.getBoundingClientRect()
+  if(rect.top<90||rect.bottom>innerHeight-70||rect.left<0||rect.right>innerWidth)fit()
+ }
+ window.addEventListener('resize',()=>{dirty=true;measured=''})
+ // Measure only when the label style changes. Keep names clear of the
+ // traveler, collected stones and one another as the map scales.
+ let measured=''
+ function drawLandmarks(view){
+  const mode=view.scale<5.3?'symbols':view.scale<13?'compact':'full'
+  root.classList.toggle('symbols',mode==='symbols')
+  if(mode!==measured){
+   measured=mode
+   for(const {pin} of pins)pin.hidden=false
+   for(const item of pins){
+    item.w=item.pin.offsetWidth
+    item.h=item.pin.offsetHeight
+   }
+  }
+  const width=root.clientWidth,height=root.clientHeight
+  const [px,py]=view.screen(...worldPosition(game))
+  const used=[{x:px,y:py,w:35,h:35}]
+  for(const {a,b,pin,w,h,kind} of pins){
+   const [left,top]=view.screen(a,b)
+   pin.hidden=true
+   if(left<13||top<72||left>width-13||top>height-70)continue
+   const badge=kind==='home taken'
+   const margin=w/2+17
+   const spread=Math.max(0,w/2-8)
+   const offsets=badge?[0]:[0,-spread,spread]
+   const lift=h/2+5
+   for(const dy of badge?[0]:[-lift,lift,-lift-10,lift+10]){
+    const y=top+dy
+    if(y-h/2<73||y+h/2>height-71)continue
+    for(const dx of offsets){
+     const x=clamp(left+dx,margin,width-margin)
+     if(Math.abs(x-left)>spread+1||used.some(p=>
+      Math.abs(x-p.x)<(w+p.w)/2+3&&Math.abs(y-p.y)<(h+p.h)/2+3))continue
+     used.push({x,y,w,h})
+     pin.hidden=false
+     pin.style.left=x+'px'
+     pin.style.top=y+'px'
+     pin.style.setProperty('--pointer',(left-x)+'px')
+     pin.classList.toggle('below',dy>0)
+     break
+    }
+    if(!pin.hidden)break
+   }
+  }
+ }
+
  return {
   get open(){return !root.hidden},
   show(visible){
@@ -222,26 +290,29 @@ export function createMap(game,stage,close){
     if(game.fastTravel(area))close()
     return
    }
-   if(!dirty||!chart.hidden)return
+   if(!dirty)return
    dirty=false
    const v=layout()
    x=v.x;z=v.z
-   root.classList.toggle('compact',v.scale<12)
-   for(const {a,b,pin,kind} of pins){
+   out.disabled=zoom<=1
+   plus.disabled=chart.hidden?zoom>=4.5:v.scale>=21.99
+   root.classList.toggle('zoomed',zoom>1)
+   root.classList.toggle('compact',v.scale<13)
+   if(!chart.hidden){
+    drawChart(chart,game,v)
+    const detail=zoom>1&&v.scale>=2.7
+    root.classList.toggle('detail',detail)
+    const heading=detail?placeAt(x,z)?.title:''
+    const name=heading||'World map'
+    if(title.textContent!==name)title.textContent=name
+    if(detail)drawLandmarks(v)
+    return
+   }
+   for(const {a,b,pin} of pins){
     const [left,top]=v.screen(a,b)
     pin.style.left=left+'px'
-    pin.style.top=(top-(kind==='home'||kind==='home tower'?Math.min(64,v.scale*1.7):0))+'px'
+    pin.style.top=top+'px'
    }
-   if(!veil.hidden){
-    const trail=game.reaches.trail
-    const [left,top]=v.screen(-32,-32)
-    Object.assign(veil.style,{left:left+'px',top:top+'px',width:64*v.scale+'px',height:64*v.scale+'px'})
-    ink.fillStyle='#17172e'
-    ink.fillRect(0,0,64,64)
-    trail.forEach((seen,j)=>{if(seen)ink.clearRect(j%64,j>>6,1,1)})
-   }
-   out.disabled=zoom<=1
-   plus.disabled=zoom>=4.5
    stage.overhead(game,x,z,v.scale)
   }
  }

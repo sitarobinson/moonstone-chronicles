@@ -20,8 +20,8 @@ const hosted=files.get('index.html').source
 const portable=hosted
  .replace(/\.\/(voices\/[\w-]+\.mp3)\?v=[a-f0-9]+/g,(_,path)=>base64(path))
  .replace(/<link [^>]*href="\.\/([^"]+\.css)"[^>]*>/g,(_,path)=>{
-  const css=files.get(path).source.replace(/url\(['"]?([^'")]+\.png)['"]?\)/g,(_,url)=>
-   'url(data:image/png;base64,'+base64(posix.join(posix.dirname(path),url))+')')
+  const css=files.get(path).source.replace(/url\(['"]?([^'")]+\.(png|webp))['"]?\)/g,(_,url,type)=>
+   'url(data:image/'+type+';base64,'+base64(posix.join(posix.dirname(path),url))+')')
   return '<style>'+css+'</style>'
  })
  .replace(/<script [^>]*src="\.\/([^"]+\.js)"[^>]*><\/script>/g,(_,path)=>{

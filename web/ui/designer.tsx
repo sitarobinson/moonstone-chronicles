@@ -1,5 +1,5 @@
 import {useRef} from 'react'
-import {companions,costumes,genders,gloves,hairstyles,palettes} from '../characters/character.js'
+import {coatFields,companions,costumes,genders,gloves,hairstyles,palettes,patterns} from '../characters/character.js'
 import {Choice,screen} from './shared.tsx'
 
 const steps=['Traveler','Colors','Outfit','Gear','Toto']
@@ -22,7 +22,7 @@ const symbols:Record<string,string>={
  'Royal guard':'M12 3L20 6Q20 17 12 21Q4 17 4 6ZM12 7L15 11L12 15L9 11Z'
 }
 type Tint=keyof typeof palettes
-type Field=Tint|'style'|'gender'|'glove'|'cut'|'pet'
+type Field=Tint|'style'|'gender'|'glove'|'cut'|'pet'|'dogPattern'|'catPattern'
 type Props={
  step:number, draft:Record<Field,number>, page:(index:number)=>void,
  change:(field:Field,id:number)=>void, close:(save:boolean)=>void, reset:()=>void
@@ -31,6 +31,7 @@ type Props={
 type Options=Pick<Props,'step'|'draft'|'page'|'change'>
 
 function CharacterOptions({step,draft,page,change}:Options){
+ const coat=coatFields[draft.pet]
  function choices(label:string,field:Field,labels?:string[]){
   const swatches=field in palettes?palettes[field as Tint]:undefined
   const list=labels??swatches!.map(([name])=>name)
@@ -51,7 +52,15 @@ function CharacterOptions({step,draft,page,change}:Options){
    {step===1&&<>{choices('Hair','hair')}{choices('Eyes','eyes')}{choices('Skin','skin')}</>}
    {step===2&&<>{choices('Outfit','cut',costumes[draft.gender])}{choices('Main color','color')}</>}
    {step===3&&<>{choices('Glove style','glove',gloves)}{choices('Sword, boots & cuffs','gear')}</>}
-   {step===4&&<>{choices('Companion','pet',companions)}{choices('Collar color','collar')}</>}
+   {step===4&&<>
+    <div className="petOptions">
+     {choices('Companion','pet',companions)}
+     {choices('Coat',coat.pattern,patterns)}
+    </div>
+    {choices('Main color',coat.base)}
+    {draft[coat.pattern]===1&&choices('Markings',coat.marks)}
+    {choices('Collar color','collar')}
+   </>}
   </div>
  </>
 }

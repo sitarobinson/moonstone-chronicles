@@ -6,6 +6,7 @@ import {
  SphereGeometry,TorusGeometry
 } from 'three'
 import {pigment} from './character.js'
+import {baseFur as fur,marking,blush as rosy,furFinish} from './coat.js'
 import {modelHand} from './hands.js'
 import {gearFinish} from './wardrobe.js'
 import {hairFinish,hairLocks,sidePart} from './hair.js'
@@ -944,15 +945,12 @@ function plush(parent,center,size,color,count,depth,shape){
   c.multiplyScalar(1+.052*y+.125*wave)
  })
  coat.position.set(...center)
- coat.material=velvet
+ coat.material=furFinish
  return coat
 }
 
 function companion(cat){
- const fur=cat?0xfff6ed:0xefa45f,apricot=cat?0xfa9b57:0xe7934b
  const pad=cat?0xf59a98:0xb95b38,coffee=cat?0xac504b:0x53281b
- const honey=new Color(cat?fur:0xffce86),caramel=new Color(0xd37b40)
- const ginger=new Color(apricot)
  const smooth=MathUtils.smoothstep
  const parts=[]
  function pivot(parent,...point){
@@ -968,16 +966,16 @@ function companion(cat){
   oval(paw,pad,0,-.142,-.013,.05,.009,.036)
   for(let i=-1;i<=1;i++){
    const z=-.095+.019*i*i
-   oval(paw,fur,i*.054,-.074,z,.052,.068,.062)
+   oval(paw,fur,i*.054,-.074,z,.052,.068,.062).material=furFinish
    oval(paw,pad,i*.048,-.14,z+.007,.018,.008,.022)
   }
  }
  plush(companionBody,[0,.375,.073],[.278,.276,.443],fur,32,.057,(v,c)=>{
   if(cat){
-   c.lerp(ginger,smooth(v.y+.51*v.z+.18*sin(v.x*5),.21,.38))
+   c.lerp(marking,smooth(v.y+.51*v.z+.18*sin(v.x*5),.21,.38))
    return 0
   }
-  c.lerp(caramel,.38*smooth(v.y,-.2,.91))
+  c.multiplyScalar(1-.11*smooth(v.y,-.2,.91))
   return .15+.85*smooth(-v.y,.1,.87)
  })
  const hips=[]
@@ -987,15 +985,14 @@ function companion(cat){
   plush(hip,[0,0,0],[.137,.172,.2],fur,18,.036)
  }
  if(cat){
-  // A long soft hook, with two cream bands and a white tip.
-  const cream=new Color(fur)
+  // A long soft hook with two bands and a contrasting tip.
   sweep(wag,[[0,0,0],[-.085,.036,.225],[-.26,.155,.336],[-.368,.426,.277],
    [-.278,.548,.216],[-.167,.492,.176]],t=>.092*Math.min(1,Math.sqrt(12*(1-t)))+.001,
-   t=>ginger.clone().lerp(cream,Math.max(smooth(t,.815,.838),smooth(cos(25*t-3.17),.18,.53)*(1-smooth(t,.55,.6)))),64,22)
+   t=>marking.clone().lerp(fur,Math.max(smooth(t,.815,.838),smooth(cos(25*t-3.17),.18,.53)*(1-smooth(t,.55,.6)))),64,22).material=furFinish
  }else{
   // A short upturned puff, with a narrow root to bend from as he wags.
-  sweep(wag,[[0,0,0],[0,.032,.118],[0,.123,.176],[0,.212,.162]],.078,apricot)
-  plush(wag,[0,.212,.16],[.122,.142,.132],fur,18,.156,(v,c)=>{c.lerp(honey,.63*smooth(v.y,-.5,.86))})
+  sweep(wag,[[0,0,0],[0,.032,.118],[0,.123,.176],[0,.212,.162]],.078,fur).material=furFinish
+  plush(wag,[0,.212,.16],[.122,.142,.132],fur,18,.156,(v,c)=>{c.lerp(marking,smooth(v.y,-.08,.36)).multiplyScalar(1+.24*smooth(v.y,-.5,.86))})
  }
  // A dyed collar, gold piping and a free-swinging eight-point star tag.
  // Anchor the front at the tag. Carry the band up and over the shoulders
@@ -1003,7 +1000,7 @@ function companion(cat){
  const collar=pivot(companionBody,0,.315,-.49)
  // Fill the scruff between head and chest when the muzzle reaches forward.
  plush(collar,[0,.091,.354],[.276,.249,.341],fur,48,.091,(v,c)=>{
-  c.lerp(honey,.68*smooth(-v.z,0,.89))
+  if(!cat)c.multiplyScalar(1+.22*smooth(-v.z,0,.89))
   return smooth(-v.y,.23,.72)
  })
  loft(collar,[
@@ -1023,7 +1020,6 @@ function companion(cat){
  badge(tag,0,-.064,-.011,.068)
 
  // Place the eyes and nose flush with the cheeks on either coat.
- const cheek=new Color(cat?0xff8e99:0xff8a68)
  const width=y=>.427*(1-.148*y)
  const depth=y=>.389*(1-.075*y)
  const faceZ=(x,y)=>{
@@ -1037,13 +1033,16 @@ function companion(cat){
   const blush=Math.exp(-(((Math.abs(x)-.537)/.157)**2+((y+.516)/.095)**2))
   if(cat){
    const blaze=y+.59*Math.sqrt(x*x+.018)-.456-.105*Math.cos(x*4)
-   c.lerp(ginger,smooth(blaze+.43*smooth(z,-.1,.65),-.074,.079))
-   if(z<0)c.lerp(cheek,.61*Math.exp(-(((Math.abs(x)-.58)/.221)**2+((y+.394)/.136)**2)))
+   c.lerp(marking,smooth(blaze+.43*smooth(z,-.1,.65),-.074,.079))
+   if(z<0)c.lerp(rosy,.61*Math.exp(-(((Math.abs(x)-.58)/.221)**2+((y+.394)/.136)**2)))
    return 0
   }
+  // Follow the dome of the crown so the spot stays well above both eyes.
+  const spot=smooth(.31*x+.82*y-.48*z,.875,.925)
+  c.lerp(marking,spot)
   if(z<0){
-   c.lerp(honey,.74*Math.exp(-((x/.39)**2+((y+.51)/.31)**2)))
-   c.lerp(cheek,.49*blush)
+   c.multiplyScalar(1+.31*Math.exp(-((x/.39)**2+((y+.51)/.31)**2)))
+   c.lerp(rosy,.49*blush)
   }
   // Keep a scalloped outline at the crown, fading to short fur at the nape.
   return smooth(z+.34*Math.max(0,y),-.65,-.17)*(1-.94*smooth(z,-.26,.34))
@@ -1054,19 +1053,19 @@ function companion(cat){
   ears.push(ear)
   if(cat){
    // Rounded, tapered ears nest into the crown, with a recessed pink shell.
-   loft(ear,[[-.057,.048,.047,apricot,-.11*s],[.022,.118,.098,apricot,-.089*s],[.107,.146,.115,apricot,-.057*s],
-    [.227,.131,.095,apricot,-.031*s],[.307,.09,.069,apricot,-.014*s],
-    [.363,.039,.039,0xffba86,.014*s],[.372,.001,.001,cream,.02*s]],42).material=velvet
-   loft(ear,[[.069,.072,.012,fur,-.062*s,-.061],[.129,.109,.034,0xffccbd,-.05*s,-.083],[.168,.098,.033,0xffb4af,-.031*s,-.086],
-    [.246,.074,.027,0xffded5,-.012*s,-.077],[.309,.042,.019,fur,.001*s,-.057],
-    [.338,.002,.002,fur,.014*s,-.043]],32).material=velvet
+   loft(ear,[[-.057,.048,.047,marking,-.11*s],[.022,.118,.098,marking,-.089*s],[.107,.146,.115,marking,-.057*s],
+    [.227,.131,.095,marking,-.031*s],[.307,.09,.069,marking,-.014*s],
+    [.363,.039,.039,marking,.014*s],[.372,.001,.001,marking,.02*s]],42).material=furFinish
+   loft(ear,[[.069,.072,.012,0xf5ad9e,-.062*s,-.061],[.129,.109,.034,0xffccbd,-.05*s,-.083],[.168,.098,.033,0xffb4af,-.031*s,-.086],
+    [.246,.074,.027,0xffded5,-.012*s,-.077],[.309,.042,.019,0xffc6ba,.001*s,-.057],
+    [.338,.002,.002,0xffdbc8,.014*s,-.043]],32).material=velvet
    for(let j=0;j<2;j++){
     const x=.307*s,y=-.079+.046*j
     sweep(muzzle,[[x,y,faceZ(x,y)],[.374*s,y+.013*j,faceZ(.374,y)-.036],
-     [.479*s,y-.032+.061*j,-.178]],t=>.007*sin(t*pi)**.38+.001,0xe09467)
+     [.479*s,y-.032+.061*j,-.178]],t=>.007*sin(t*pi)**.38+.001,0xb68272)
    }
-  }else plush(ear,[.149*s,-.18,0],[.167,.198,.168],apricot,24,.138,(v,c)=>{
-   c.lerp(caramel,.65*smooth(-v.y,-.14,.87))
+  }else plush(ear,[.149*s,-.18,0],[.167,.198,.168],marking,24,.138,(v,c)=>{
+   c.multiplyScalar(.92-.19*smooth(-v.y,-.14,.87))
    v.x=v.x*(1-.14*v.y)-s*.296*v.y
    v.z+=.17*v.y
   })

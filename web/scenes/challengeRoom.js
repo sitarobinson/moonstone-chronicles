@@ -1,6 +1,6 @@
 import {MathUtils,TorusGeometry,Shape,ShapeGeometry} from 'three'
 import {group,mesh,orb,box,cyl,limb} from '../../world.js'
-import {challenges,sunX,aligned,livingRoot,lightMix} from '../gameplay/wingChallenges.js'
+import {challenges,sunX,aligned,sunWindow,catches,livingRoot,lightMix} from '../gameplay/wingChallenges.js'
 import {bake,lamp,star,moon} from './materials.js'
 
 const {PI,sin,cos}=Math
@@ -59,12 +59,19 @@ function sun(parent,sites){
   orb(ray,0xff9822,0,.63,0,.16,.29,.14,true)
  }
  bake(disc)
+ // One lamp above the hoop for each catch.
+ const tally=Array.from({length:catches},(_,j)=>orb(parent,ink,(j-1)*.62,3.72,-1.41,.17))
+ const unlit=tally[0].material
  return (p,t)=>{
   disc.position.x=p.solved?0:sunX(t)
   disc.rotation.z=t*.49
-  rim.visible=p.solved||aligned(t)
+  // The lit ring marks the catch zone, so it shrinks as the window narrows.
+  const width=sunWindow(p)
+  rim.scale.setScalar(p.solved?1:width/1.22)
+  rim.visible=p.solved||aligned(t,width)
   lever.rotation.x=rim.visible?-.59:.47
   lever.children[1].material=rim.visible?moon:pink
+  tally.forEach((m,j)=>m.material=p.solved||j<p.values[0]?star:unlit)
  }
 }
 
@@ -108,19 +115,17 @@ export function doorLock(bars){
 function key(parent,sites){
  const [[x,z]]=sites
  const stone=group(parent,x,0,z)
+ stone.name='Cracked rock'
  orb(stone,0x6c5260,0,.78,0,1.36,1.42,1.22)
  const crack=[[-.27,2.05,.39],[.17,1.68,.91],[-.31,1.15,1.17],[.12,.83,1.23],[-.45,.43,1.1]]
  for(let j=1;j<crack.length;j++)limb(stone,star,crack[j-1],crack[j],.059)
  for(let i=0;i<4;i++)crackle(stone,i)
  bake(stone)
- const debris=group(parent,x,0,z)
- for(let j=0;j<12;j++)orb(debris,0x826369,sin(j*2.4),.105,cos(j*2.4),.32,.2,.24)
- bake(debris)
  const key=brassKey(parent)
+ key.name='Loose brass key'
  key.position.set(x,1,z)
  return (p,t)=>{
   stone.visible=!p.values[0]&&!p.solved
-  debris.visible=!stone.visible
   key.visible=p.values[0]===1&&!p.solved
   key.rotation.x=-1
   key.rotation.z=.42*sin(t)
@@ -225,7 +230,7 @@ function roots(parent,sites){
 
 function frogs(parent,sites){
  const pond=group(parent)
- orb(pond,0x227477,0,.025,.6,7.18,.089,2.13)
+ orb(pond,0x227477,0,.025,.6,8.5,.089,2.13)
  const frogs=sites.map(([x,z])=>{
   cyl(pond,0x75bf50,x,.158,z,1.12,1.15,.116,22)
   for(let k=0;k<8;k++)limb(pond,jade,[x,.219,z],[x+.97*cos(k*PI/4),.219,z+.97*sin(k*PI/4)],.023)
@@ -261,18 +266,19 @@ function spire(parent,sites){
   else orb(posts,ice,x,2.48,z,.22,.36,.22,true)
  })
  bake(posts)
- const hoops=[cream,moon,0x6283da].map((c,j)=>{
+ // Four rings, smallest first. Keep the widest inside the post's base.
+ const hoops=[cream,moon,0x6283da,0x3b4fa8].map((c,j)=>{
   const hoop=group(parent)
-  ring(hoop,0,0,0,.376+.261*j,.217,c).rotation.x=PI/2
-  ring(hoop,0,.143,0,.493+.261*j,.033,gold).rotation.x=PI/2
+  ring(hoop,0,0,0,.36+.23*j,.18,c).rotation.x=PI/2
+  ring(hoop,0,.12,0,.47+.23*j,.03,gold).rotation.x=PI/2
   return bake(hoop)
  })
  return p=>hoops.forEach((h,i)=>{
   const j=p.solved?2:p.values[i]
   let below=0
-  for(let k=i+1;k<3;k++)if(p.solved||p.values[k]===j)below++
+  for(let k=i+1;k<hoops.length;k++)if(p.solved||p.values[k]===j)below++
   const raised=p.selected===j&&p.values.indexOf(j)===i
-  h.position.set(sites[j][0],raised?3.26:.652+.474*below,sites[j][1])
+  h.position.set(sites[j][0],raised?3.26:.6+.41*below,sites[j][1])
  })
 }
 

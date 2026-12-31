@@ -1,5 +1,5 @@
 import {
- BackSide,DataTexture,LinearFilter,LinearMipmapLinearFilter,Mesh,RepeatWrapping,ShaderMaterial,
+ BackSide,DoubleSide,DataTexture,LinearFilter,LinearMipmapLinearFilter,Mesh,RepeatWrapping,ShaderMaterial,
  SphereGeometry,Vector3,Color
 } from 'three'
 
@@ -38,10 +38,62 @@ function skyTexture(){
  return map
 }
 
-export function skydome(){
+// Distant ridges and the sky share these values, including the gradual
+// horizon change on each bridge. Local fog still conceals unexplored paths.
+export function atmosphere(){
+ return {horizon:{value:new Color()},sun:{value:new Vector3()},dusk:{value:0},gold:{value:0}}
+}
+
+const gradient=`
+ uniform vec3 horizon,sun;
+ uniform float dusk,gold;
+ vec3 skyColor(float elevation,float facing){
+  vec3 high=mix(vec3(.043,.37,.96),vec3(.012,.017,.09),dusk);
+  high=mix(high,vec3(.21,.18,.52),.58*gold);
+  return mix(horizon+vec3(1.5,.62,.12)*gold*facing,high,smoothstep(.04,.73,elevation));
+ }`
+
+export function mountainMaterial(uniforms=atmosphere()){
+ return new ShaderMaterial({
+  uniforms,side:DoubleSide,vertexColors:true,
+  vertexShader:`${gradient}
+   varying vec3 ridge;
+   void main(){
+    vec4 world=modelMatrix*vec4(position,1.);
+    vec3 ray=world.xyz-cameraPosition;
+    float distanceToEye=length(ray);
+    vec3 d=ray/distanceToEye;
+    float facing=max(0.,dot(d,sun));
+    vec3 haze=skyColor(d.y,pow(facing,5.));
+    haze+=vec3(1.,.66,.29)*pow(facing,19.)*(.34*(1.-dusk)+gold*1.6);
+    // Let the foothills dissolve into the haze. A little side light and
+    // blue in the snow keep the two ridgelines distinct even at twilight.
+    float detail=smoothstep(.025,.24,d.y)*mix(1.,.61,smoothstep(125.,560.,distanceToEye));
+    float light=.56+.44*abs(dot(normal,sun));
+    vec3 stone=color*light*mix(vec3(.6,.79,1.),vec3(.035,.06,.16),dusk);
+    float ice=smoothstep(.44,.9,color.r);
+    stone+=ice*light*mix(vec3(.6,.61,.65),vec3(.055,.09,.18),dusk);
+    ridge=mix(haze,stone,.44*detail);
+    // Keep distant peaks inside the 164 m sky dome without extending
+    // the gameplay camera's depth range or changing their bearing.
+    vec4 eye=viewMatrix*world;
+    if(!isOrthographic && distanceToEye>100.){
+     eye.xyz*=(100.+58.*(1.-100./distanceToEye))/distanceToEye;
+    }
+    gl_Position=projectionMatrix*eye;
+   }`,
+  fragmentShader:`varying vec3 ridge;
+   void main(){
+    gl_FragColor=vec4(ridge,1.);
+    #include <colorspace_fragment>
+   }`
+ })
+}
+
+export function skydome(air=atmosphere()){
  const uniforms={
-  horizon:{value:new Color()},clock:{value:0},dusk:{value:0},gold:{value:0},skyMap:{value:skyTexture()},
-  sun:{value:new Vector3()},moon:{value:new Vector3()},bright:{value:new Vector3()},
+  ...air,clock:{value:0},skyMap:{value:skyTexture()},
+  moon:{value:new Vector3()},bright:{value:new Vector3()},
   sunUp:{value:0},moonUp:{value:0}
  }
  const material=new ShaderMaterial({
@@ -50,15 +102,14 @@ export function skydome(){
    void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 vDir;
    uniform sampler2D skyMap;
-   uniform float clock,dusk,gold,sunUp,moonUp;
-   uniform vec3 sun,moon,bright,horizon;
+   ${gradient}
+   uniform float clock,sunUp,moonUp;
+   uniform vec3 moon,bright;
    void main(){
     vec3 d=normalize(vDir);
     float lightDot=max(0.,dot(d,sun));
     float facing=pow(lightDot,5.);
-    vec3 high=mix(vec3(.043,.37,.96),vec3(.012,.017,.09),dusk);
-    high=mix(high,vec3(.21,.18,.52),.58*gold);
-    vec3 sky=mix(horizon+vec3(1.5,.62,.12)*gold*facing,high,smoothstep(.04,.73,d.y));
+    vec3 sky=skyColor(d.y,facing);
     float veil=smoothstep(.025,.41,d.y);
     if(dusk>.01){
      vec2 uv=vec2(atan(d.x,-d.z)*.7957747,d.y*1.63);

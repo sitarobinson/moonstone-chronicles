@@ -38,23 +38,25 @@ export function sealCrest(parent){
  return trial=>stones.forEach((m,j)=>m.material=earned(trial,seals[j])?aquamarine:dark)
 }
 
-function pathTile(p,data,j,area){
- const w=data.step-.08
- box(p,brass,0,.088,0,w,.13,w)
- box(p,ink,0,.159,0,w-.11,.036,w-.11)
+function pathMedallion(p,data,j,area){
+ const r=data.step/2-.04
+ cyl(p,brass,0,.088,0,r,r,.13,40)
+ cyl(p,ink,0,.159,0,r-.055,r-.055,.036,40)
+ band(p,r-.095,.185,.032,gold)
  const special=j===data.start||j===data.end
- for(const s of [-1,1])for(const b of [-1,1]){
-  box(p,gold,s*(w/2-.21),.197,b*(w/2-.21),.19,.03,.19).rotation.y=quarter/2
+ for(let k=0;k<4;k++){
+  const a=k*quarter
+  orb(p,gold,(r-.15)*Math.sin(a),.212,(r-.15)*Math.cos(a),.083,.044,.154,true).rotation.y=a
  }
  if(j===data.start){
-  rosette(p,8,w*.213,.245,star)
+  rosette(p,8,r*.426,.245,star)
   cyl(p,star,0,.25,0,.28,.29,.074,18)
  }else if(j===data.end){
-  box(p,star,0,.243,0,w*.4,.061,w*.4).rotation.y=quarter/2
-  box(p,ink,0,.282,0,w*.25,.032,w*.25).rotation.y=quarter/2
+  box(p,star,0,.243,0,r*.8,.061,r*.8).rotation.y=quarter/2
+  box(p,ink,0,.282,0,r*.5,.032,r*.5).rotation.y=quarter/2
  }else rosette(p,area===3?6:8,.415,.219,enamel[area])
  bake(p)
- const face=box(p,dark,0,.183,0,w-.27,.03,w-.27)
+ const face=cyl(p,dark,0,.183,0,r-.135,r-.135,.03,40)
  const jewel=orb(p,star,0,1,0,.18,.31,.18,true)
  return (state,t)=>{
   const lit=state.solved||state.trail.includes(j)
@@ -88,8 +90,22 @@ function wheel(p,data,j,area){
  cyl(hand,gold,0,.37,0,.31,.39,.21,16)
  bake(hand)
  const jewel=orb(hand,dark,0,.5,0,.26,.19,.26,true)
+ // A visible gear links this wheel to its eastern neighbour and spins with it.
+ const gap=j<data.pads.length-1?(data.pads[j+1].x-data.pads[j].x)/2:0
+ const gear=gap?group(p,gap,0,0):null
+ if(gear){
+  cyl(gear,brass,0,.2,0,.3,.3,.15,16)
+  for(let k=0;k<8;k++){
+   const tooth=group(gear)
+   tooth.rotation.y=k*Math.PI/4
+   box(tooth,gold,0,.2,.34,.14,.13,.12)
+  }
+  cyl(gear,gold,0,.3,0,.09,.09,.08,12)
+  bake(gear)
+ }
  return (state,t)=>{
   const n=state.solved?data.goal[j]:state.turns[j]
+  if(gear)gear.rotation.y=quarter*2*(n-turnOffset(state,j,t))
   hand.rotation.y=-quarter*(n-turnOffset(state,j,t))
   jewel.material=n%4===data.goal[j]?aquamarine:dark
  }
@@ -101,8 +117,8 @@ function turnOffset(state,j,t){
 }
 
 function conduit(p,data,j,area){
- box(p,brass,0,.078,0,2.705,.117,2.705)
- box(p,stone[area],0,.16,0,2.6,.081,2.6)
+ cyl(p,brass,0,.078,0,1.3525,1.3525,.117,40)
+ cyl(p,stone[area],0,.16,0,1.3,1.3,.081,40)
  band(p,1.081,.199,.032,gold)
  cyl(p,ink,0,.214,0,1.017,1.017,.041,32)
  if(j===0||j===8){
@@ -195,7 +211,7 @@ export function puzzleRoom(parent,area,room){
   const draw=scene(parent,data)
   return (trial,t)=>draw(trial.wings[room-3],t)
  }
- const build={path:pathTile,dial:wheel,flow:conduit,echo:bell}[data.kind]
+ const build={path:pathMedallion,dial:wheel,flow:conduit,echo:bell}[data.kind]
  const parts=data.pads.map(({x,z},j)=>build(group(parent,x-shrine,0,z),data,j,area))
  return (trial,t)=>{
   const state=trial.wings[room-3]

@@ -24,9 +24,9 @@ To bring back the Moonstone, the traveler must free four temples. Lio knows wher
 
 The traveler folds the map and slips it between the pages of Father’s journal. By now, they’d expected to be back on the road.
 
-> “Toto and I will stay until we put this right, Lio. I promise. We’ll bring back the Moonstone and restore all four regions.”[^promise]
+> “Toto and I will stay until we put this right, Lio. I promise. We’ll bring back the Moonstone and restore all four regions.”
 
-“We appreciate your help,” Lio says. “It’s a crazy time we’re living in.”
+“Strange days,” Lio says. “I’m glad you’re here.”
 
 ## Sunvale and the first note
 
@@ -118,7 +118,7 @@ Kit asks if Toto can come over to play tomorrow.
 
 Pip calls everyone to supper. Bram has cooked for the whole village. As the apple pie makes its way around the table, Nell, the innkeeper, turns to the traveler.
 
-“You promised you’d stay until the Moonstone was safe. Well, it’s safe now, and I’d miss you two terribly. How would you like to make Sunvale your home?”[^invitation]
+“You promised you’d stay until the Moonstone was safe. Well, it’s safe now, and I’d miss you two terribly. How would you like to make Sunvale your home?”
 
 There’s room for a cottage by the west wall, Lio says. Should he draw it on the map?
 
@@ -127,6 +127,8 @@ There’s room for a cottage by the west wall, Lio says. Should he draw it on th
 ## A light on the porch
 
 Rowan promises to start that evening. Mira offers to stitch the curtains. For tonight, there’s still a room at Amberlight Lodge, with a little bed beside the big one for Toto.
+
+After the feast, a little girl named Poppy comes to stay with her grandpa Otis on the west lane.
 
 The Frostblade still hangs at the traveler’s hip on the walk back to the lodge. At seven the next morning, the cottage on the west lane is ready. The traveler hangs the sword and its scabbard side by side on the bare living-room wall.
 
@@ -163,7 +165,3 @@ These are gaps in the current story. The answers are still open.
 5. **The trail after Gloamwood.** The gates open in sequence. What clues make the traveler think the thief crossed Lotus Delta, then climbed toward Cloudspire?
 6. **The missing confrontation.** How did the Moonstone reach the Sky Temple? What connects the Aurora Lynx to the thief, and where is the thief when the traveler arrives?
 7. **Keeping the Moonstone safe.** Where does the crescent belong after the traveler claims it? What will keep it safe once the pair settle in Sunvale?
-
-[^promise]: Proposed opening dialogue. The current recording promises to restore the four regions without saying how long the traveler will stay.
-
-[^invitation]: Proposed feast dialogue. Nell’s current recording still refers to the original one-night visit.

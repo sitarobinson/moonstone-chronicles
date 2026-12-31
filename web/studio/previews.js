@@ -19,10 +19,12 @@ export function previewRegion(game,params){
   const now=Date.now(),time=new Date(now)
   game.previewOffset=(params.has('closing')?time.setHours(20,59,36,0):time.setHours(night?22:12,0,0,0))-now
  }
- if(params.has('homecoming')||params.has('home')||params.has('building')||params.has('restored')){
+ const visit=game.allLocals.find(person=>person.name.toLowerCase()===params.get('meet'))
+ const building=params.has('building')||visit?.afterFeast&&!params.has('home')&&!params.has('restored')
+ if(params.has('homecoming')||params.has('home')||building||params.has('restored')){
   settleWorld(game)
-  game.home.moved=!params.has('homecoming')&&!params.has('building')
-  if(params.has('building')){
+  game.home.moved=!params.has('homecoming')&&!building
+  if(building){
    game.setClock(Date.now())
    game.startCottage()
   }

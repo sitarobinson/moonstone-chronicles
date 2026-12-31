@@ -2,7 +2,8 @@ import {
  Color,DataTexture,DataUtils,DirectionalLight,EquirectangularReflectionMapping,Fog,
  HalfFloatType,HemisphereLight,LinearFilter,MathUtils,RGBAFormat,Vector3
 } from 'three'
-import {farBank,landing} from '../gameplay/reaches.js'
+import {farBank,landing,shrine} from '../gameplay/reaches.js'
+import {dawnLights,dawnRoom,vaultedSky} from './dawn.js'
 import {skydome} from './dome.js'
 
 // The same warm sky and cool horizon light the varnish, silk and metal.
@@ -60,10 +61,10 @@ export function horizon(out,area,{night,gold},road,z){
  return out.lerp(sunset,.66*gold)
 }
 
-export function light(scene,renderer,studio=false){
+export function light(scene,renderer,studio=false,air){
  if(studio)scene.background=new Color(0xc5c4d3)
  else scene.fog=new Fog(0xbedff3,1,124)
- const sky=studio?null:skydome(),u=sky?.material.uniforms
+ const sky=studio?null:skydome(air),u=sky?.material.uniforms
  if(sky)scene.add(sky)
  const sun=new DirectionalLight(0xffe5c2,2.84)
  sun.position.set(-18,41,34)
@@ -78,6 +79,12 @@ export function light(scene,renderer,studio=false){
  const rim=new DirectionalLight(0xffe9cc,1.01)
  rim.position.set(8,11,-16)
  scene.add(sun,sun.target,bounce,rim)
+ const interior=studio?null:dawnLights(true)
+ if(interior){
+  interior.position.x=shrine
+  interior.visible=false
+  scene.add(interior)
+ }
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
  if(hdr){
   scene.environment??=reflections()
@@ -97,6 +104,17 @@ export function light(scene,renderer,studio=false){
   if(shadowCenter)sun.target.position.copy(shadowCenter)
   else sun.target.position.set(0,0,0)
   if(sky)sky.visible=!temple
+  const dawn=temple&&dawnRoom(r.area,r.chamber)
+  if(interior)interior.visible=dawn
+  sun.visible=bounce.visible=rim.visible=!dawn
+  if(dawn){
+   interior.userData.aim(r.chamber,state)
+   scene.fog.color.setHex(0x653a4c)
+   scene.background=vaultedSky
+   if(hdr)scene.environmentIntensity=.39
+   last=null
+   return
+  }
   if(temple||studio){
    if(temple){
     scene.fog.color.copy(templeFog)

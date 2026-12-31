@@ -1,12 +1,15 @@
 import {slideSeconds} from '../web/gameplay/sunstones.js'
 import {gate,sanctuarySize,door,shrine,boundary,trailheads,origin,landing,farBank,exit,entrance} from '../web/gameplay/reaches.js'
 import assert from 'node:assert/strict'
-import {Box3,Color,Group,Mesh,SphereGeometry,BoxGeometry,MeshBasicMaterial,InstancedMesh,PerspectiveCamera,Fog,Scene} from 'three'
+import {bankRadius,crossings,seedBeds} from '../web/gameplay/crossings.js'
+import {worldLandmarks} from '../web/ui/worldMap.js'
+import {Matrix4,Vector3,Box3,Color,Group,Mesh,SphereGeometry,BoxGeometry,MeshBasicMaterial,InstancedMesh,PerspectiveCamera,Fog,Scene} from 'three'
 import {sceneCache,sceneKey,releaseScene} from '../web/rendering/streaming.ts'
 import {batch} from '../web/rendering/batch.js'
 import {createFace} from '../web/characters/face.js'
 import {geometryBytes} from '../web/rendering/performance.ts'
 import {createIslands} from '../web/scenes/islands.js'
+import {buildChamber} from '../web/scenes/dungeon.js'
 import {Game,room} from '../game.js'
 import {hero} from '../web/rigs/hero.js'
 import {previewRegion} from '../web/studio/previews.js'
@@ -138,6 +141,23 @@ assert.notEqual(sceneKey({...crypt,room:1}),sceneKey(crypt))
  assert.equal(instances,1)
 }
 
+// Inspect the first build step before the floor is batched with the props.
+// Each region keeps its own stone palette and the same flat walking height.
+for(let area=0;area<4;area++)for(let room=0;room<7;room++){
+ const root=new Group(),build=buildChamber(root,area,room)
+ build.next()
+ const stone=root.getObjectByName('Temple flagstones')
+ assert.ok(stone,'Missing flagstones in temple '+area+', room '+room)
+ const {geometry}=stone
+ geometry.computeBoundingBox()
+ const {min,max}=geometry.boundingBox
+ assert.ok(min.x< -9.9&&min.z< -9.9&&max.x>9.9&&max.z>9.9)
+ assert.equal(max.y,0)
+ assert.ok(min.y<0)
+ build.return()
+ geometry.dispose()
+}
+
 // Real terrain, trails, all twenty-eight chambers and an immediate second visit.
 // This counts model buffers. It does not simulate WebGL or estimate FPS.
 const scene=new Scene(),camera=new PerspectiveCamera(),game=new Game()
@@ -190,6 +210,14 @@ function show(){
    'Mountain slopes must clear the entire route from Sunvale through Cloudspire')
  }
  assert.ok(beyond,'Northern peaks beyond the Sky Temple')
+ let summit=0
+ for(let j=1;j<p.count;j++){
+  if(p.getY(j)>p.getY(summit))summit=j
+ }
+ assert.ok(p.getZ(summit)<north-100)
+ const angle=Math.atan2(p.getY(summit),-p.getZ(summit))
+ assert.ok(angle>.25&&angle<.43,'Distant peaks visible over the village skyline')
+ assert.equal(range.material.fog,false)
  // Changing the local origin at either end of a bridge must not move the peaks.
  for(const head of trailheads){
   game.pos.copy(head)
@@ -220,6 +248,20 @@ function tour(){
    assert.equal(update.prepareTravel(area),true)
    r.travel(game,area-1,{road:true})
    show()
+   const trail=scene.getObjectByName('trail:'+(area-1))
+   const trees=trail.getObjectsByProperty('name','Waterside tree')
+   const sides=new Set(),matrix=new Matrix4()
+   for(const tree of trees){
+    assert.ok(tree.isInstancedMesh)
+    for(let j=0;j<tree.count;j++){
+     tree.getMatrixAt(j,matrix)
+     const pos=new Vector3().setFromMatrixPosition(matrix).applyMatrix4(tree.matrixWorld)
+     const x=pos.x-origin
+     assert.ok(crossings[area-1].banks.every(([a])=>Math.abs(x-a)>bankRadius+1),'Keep trunks clear of the playable banks')
+     sides.add(Math.sign(x))
+    }
+   }
+   assert.equal(sides.size,area===3?0:2,'Only the marsh and delta have wooded shores')
    game.pos.z=-6
    show()
    assert.ok(scene.getObjectByName('region:'+area)?.visible)
@@ -247,7 +289,11 @@ function tour(){
   for(let room=0;room<7;room++){
    r.trial.room=room
    show()
-   assert.ok(scene.getObjectByName('temple:'+area+':'+room)?.visible)
+   const chamber=scene.getObjectByName('temple:'+area+':'+room)
+   assert.ok(chamber?.visible)
+   chamber.traverse(mesh=>{
+    if(mesh.isMesh)assert.ok(mesh.material.isMaterial,'Invalid material in '+chamber.name)
+   })
    assert.ok(!scene.getObjectByName('World mountains').visible)
   }
  }
@@ -262,6 +308,77 @@ const first=tour(),second=tour()
 assert.equal(first.retained,second.retained)
 assert.ok(second.peak<128*1024*1024,'Check memory growth of the non-village scenery')
 console.log('Passed scene preloading, disposal, camera detail levels and repeated tours')
+
+// The first seed bed shares its island with a spring. The spring has a
+// slightly longer reach, so the flower must still work after the heal.
+for(const [i,road] of crossings.entries()){
+ r.travel(game,i,{road:true})
+ const [x,z]=road.rest
+ game.pos.set(origin+x,0,z+2.2)
+ game.hp=50
+ show()
+ const trail=scene.getObjectByName('trail:'+i)
+ const spring=trail.getObjectByName('Resting spring')
+ assert.ok(spring.visible&&spring.getObjectByName('Spring water'))
+ r.tick(game,0)
+ show()
+ assert.equal(game.hp,100)
+ assert.ok(!spring.visible)
+ assert.ok(!worldLandmarks(game).some(m=>m.short==='Spring'))
+ if(i===1){
+  const flowers=trail.getObjectsByProperty('name','Lotus seed bed')
+  const bridge=trail.getObjectByName('Lily bridge')
+  assert.deepEqual(flowers.map(m=>m.visible),[true,true])
+  assert.ok(worldLandmarks(game).some(m=>m.short==='Lotus'))
+  for(const [j,[a,b]] of seedBeds.entries()){
+   game.pos.set(origin+a,0,b)
+   r.tick(game,0)
+   show()
+   assert.deepEqual(flowers.map(m=>m.visible),[false,j===0])
+   assert.equal(bridge.visible,j===1)
+   assert.equal(game.solid(origin+6,-18),!bridge.visible)
+  }
+  assert.ok(!worldLandmarks(game).some(m=>m.short==='Lotus'))
+ }
+ // Rebuild the crossing as seen from the next region.
+ update.clear()
+ r.travel(game,i+1)
+ game.pos.z=10
+ show()
+ const rebuilt=scene.getObjectByName('trail:'+i)
+ assert.ok(!rebuilt.getObjectByName('Resting spring').visible)
+ if(i===1){
+  assert.ok(rebuilt.getObjectByName('Lily bridge').visible)
+  assert.ok(rebuilt.getObjectsByProperty('name','Lotus seed bed').every(m=>!m.visible))
+ }
+}
+{
+ r.travel(game,0,{temple:true,room:6})
+ const [[x,z,radius]]=r.challenge.sites
+ game.pos.set(shrine+x,0,z+radius+.57)
+ function checkRock(rock,key){
+  show()
+  const hall=scene.getObjectByName('temple:0:6')
+  assert.equal(hall.getObjectByName('Cracked rock').visible,rock)
+  assert.equal(hall.getObjectByName('Loose brass key').visible,key)
+  assert.equal(game.solid(shrine+x,z),rock)
+ }
+ checkRock(true,false)
+ assert.ok(game.bomb())
+ checkRock(false,true)
+ assert.doesNotMatch(r.task,/rubble/)
+ game.interact()
+ checkRock(false,false)
+ update.clear()
+ checkRock(false,false)
+ assert.equal(r.onward,false)
+ game.pos.set(shrine,0,-7.4)
+ game.interact()
+ assert.ok(r.onward)
+ checkRock(false,false)
+ update.clear()
+}
+console.log('Passed one-use springs, lotus beds, lily bridge and brass key cleanup')
 
 // Exercise the live camera while it backs away from Pip after the editor
 // has used its own preview scene. Only the GPU calls are stubbed.
@@ -545,7 +662,80 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
  // Travel, the map and indoor lighting all share a single sky clock.
  const dome=world.getObjectByName('Local sky')
  const sun=world.children.find(o=>o.isDirectionalLight&&o.castShadow)
+ const interior=world.getObjectByName('Dawn interior lights')
+ const lamps=interior.children.filter(o=>o.isSpotLight||o.isPointLight)
+ assert.equal(lamps.length,5)
+ assert.equal(lamps.filter(o=>o.castShadow).length,1)
+ const visitor=new Game(undefined,stage.flowers,true)
+ for(const room of [0,1,2,6,4,3,5,0]){
+  visitor.reaches.travel(visitor,0,{temple:true,room})
+  stage.frame(visitor,0)
+  const pilot=[0,2,4].includes(room)
+  assert.equal(interior.visible,pilot)
+  assert.equal(sun.visible,!pilot)
+  assert.equal(!!world.background.isDataTexture,pilot)
+  const hall=world.getObjectByName('temple:0:'+room)
+  const motes=hall.getObjectByName('Sunlit dust')
+  const glass=hall.getObjectsByProperty('name','Dawn stained glass')
+  const pools=hall.getObjectsByProperty('name','Stained glass on flagstones')
+  assert.equal(glass.length,room===0?4:0)
+  for(const name of ['Dawn window light','Stained glass on flagstones','Sunlit dust']){
+   const counts=hall.userData.walls.map(wall=>wall.getObjectsByProperty('name',name).length)
+   assert.deepEqual(counts,room===0?[2,0,0,0]:[0,0,0,0])
+  }
+  const key=lamps.find(lamp=>lamp.isSpotLight)
+  if(pilot){
+   assert.ok(world.fog.far<94)
+   const north=lamps.filter(l=>l.isPointLight&&l.position.z===-9)
+   assert.equal(north.length,2)
+   for(const light of north)assert.equal(light.position.y,room===0?3.2:room===4?1.91:2.57)
+   if(room!==0)assert.ok(key.position.distanceTo(new Vector3(-8.86,4.69,-3.16))<1)
+  }else assert.equal(world.fog.far,94)
+  if(room===0){
+   // Only the gallery has a matched pair beside the entrance, leaving
+   // the two side doorways free of stained glass.
+   const windows=hall.userData.walls.map(wall=>glass.filter(p=>p.parent===wall))
+   assert.deepEqual(windows.map(row=>row.length),[2,0,2,0])
+   assert.deepEqual(windows[2].map(p=>p.position.x),[-4.78,4.78])
+   const sunlit=windows[0][0].material,shaded=windows[2][0].material
+   assert.equal(windows[2][1].material,shaded)
+   assert.equal(shaded.map,sunlit.map)
+   for(const channel of ['r','g','b'])assert.ok(shaded.color[channel]<sunlit.color[channel])
+   const pane=windows[0].find(p=>p.position.x<0)
+   const source=hall.worldToLocal(pane.getWorldPosition(new Vector3()))
+   assert.ok(source.x<0&&source.z<0)
+   assert.ok(Math.hypot(key.position.x-source.x,key.position.z-source.z)<1)
+   // Projections share the glass pattern and stay below combat warnings.
+   for(const pool of pools){
+    const wall=pool.parent.parent
+    assert.equal(pool.material.uniforms.glass.value,wall.getObjectByName('Dawn stained glass').material.map)
+    assert.equal(pool.material.depthWrite,false)
+    assert.ok(pool.position.y<.055&&pool.renderOrder<0)
+   }
+   // Sunlight follows the sky clock. Nothing streams in after dark.
+   const {sunlight}=pools[0].material.uniforms
+   const levels=['day','night','day'].map(mode=>{
+    stage.sky.select(mode,visitor.t)
+    stage.frame(visitor,0)
+    assert.equal(pools[0].material.visible,mode==='day')
+    assert.equal(hall.getObjectByName('Dawn window light').material.visible,mode==='day')
+    assert.equal(motes.material.uniforms.sunlight,sunlight)
+    return [sunlight.value.r,sunlit.color.r,key.intensity]
+   })
+   assert.equal(levels[1][0],0)
+   for(let j=0;j<3;j++)assert.ok(levels[1][j]<levels[0][j]&&levels[2][j]===levels[0][j])
+   assert.ok(levels[1][2]>0,'Lanterns keep the gallery lit at night')
+   for(const t of [7.2,2.1]){
+    visitor.t=t
+    stage.frame(visitor,0)
+    assert.equal(motes.material.uniforms.clock.value,t)
+   }
+  }
+ }
+ console.log('Passed Dawn room lighting, gallery-only stained glass and reversible dust')
  const uniforms=dome.material.uniforms
+ const ridges=world.getObjectByName('World mountains').material.uniforms
+ for(const property of ['horizon','dusk','gold','sun'])assert.equal(ridges[property],uniforms[property])
  const {sky}=stage,now=new Date('2026-06-21T16:49:30Z')
  sky.site=timeZoneSite('America/New_York',-240)
  const time=walker.t
@@ -560,6 +750,7 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
   function outdoors(){
    stage.frame(walker,0)
    assert.ok(dome.visible)
+   assert.ok(sun.visible&&!interior.visible)
    assert.equal(uniforms.dusk.value,night)
    assert.equal(sun.intensity<2,!!night)
    assert.ok(world.fog.color.equals(uniforms.horizon.value))
@@ -579,7 +770,14 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
    walker.reaches.travel(walker,area,{temple:true})
    stage.frame(walker,0)
    assert.equal(dome.visible,false)
-   assert.equal(sun.intensity,1.45)
+   assert.equal(interior.visible,area===0)
+   assert.equal(sun.visible,area!==0)
+   if(area)assert.equal(sun.intensity,1.45)
+   const encounters=world.getObjectByName('Encounters')
+   stage.overhead(walker,0,0,16)
+   assert.equal(encounters.visible,false)
+   stage.frame(walker,0)
+   assert.equal(encounters.visible,true)
    walker.reaches.leaveTemple(walker)
    outdoors()
    if(area<3){

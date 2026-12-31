@@ -127,6 +127,11 @@ function restore(game,s){
    restoreHP(trial.sentries,t.sentries)
    list(t.challenges,trial.challenges.length).forEach(({solved,values},j)=>{
     const p=trial.challenges[j]
+    // Snow Spire gained a fourth ring. It starts at the bottom of the first post.
+    if(p.kind==='spire'&&Array.isArray(values)&&values.length===3)values=solved?[2,2,2,2]:[...values,0]
+    // Sun Catcher now counts catches. Lily Leap grew from five lilies to seven.
+    if(p.kind==='sun'&&Array.isArray(values)&&!values.length)values=[0]
+    if(p.kind==='frogs'&&Array.isArray(values)&&values.length===5)values=solved?[0,0,0,1,0,0,0]:p.start.slice()
     requireValid(typeof solved==='boolean'&&validValues(p,values))
     Object.assign(p,{solved,values})
    })

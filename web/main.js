@@ -19,7 +19,7 @@ import {previewRegion,previewVillage} from './studio/previews.js'
 import {createHud} from './ui/components/HUD.tsx'
 import {createStoryScreen,mountInterlude} from './ui/components/StoryScreen.tsx'
 import {outfits} from './characters/wardrobe.js'
-import {conversation,replies} from './gameplay/neighbors.js'
+import {conversation,conversationStage,replies} from './gameplay/neighbors.js'
 import {sites,lane} from './gameplay/sites.js'
 import {createStage} from './scenes/stage.js'
 import {createEditor} from './ui/creator.js'
@@ -347,6 +347,7 @@ function talk(purchased){
   game.returnedFromRoom=false
   question=replies.nap
  }else if(game.reaches.won)question=undefined
+ else if(answer&&conversationStage(game)>0)question=replies.advice
  if(speaker===game.neighbors[2]&&purchased)question=game.coins<potionPrice?undefined:replies.another
  function say(line,choice,advance){
   menus.talk({title:speaker.name+' · '+speaker.role,line,question:choice,farewell,

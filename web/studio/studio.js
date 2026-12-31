@@ -97,10 +97,11 @@ const collections={monsters,shopkeepers}
 function sampleShopkeeper(g,shop,action,time,close){
  g.reset()
  const member=villageCast[shop]
+ if(member.person.afterFeast)g.home.moved=true
  const person=member.local===undefined?g.neighbors[member.shop]:g.locals[member.local]
  // The day and night clerks share the same desk and simulation slot.
  if(person.name!==member.person.name)Object.assign(person,member.person)
- const size=residents[person.name]?.size??1
+ const design=residents[person.name],size=design?.size??1
  const working=typeof action==='number'
  g.t=time+(working?action:0)
  if(working){
@@ -113,7 +114,9 @@ function sampleShopkeeper(g,shop,action,time,close){
  }
  const {x,z}=person,y=ground(x,z)
  g.pos.set(x,y,z+6)
- const target=new Vector3(x,y+size*(close?1.93:working?1.34:1.43),z)
+ const headY=design?.headY??2
+ const aim=close?headY-.07:working?1.34:headY*.5+.43
+ const target=new Vector3(x,y+size*aim,z)
  const picking=person.role==='Grocer'&&working&&action===0
  if(!close&&picking)target.x-=.33
  return {target,shop,action,height:size*(close?1.02:working?1.86:1.72),width:size*(close?.99:picking?1.62:1.31)}

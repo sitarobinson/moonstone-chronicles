@@ -1,4 +1,4 @@
-import {CatmullRomCurve3,Color,ExtrudeGeometry,Shape,TubeGeometry,Vector3} from 'three'
+import {CatmullRomCurve3,Color,ExtrudeGeometry,Shape,TubeGeometry,LatheGeometry,Vector2,Vector3} from 'three'
 import {group,mesh,box,limb,orb,cyl,pi,sin,cos} from '../../../world.js'
 import {hairLocks} from '../hair.js'
 import {bow} from '../wardrobe.js'
@@ -89,6 +89,60 @@ function kit(head,locks,[,,hair]){
  bow(ribbon,0,0,0,berry,.94)
  for(const s of [-1,1])for(let j=0;j<3;j++)
   puff(ribbon,cream,s*(.112+.042*cos(j*2.1)),.017+.032*sin(j*2.1),-.052,.01)
+}
+
+const rose=0xe96591,petal=0xffaec2,lace=0xfff5e9
+function heartPin(parent,x,y,z,size,color){
+ const shape=new Shape()
+ shape.moveTo(0,-1)
+ shape.bezierCurveTo(-.36,-.69,-1,-.29,-1,.28)
+ shape.bezierCurveTo(-1,.96,-.29,1,0,.48)
+ shape.bezierCurveTo(.29,1,1,.96,1,.28)
+ shape.bezierCurveTo(1,-.29,.36,-.69,0,-1)
+ const pin=mesh(parent,new ExtrudeGeometry(shape,{depth:.18,bevelSize:.07,bevelThickness:.09,bevelSegments:2,curveSegments:6}),color,x,y,z)
+ pin.scale.setScalar(size)
+ return pin
+}
+
+function poppy(head,locks,[,,hair]){
+ const lock=cap(locks,hair)
+ // A soft bell of overlapping curls turns under at the nape.
+ for(let j=-8;j<=8;j++){
+  const a=.217*j,x=sin(a),z=cos(a),drop=.036*cos(2.5*j)
+  lock([[0,.49,.038],[.32*x,.387,.059+.26*z],[.424*x,.09,.056+.394*z],
+   [.453*x,-.096,.064+.398*z],[.43*x,-.246+drop,.081+.338*z],
+   [.329*x,-.284+drop,.068+.30*z],[.30*x,-.219,.026+.22*z]],.134,j%2?light:main,{crown:true,flat:.61})
+ }
+ for(const s of [-1,1]){
+  lock([[.01,.493,.052],[.285*s,.412,-.158],[.428*s,.256,-.186],
+   [.474*s,.068,-.173],[.411*s,-.04,-.231],[.339*s,-.025,-.26]],.142,main,{...shine,drape:true})
+  lock([[0,.518,.026],[.174*s,.443,-.239],[.322*s,.286,-.329],[.39*s,.128,-.312],
+   [.423*s,.012,-.277],[.324*s,-.029,-.299]],.13,light,{...shine,drape:true})
+ }
+ // Blunt, side-swept fringe and a single curled cowlick.
+ for(const j of [-1,1,0]){
+  const x=j*.118
+  lock([[.027,.482,.055],[.067+.49*x,.484,-.169],[.051+x,.364,-.345],
+   [.035+x,.211,-.408],[-.031+x,.118+.047*j*j,-.409],[-.1+x,.112+.05*j*j,-.365]],
+   j?.103:.124,j?main:light,{...shine,drape:true})
+ }
+ lock([[-.016,.445,-.09],[.022,.587,-.145],[.124,.639,-.17],
+  [.227,.591,-.195],[.22,.508,-.22],[.164,.491,-.248]],.037,light)
+ const ribbon=group(head,-.333,.29,-.391)
+ ribbon.rotation.set(.24,.36,.32,'YXZ')
+ ribbon.scale.setScalar(.874)
+ bow(ribbon,0,0,0,rose,1)
+ for(const s of [-1,1]){
+  const loop=group(ribbon,.118*s,.019,-.014)
+  loop.rotation.z=.34*s
+  puff(loop,petal,0,0,-.006,.106,.078,.05)
+  puff(loop,lace,0,.026,-.035,.101,.018,.019)
+ }
+ heartPin(ribbon,0,0,-.103,.045,lace)
+ const clip=group(head,.317,.21,-.419)
+ clip.rotation.set(.21,-.56,-.24,'YXZ')
+ heartPin(clip,0,0,0,.05,brass)
+ heartPin(clip,0,.002,-.012,.039,lace)
 }
 
 function otis(head,locks,[,,hair]){
@@ -227,6 +281,40 @@ function playBoot(leg){
  cyl(leg,berry,0,-.472,0,.151,.149,.202,20)
  cyl(leg,0xff8a55,0,-.393,0,.159,.159,.042,20)
 }
+// Shape the piping and the fabric with the same scallop at each hem.
+function poppyDress(g,[coat,accent,,skin]){
+ blouse(g,coat,skin)
+ function flounce(color,profile){
+  const geo=new LatheGeometry(profile.map(([r,y])=>new Vector2(r,y)),96)
+  const p=geo.attributes.position
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+   const wave=cos(12*Math.atan2(x,z)),edge=Math.min(1,Math.hypot(x,z)**3*5)
+   const fold=1+.026*wave*edge
+   p.setXYZ(i,x*fold,.91*y+.086-.032*wave*edge,z*fold*.87)
+  }
+  geo.computeVertexNormals()
+  mesh(g,geo,color)
+ }
+ flounce(lace,[[0,.407],[.576,.407],[.61,.443],[.588,.526],[.45,.698]])
+ flounce(coat,[[.51,.504],[.632,.511],[.644,.554],[.581,.683],[.452,.83],[.315,.934]])
+ flounce(lace,[[.638,.569],[.626,.596]])
+ flounce(lace,[[.328,.772],[.531,.786],[.474,.885],[.355,1.018]])
+ tailored(g,accent,[[.378,.939],[.369,.965],[.354,1.044],[.316,1.067]],.88)
+ for(const s of [-1,1])puff(g,lace,.132*s,1.37,-.251,.142,.107,.044).rotation.z=s*.35
+ bow(g,0,1.219,-.317,accent,.85)
+ heartPin(g,0,1.219,-.406,.05,petal)
+ bow(g,-.326,.869,-.316,rose,.67)
+ bow(g,0,.989,.353,accent,1.08)
+}
+function slippers(leg){
+ cyl(leg,lace,0,-.289,0,.114,.109,.528,18)
+ puff(leg,0x984969,0,-.666,-.046,.159,.048,.227)
+ puff(leg,rose,0,-.584,-.046,.163,.109,.229)
+ for(const s of [-1,1])puff(leg,petal,s*.046,-.499,-.179,.056,.041,.032).rotation.z=s*.36
+ puff(leg,brass,0,-.49,-.205,.026)
+}
+
 function otisCoat(g,[coat,accent,,skin]){
  blouse(g,coat,skin)
  tailored(g,coat,[[0,.71],[.368,.724],[.383,.782],[.352,.973],[.363,1.251]],.877)
@@ -279,6 +367,9 @@ export const residents={
   size:.945,head:1.285,rest:.558,sleeves:{shirt:cream}},
  Kit:{palette:[0x325982,0xffbd36,0x612b24,0xf8a674],iris:0x978329,style:kit,freckles:true,clothes:playSuit,boots:playBoot,
   size:.69,head:1.413,smile:1,width:.079,rest:.46,sleeves:{shirt:0xffbd36,rolled:true,collar:cream}},
+ Poppy:{palette:[0xff9bb6,0xc9487c,0xffc1d5,0xffe1ce],iris:0xe7658a,style:poppy,clothes:poppyDress,boots:slippers,
+  size:.536,head:1.43,headY:1.632,bodyScale:[.87,.765,.87],smile:1,idleSmile:.83,width:.066,rest:.61,
+  clasp:true,sleeves:{shirt:lace,rolled:true,collar:rose}},
  Otis:{palette:[0x253858,0xe46429,0x747585,0xdf956b],iris:0xb66a24,style:otis,clothes:otisCoat,
   size:.964,head:1.256,smile:.48,width:.061,rest:.482,older:true,pants:{fabric:0x605362,leather:0x6a3828}},
  Rowan:{palette:[0x49674e,0xffcf6a,0x421f22,0xaf6238],iris:0x704644,style:rowan,clothes:apron,

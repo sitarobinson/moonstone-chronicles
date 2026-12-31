@@ -176,6 +176,7 @@ console.log('Passed four one-time temple openings, solid walls and all three cro
   assert.ok(!r.strike)
  }
  assert.equal(events.includes('homecoming'),false)
+ assert.ok(!g.locals.some(n=>n.name==='Poppy'))
  assert.ok(g.fastTravel(0))
  tick(g,4)
  assert.ok(!g.home.moved&&g.home.readyAt)
@@ -189,6 +190,7 @@ console.log('Passed four one-time temple openings, solid walls and all three cro
   assert.notEqual(scene,g)
   assert.ok(view.width>0&&view.height>0)
   const crowd=[...scene.neighbors,...scene.locals,scene.june]
+  assert.ok(!crowd.some(n=>n.name==='Poppy'),'Poppy arrives after the feast')
   if(scene.feasting){
    seating++
    assert.ok(crowd.every(n=>n.seated))
@@ -209,6 +211,19 @@ console.log('Passed four one-time temple openings, solid walls and all three cro
  assert.ok(meeting&&exchange&&seating)
  assert.equal(clip.advance(0),false)
  clip.close()
+ const poppy=g.locals.find(n=>n.name==='Poppy')
+ assert.ok(poppy)
+ g.setClock(hour(12))
+ stand(g,poppy.x+1.38,poppy.z)
+ assert.equal(g.neighbor,poppy)
+ assert.equal(voices.Poppy[0],'I’m staying with my grandpa Otis for a little while.')
+ assert.deepEqual(conversation(g,poppy),[voices.Poppy[0]])
+ g.setClock(hour(21))
+ assert.equal(g.neighbor,null)
+ g.finishCottage()
+ assert.deepEqual(conversation(g,poppy),[voices.Poppy[1]])
+ g.reset()
+ assert.ok(!g.locals.some(n=>n.name==='Poppy'))
 }
 console.log('Passed friendly wildlife, first return, voiced map exchange and feast')
 

@@ -38,11 +38,11 @@ try{
  const href=hosted.match(/<link [^>]*href="([^"]+\.css)"/)[1]
  let css=(await asset(href,'text/css')).toString()
  for(const selector of [':root','#hud','#panel','#atlas','#story','#creator','#studio'])assert.ok(css.includes(selector),selector)
- for(const name of ['Heroine','Relics']){
-  const path=css.match(new RegExp('url\\(([^)]*'+name+'-[^)]*\\.png)\\)'))[1]
-  const png=await asset(new URL(path,new URL(href,base)),'image/png')
-  assert.ok(png.equals(await readFile('web/images/'+name+'.png')),name)
-  css=css.replaceAll(path,'data:image/png;base64,'+png.toString('base64'))
+ for(const [name,type] of [['Heroine','png'],['Relics','png'],['World','webp']]){
+  const path=css.match(new RegExp('url\\(([^)]*'+name+'-[^)]*\\.'+type+')\\)'))[1]
+  const image=await asset(new URL(path,new URL(href,base)),'image/'+type)
+  assert.ok(image.equals(await readFile('web/images/'+name+'.'+type)),name)
+  css=css.replaceAll(path,'data:image/'+type+';base64,'+image.toString('base64'))
  }
  assert.ok(html.includes('<style>'+css+'</style>'),'Hosted and offline styles differ')
 
@@ -76,8 +76,11 @@ assert.equal(reloads,1)
 console.log('Passed local file refresh')
 
 for(const text of [...neighbors.map(p=>p.question),...Object.values(replies)])assert.ok(clips.Traveler[text],text)
+const victories=[1,2,3].map(count=>({
+ count:3,done:true,reaches:{bosses:[0,1,2].map(i=>({hp:i<count?0:1}))}
+}))
 for(const p of neighbors){
- for(const props of [{},{done:true},{count:3},{returnedFromRoom:true},{roomKey:true},{reaches:{won:true}}]){
+ for(const props of [{},{count:3},...victories,{returnedFromRoom:true},{roomKey:true},{reaches:{won:true}}]){
   for(const text of conversation({reaches:{},...props},p))assert.ok(clips[p.name][text],text)
  }
 }
@@ -94,11 +97,11 @@ assert.equal(shots[theft+1][4],'angry')
 assert.equal(shots.filter(s=>s[4]==='theft').length,1)
 assert.equal(shots[theft-1][3],'Father')
 assert.equal(shots[theft][3],'Traveler')
-assert.match(shots[theft][2],/someone… someone/)
+assert.match(shots[theft][2],/someone stole the Moonstone/)
 assert.equal(shots.at(-2)[3],'Traveler')
 assert.match(shots.at(-2)[2],/restore all four regions/)
 assert.equal(shots.at(-1)[3],'Lio')
-assert.match(shots.at(-1)[2],/We appreciate your help/)
+assert.match(shots.at(-1)[2],/I’m glad you’re here/)
 // Skipping while a recording decodes must never replay the old speaker.
 const decoded=[],started=[],stopped=[]
 const context={
@@ -108,8 +111,9 @@ const context={
  createBufferSource:()=>({connect(){},start(){started.push(this)},stop(){stopped.push(this)}})
 }
 const speech=dialogue(context,{},clips)
-const first=speech.say('Pip',neighbors[0].hello)
-const second=speech.say('Lio',neighbors[1].hello)
+const [pip,lio]=neighbors.map(person=>conversation({},person)[0])
+const first=speech.say('Pip',pip)
+const second=speech.say('Lio',lio)
 decoded[1]({sampleRate:24000,getChannelData:()=>new Float32Array(2000).fill(.1)})
 decoded[0]({})
 await Promise.all([first,second])
@@ -164,8 +168,8 @@ const requests=[],originalFetch=globalThis.fetch
 try{
  globalThis.fetch=(url,{signal})=>new Promise(resolve=>requests.push({url,signal,resolve}))
  const online=dialogue(context,{},remote)
- const old=online.say('Pip',neighbors[0].hello)
- const latest=online.say('Lio',neighbors[1].hello)
+ const old=online.say('Pip',pip)
+ const latest=online.say('Lio',lio)
  assert.ok(requests[0].signal.aborted)
  const ok={ok:true,arrayBuffer:async()=>new ArrayBuffer(3)}
  requests[0].resolve(ok)

@@ -3,6 +3,7 @@ import {puzzles,blowing,gusts} from '../web/gameplay/temples.js'
 import {crates,tiles,tileHeight,awning,stepAt,turnDelivery,vault,roof,slideSeconds,statueSlide} from '../web/gameplay/sunstones.js'
 import {coinSpace,coinRoutes} from '../web/gameplay/coins.js'
 import assert from 'node:assert/strict'
+import lines from '../web/voices/lines.json' with {type:'json'}
 import {Box3,Color,Raycaster,PerspectiveCamera,Scene,Vector3,Quaternion} from 'three'
 import {Game,potionPrice,coinSites,chests,destination,grove,lampSites,ground,room} from '../game.js'
 import {gardens} from '../web/gameplay/backyards.js'
@@ -22,7 +23,8 @@ import {shellRadius,releaseTime,dropDelay,landing,farBank,gate,sanctuarySize,tra
 import {createFlight} from '../web/characters/dragon/flight.js'
 import {hero as heroine,body,head,arms,legs} from '../web/rigs/hero.js'
 import {dragon,wings,breathOrigin} from '../web/rigs/dragon.js'
-import {muzzle,paws} from '../web/rigs/companion.js'
+import {muzzle,paws,companionBody} from '../web/rigs/companion.js'
+import {furFinish} from '../web/characters/coat.js'
 import {gearFinish,outfits} from '../web/characters/wardrobe.js'
 import {loadCharacter,saveCharacter,original as defaultCharacter,costumes,hairstyles,pigment} from '../web/characters/character.js'
 import {createCast} from '../web/characters/cast.js'
@@ -37,7 +39,7 @@ import {mistwing} from '../web/characters/monsters/mistwing.js'
 import {locals,nightClerk,laneRoom} from '../web/gameplay/lane.js'
 import {createVillagers,createShopPreview,villageCast} from '../web/characters/villagers/villagers.js'
 import {recipe} from '../web/characters/villagers/bakery.js'
-import {worldChart} from '../web/ui/worldMap.js'
+import {worldChart,worldView,worldPosition,sheets,placeAt,worldLandmarks} from '../web/ui/worldMap.js'
 import {mapView} from '../web/ui/map.js'
 
 const near=(actual,expected,epsilon=1e-6)=>assert.ok(Math.abs(actual-expected)<epsilon,actual+' != '+expected)
@@ -240,6 +242,27 @@ function moveTo(g,x,z){
  console.log('Passed gradual healing, interrupted sleep and waking with Toto')
 }
 
+// Talk before and after opening the temple, then after each of the first three guardians.
+{
+ const hero=new Game()
+ const expected={
+  Pip:[[1,2],[12,13],[3,4],[14,15],[16,17]],
+  Lio:[[6,7],[19,20],[8,9],[21,22],[23,24]],
+  Bram:[[2,1],[12,4],[3,13],[14,15],[16,17]],
+  Fern:[[1],[16],[3],[17],[18]],
+  Mira:[[1],[1],[7],[8],[9]]
+ }
+ for(let stage=0;stage<5;stage++){
+  if(stage===1)hero.count=3
+  if(stage>=2)hero.reaches.bosses[stage-2].hp=0
+  for(const [name,rows] of Object.entries(expected)){
+   const person=hero.neighbors.find(p=>p.name===name)
+   assert.deepEqual(conversation(hero,person),rows[stage].map(n=>lines[name][n-1]),name+' stage '+stage)
+  }
+  if(stage===2)hero.done=true
+ }
+}
+
 // Approach each resident from public space and render the conversation pose.
 {
  // Lio stands beside the central aisle. Walk straight at him and then
@@ -291,7 +314,7 @@ function moveTo(g,x,z){
   }
   const first=conversation(hero,person)
   hero.done=true
-  if(i!==3&&i!==4)assert.notDeepEqual(conversation(hero,person),first)
+  if(i!==4)assert.notDeepEqual(conversation(hero,person),first)
   hero.done=false
  }
  assert.equal(chats.length,6)
@@ -662,6 +685,13 @@ let lampClearance=Infinity
  for(const side of [-1,1])for(const offset of [halfTemple/2,halfTemple-.3]){
   for(const depth of [.6,4,7.1])assert.ok(nearby(paving,gate.x+side*offset,gate.z+depth,.55)>=0)
  }
+ // The village remains visible from Firefly Marsh. Check both sides of
+ // the gate, including the western hillside that used to bury the trees.
+ const soil=scene.getObjectByName('Sunvale ground').geometry.attributes.position
+ for(let i=0;i<soil.count;i++){
+  if(soil.getZ(i)>start.z-sanctuarySize.depth-2)continue
+  assert.ok(soil.getY(i)<start.y-1.46,'Sunvale terrain must stay below the marsh')
+ }
  // Break ground and pave the approach together. Earlier saves must
  // restore the meadow across the whole lot and the approach.
  {
@@ -910,7 +940,8 @@ let lampClearance=Infinity
 {
  const data=new Map()
  const store={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)}
- const choice={...defaultCharacter,gender:1,cut:4,style:2,color:6,skin:5,eyes:6,hair:1,pet:1,collar:4,glove:2,gear:8}
+ const choice={...defaultCharacter,gender:1,cut:4,style:2,color:6,skin:5,eyes:6,hair:1,pet:1,collar:4,glove:2,gear:8,
+  dogPattern:1,catPattern:0,dogCoat:6,dogMarks:7,catCoat:3,catMarks:5}
  assert.deepEqual(loadCharacter(store),defaultCharacter)
  assert.ok(saveCharacter(choice,store))
  assert.deepEqual(loadCharacter(store),choice)
@@ -918,7 +949,7 @@ let lampClearance=Infinity
  assert.deepEqual(loadCharacter(store),{...defaultCharacter,gender:1,style:2,cut:2})
  data.set('moonstone.character','{')
  assert.deepEqual(loadCharacter(store),defaultCharacter)
- data.set('moonstone.character',JSON.stringify({cut:5,hair:-1,skin:2.4,pet:1,eyes:'1',gender:8,gear:9,glove:-1}))
+ data.set('moonstone.character',JSON.stringify({cut:5,hair:-1,skin:2.4,pet:1,eyes:'1',gender:8,gear:9,glove:-1,dogCoat:12,catPattern:-1}))
  assert.deepEqual(loadCharacter(store),{...defaultCharacter,pet:1})
  const blocked={getItem(){throw Error('disabled')},setItem(){throw Error('disabled')}}
  assert.deepEqual(loadCharacter(blocked),defaultCharacter)
@@ -1188,6 +1219,33 @@ let lampClearance=Infinity
   }
  }
  const count=scene.children.length
+ for(const pet of [0,1]){
+  const solid={...defaultCharacter,pet,dogPattern:0,catPattern:0,dogCoat:0,catCoat:0,dogMarks:4,catMarks:4}
+  cast.customize(solid)
+  const {color,position}=muzzle.getObjectByProperty('material',furFinish).geometry.attributes
+  const back=companionBody.children.find(m=>m.material===furFinish).geometry.attributes.color
+  const plain=color.array.slice(),plainBack=back.array.slice()
+  cast.customize({...solid,dogMarks:7,catMarks:7})
+  assert.deepEqual(color.array,plain,'Markings are hidden on a solid coat')
+  const two={...solid,dogPattern:1,catPattern:1}
+  cast.customize(two)
+  const marked=color.array.slice()
+  assert.notDeepEqual(marked,plain)
+  if(!pet){
+   assert.deepEqual(back.array,plainBack,'The dog’s back keeps its main color')
+   for(let i=0;i<position.count;i++){
+    if(plain[i*3]!==marked[i*3])assert.ok(position.getY(i)>.16,'The spot stays on the crown')
+   }
+  }
+  cast.customize({...two,collar:3})
+  assert.deepEqual(color.array,marked)
+  for(const change of [{catCoat:5,dogCoat:5},{catMarks:7,dogMarks:7}]){
+   cast.customize({...two,...change})
+   assert.notDeepEqual(color.array,marked)
+  }
+  cast.customize(solid)
+  assert.deepEqual(color.array,plain,'Dye changes are reversible on the same rig')
+ }
  assert.equal(costumes.length,2)
  for(const gender of [0,1]){
   const shapes=new Set()
@@ -1591,7 +1649,7 @@ function solveWings(hero){
   }else if(p.kind==='echo'){
    go(hero,p.pads[3])
    walk(hero,p.song.length*.74+.1)
-   for(const j of [0,2,1,2])go(hero,p.pads[j])
+   for(const j of p.song)go(hero,p.pads[j])
   }else if(p.kind==='pairs'){
    go(hero,p.pads[0])
    go(hero,p.pads[1])
@@ -2750,6 +2808,82 @@ for(const area of [2,3]){
  console.log('Passed sword, Star Bomb, shared targets and recharge')
 }
 
+// Both sides of each crossing represent the same point on the world map.
+{
+ const hero=new Game(),r=hero.reaches
+ assert.equal(sheets.length,7)
+ for(const sheet of sheets)assert.equal(placeAt(sheet.x,sheet.z),sheet)
+ assert.equal(placeAt(70,0),undefined)
+ for(const head of trailheads){
+  for(const bank of [head,farBank]){
+   hero.pos.copy(bank)
+   const [x,z]=worldPosition(hero)
+   r.crossBank(hero,true)
+   const next=worldPosition(hero)
+   near(next[0],x);near(next[1],z)
+  }
+ }
+ for(const [w,h] of [[1440,900],[390,844],[680,320],[320,565]]){
+  const {screen,wide}=worldView(w,h,0,0,1)
+  assert.equal(wide,w>h)
+  let previous=screen(0,38)
+  for(const {x,z} of sheets){
+   const [a,b]=screen(x,z)
+   assert.ok(a>0&&b>0&&a<w&&b<h)
+   assert.ok(wide?a>previous[0]:b<previous[1])
+   previous=[a,b]
+   const detail=worldView(w,h,x,z,3)
+   assert.deepEqual(detail.screen(x,z),[w/2,h/2])
+   const north=detail.screen(x,z-1)
+   near(north[0],w/2+(wide?detail.scale:0))
+   near(north[1],h/2-(wide?0:detail.scale))
+  }
+ }
+ r.travel(hero,3,{temple:true})
+ const last=sheets.at(-1)
+ assert.deepEqual(worldPosition(hero),[last.x,last.z+entrance.z])
+ const chart=worldChart(hero)
+ assert.equal(chart.match(/data-trail=/g).length,6)
+ for(const trail of r.trails)trail.fill(1)
+ assert.doesNotMatch(worldChart(hero),/data-trail=/)
+}
+
+// Zooming in reveals only surveyed landmarks. A missing objective never
+// highlights the bell, and a discovered region keeps its own lock state.
+{
+ const hero=new Game(),r=hero.reaches
+ const labels=()=>worldLandmarks(hero)
+ const active=()=>labels().filter(p=>p.active).map(p=>p.short)
+ assert.deepEqual(active(),[])
+ for(const [, , ,name] of sites)assert.ok(labels().some(p=>p.name===name))
+ assert.ok(!labels().some(p=>p.short==='Cottage'||p.icon==='taken'))
+ hero.count=3
+ hero.collected.fill(true)
+ assert.equal(labels().filter(p=>p.icon==='taken').length,3)
+ assert.deepEqual(active(),['Temple of Dawn'])
+ r.bosses[0].hp=0
+ hero.done=true
+ assert.deepEqual(active(),['Firefly Marsh'])
+ r.travel(hero,0,{road:true})
+ assert.ok(!labels().some(p=>p.short==='Spring'))
+ r.trails[0].fill(1)
+ assert.ok(labels().some(p=>p.short==='Spring'))
+ r.travel(hero,1)
+ assert.ok(!labels().some(p=>p.short==='Flower'))
+ r.trails[3].fill(1)
+ assert.equal(labels().filter(p=>p.short==='Flower').length,3)
+ assert.ok(labels().some(p=>p.name==='Lantern Crypt · Locked'))
+ r.lit=3
+ assert.deepEqual(active(),['Lantern Crypt'])
+ r.travel(hero,2)
+ assert.ok(labels().some(p=>p.name==='Lantern Crypt'))
+ assert.ok(!labels().some(p=>p.short==='Return'||p.icon==='back'))
+ assert.ok(!labels().some(p=>p.name.includes('Sky Temple')))
+ r.travel(hero,0,{temple:true,room:2})
+ assert.deepEqual(worldPosition(hero),[sheets[0].x,sheets[0].z+gate.z])
+ assert.deepEqual(active(),[])
+ console.log('Passed continuous map, landmark discovery and bell objectives')
+}
 // World map destinations always land outdoors, including from a boss room.
 {
  const hero=new Game(),r=hero.reaches
@@ -3434,6 +3568,53 @@ for(const sign of [1,-1]){
    assert.ok(g.reaches.blocked(shrine+x*8.6,z*9,.31))
   }
  }
+}
+
+// The thin rugs and inlays are underfoot. Offerings, statues and pillars
+// must stay behind the same boundary as the walls, even in closed bays.
+{
+ const bounds=new Box3(),ray=new Raycaster()
+ for(const room of [0,4,2]){
+  const floor=new Scene(),walls=chamber(floor,0,room)
+  assert.ok(bounds.setFromObject(floor,true).max.y<.03)
+  assert.equal(walls.length,4)
+  for(const wall of walls){
+   // Inspect each wall in its own north-facing coordinates.
+   wall.rotation.y=0
+   wall.updateMatrixWorld(true)
+   if(room===0)for(const name of ['Dawn hanging','Dawn urn']){
+    const ornaments=wall.getObjectsByProperty('name',name)
+    const pairs=ornaments.map(obj=>{
+     assert.ok(obj.children.length>0,'Build the ornament inside its positioned group')
+     const {x,y,z}=obj.getWorldPosition(new Vector3())
+     const size=bounds.setFromObject(obj,true).getSize(new Vector3())
+     const colors=obj.children.map(part=>part.material.color.getHex())
+     return {x,y,z,size,colors}
+    }).sort((a,b)=>a.x-b.x)
+    assert.ok(pairs.length>=2&&pairs.length%2===0)
+    for(let j=0;j<pairs.length/2;j++){
+     const a=pairs[j],b=pairs.at(-1-j)
+     near(a.x,-b.x)
+     near(a.y,b.y)
+     near(a.z,b.z)
+     near(a.size.distanceTo(b.size),0)
+     assert.deepEqual(a.colors,b.colors)
+    }
+   }
+   wall.traverse(part=>{
+    if(!part.isMesh)return
+    const {min,max}=bounds.setFromObject(part,true)
+    if(max.y<=.03||min.y>=3.3)return
+    if(wall.userData.threshold&&min.x>=-2.62&&max.x<=2.62)return
+    assert.ok(max.z<=-9.16,'Keep Dawn room '+room+' clear at walking height')
+   })
+   if(wall.userData.threshold)for(const x of [-1,0,1]){
+    ray.set(new Vector3(x,1.96,0),new Vector3(0,0,-1))
+    assert.equal(ray.intersectObject(wall).length,0)
+   }
+  }
+ }
+ console.log('Passed Dawn decoration, floor and passage clearance')
 }
 
 // Both openings must be clear at eye height. The stairs climb away from

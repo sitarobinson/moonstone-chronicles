@@ -95,6 +95,23 @@
 #features .dyes [data-id="0"][data-field=gear][aria-pressed=true]{outline-offset:0;color:var(--gold)}
 #features .dyes [data-id="0"][data-field=gear][aria-pressed=true]::before{color:var(--gold)}
 
+/* Give each pet a coat selector and two rows of fur swatches. */
+#features .petOptions{display:grid;gap:9px;margin-bottom:var(--gap)}
+#features .petOptions fieldset{margin:0;clear:both;--row:clamp(36px,5vh,46px)}
+#features .petOptions legend{float:left;width:32%;margin:0;line-height:var(--row);font-size:clamp(14px,1.6vw,17px)}
+#features .petOptions fieldset>div{gap:6px}
+#features .petOptions fieldset button{
+ flex:1 1 0;min-width:0;min-height:var(--row);padding:3px 1px;gap:4px;font-size:clamp(14px,1.6vw,17px)
+}
+#features .petOptions svg{width:22px;height:22px}
+#features .petOptions~fieldset .dyes{gap:clamp(6px,1vw,10px)}
+#features .petOptions~fieldset .dyes button{max-width:38px}
+@media(max-width:365px){
+ #features .petOptions legend{width:32%;font-size:13px}
+ #features .petOptions svg{width:17px;height:17px}
+ #features .petOptions~fieldset .dyes [aria-pressed=true]{outline-offset:1px}
+}
+
 /* Navigation and actions */
 #designer footer{margin-top:var(--gap);border-top:1px solid #ffda8b45}
 #designer footer button{color:#e4deee;font:14px system-ui;padding:0 2px}
@@ -107,6 +124,12 @@
 @media(max-width:735px) and (orientation:portrait){
  #creator[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:10px;gap:10px}
  #designer{width:min(510px,100%);justify-self:center;max-height:57dvh}
+ #features .petOptions{margin-bottom:7px;gap:6px}
+ #features .petOptions~fieldset{clear:both;margin-top:7px}
+ #features .petOptions~fieldset legend{float:left;width:25%;display:grid;line-height:1.2;font-size:13px;margin:0}
+ #features .petOptions~fieldset legend span{font-size:11px}
+ #features .petOptions~fieldset .dyes{gap:5px}
+ #features .petOptions~fieldset .dyes [aria-pressed=true]{outline-offset:1px}
 }
 @media(max-height:690px),(max-width:735px){
  #designer{--pad:18px;--gap:11px;border-radius:19px}

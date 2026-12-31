@@ -85,7 +85,8 @@ export class Game{
  reset(){
   this.reaches=new Reaches()
   this.neighbors=neighbors.map(person=>({...person}))
-  this.locals=locals.map((person,local)=>({...person,local}))
+  this.allLocals=locals.map((person,local)=>({...person,local}))
+  this.initialLocals=this.allLocals.filter(person=>!person.afterFeast)
   this.laneDoors=lane.map(()=>0)
   this.clock=0
   this.shopDay=null
@@ -214,6 +215,9 @@ export class Game{
   this.home.moved=true
   this.event('loot','Your cottage is ready on the west lane!',8)
  }
+ // The welcome scene has its own pre-feast Game. Visitors join the lane
+ // when play resumes, including saves made during construction.
+ get locals(){return this.cottageStarted?this.allLocals:this.initialLocals}
  get cottageStarted(){return this.home.moved||!!this.home.readyAt}
  get laneRoom(){
   if(this.reaches.active)return -1

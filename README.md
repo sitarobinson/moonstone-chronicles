@@ -30,7 +30,7 @@ Choose **Customize character** before **Begin story**, open [the character creat
 - **Traveler** offers a Heroine and a Hero, each with three hairstyles, five outfit designs and a voice for the opening story and replies to villagers.
 - **Colors** sets hair, eyes and skin. **Outfit** sets the cut and main color.
 - **Gear** offers silk, leather or armored gloves. **Match outfit** keeps the sword grip, sheath, boots and cuffs in sync with outfit changes, including fittings at Mira’s. Choose a swatch to give them a separate color.
-- **Toto** lets you choose a dog or cat and a collar color.
+- **Toto** lets you choose a dog or cat, a one-tone or two-tone coat and a collar color. Pick the main color and, for two-tone coats, the markings. Each pet remembers its own coat when you save.
 
 **Reset to default** keeps Hero or Heroine selected and restores the original colors, clothes and companion. **Save character** remembers your choices in this browser’s local storage.
 
@@ -63,7 +63,7 @@ https://github.com/user-attachments/assets/455841ae-86b9-4a6e-be33-f3f223dc1e2d
 | **F** | Tap to strike the nearest visible enemy ahead within 10 m. Hold to spin repeatedly and hit enemies within 2.25 m on all sides. The sword grants three seconds of protection once every five seconds. |
 | **B** | Use a Star Bomb to hit visible enemies within five metres. Recharges in eight seconds. |
 | H | Drink a purchased red potion |
-| **V**, J | World and local maps, journal |
+| **V**, J | World map, journal |
 | **Y** | Local sky, moon phase and lighting previews |
 | **I** | Open the furniture inventory after the feast |
 | Esc, ?, M | Pause or close a panel, show controls, toggle sound |
@@ -91,7 +91,11 @@ Walk from each region into the next crossing. The first three guardians open a t
 | [![Snow falling over the icy stone bridges at Frostwind Pass](Previews/FrostwindPass.png)](Previews/FrostwindPass.png) | **Frostwind Pass** · Crossing<br>Take the left bridge first. Follow the icy bridges back to the middle, then head north toward Cloudspire. |
 | [![The traveler and Toto arriving among the snowy pines and blue crystals of Cloudspire](Previews/Cloudspire.png)](Previews/Cloudspire.png) | **Cloudspire** · Region 4<br>Light the beacons on both ridges and climb to the Sky Temple. Listen for a familiar tune as you explore. |
 
-The [world map](http://127.0.0.1:5173/?map) pauses play and shows all four regions and their crossings. Select another visited region to travel to its outdoor starting point with Toto. Grey regions unlock on your first visit. If a destination needs loading, the map stays open while its scenery is prepared. Press **Esc** to cancel the trip. Choose **Local map** to see your heading and nearby landmarks. Tap a marker to zoom in, drag to pan and use the wheel or zoom buttons to change scale. **Fit** restores the whole local area. Press **V** or **Esc** to resume.
+Press **V** to pause and open the [world map](http://127.0.0.1:5173/?map). All four regions and three crossings form one continuous route from Sunvale to Cloudspire. North points right in landscape and up in portrait. The arrow shows your position and heading. Unexplored ground stays grey.
+
+Press **+** or **Find me** to see nearby shops, gates and landmarks. Tap a visited area to inspect it, tap a landmark to zoom closer, and drag or use the arrow keys to pan. The wheel and **−** / **+** buttons change scale. **Fit** restores the overview. Inside a temple, choose **Temple room** to see doors and puzzle clues. Monsters stay off the map.
+
+Choose **Travel here** under another visited region’s name in the overview to reach its outdoor starting point with Toto. The map stays open while scenery loads. Press **Esc** to cancel the trip. Press **V** or **Esc** to resume.
 
 ### Between temples
 
@@ -103,7 +107,7 @@ Meet the Orchid Wisps at the [southwest ruin](http://127.0.0.1:5173/?region=3&wi
 
 With the [local server](#getting-started) running, preview [Sunvale](http://127.0.0.1:5173/?region=1), [Gloamwood](http://127.0.0.1:5173/?region=2), [Orchid Wilds](http://127.0.0.1:5173/?region=3) or [Cloudspire](http://127.0.0.1:5173/?region=4). The links below start you on each crossing.
 
-Walk north across the water to enter the next region or south to backtrack. Mist hides distant paths, but explored ground stays on the local map until restart. Visit the spring on each crossing once for full health.
+Walk north across the water to enter the next region or south to backtrack. Mist hides distant paths, but explored ground stays on the world map until restart. Visit the spring on each crossing once for full health.
 
 - [**Firefly Marsh**](http://127.0.0.1:5173/?crossing=1) connects Sunvale and Gloamwood by wooden footbridges.
 - [**Lotus Delta**](http://127.0.0.1:5173/?crossing=2) connects Gloamwood and Orchid Wilds by giant lily pads. Step on both pink seed beds to grow the final bridge.
@@ -117,7 +121,7 @@ Try [sunrise in Sunvale](http://127.0.0.1:5173/?region=1&sky=sunrise), [night in
 
 ## Life in Sunvale
 
-At the south end of the shop lane is the [bell tower](http://127.0.0.1:5173/?lane=south). Follow the cobblestones north to the copper dome of the Temple of Dawn. Walk through open shop doors with Toto and press **E** near the person you want to speak to.
+At the south end of the shop lane is the [bell tower](http://127.0.0.1:5173/?lane=south). Follow the cobblestones north to the red dome of the Temple of Dawn. Walk through open shop doors with Toto and press **E** near the person you want to speak to.
 
 ### Finding the sunstones
 
@@ -159,7 +163,7 @@ In [your room](http://127.0.0.1:5173/?shop=5&upstairs), press **E** by the bed t
 
 ### The residential lanes
 
-Behind the shops, visit [Ivy and Kit on the east lane](http://127.0.0.1:5173/?house=ivy&room=living) or [Otis on the west lane](http://127.0.0.1:5173/?house=otis&room=living). Each single-story cottage has a backyard, a sitting area, a kitchen, a bathroom and a laundry room. Ivy and Kit each have a bedroom. Otis uses his spare room as a study.
+Behind the shops, visit [Ivy and Kit on the east lane](http://127.0.0.1:5173/?house=ivy&room=living) or [Otis on the west lane](http://127.0.0.1:5173/?house=otis&room=living). Each single-story cottage has a backyard, a sitting area, a kitchen, a bathroom and a laundry room. Ivy and Kit each have a bedroom. Otis uses his spare room as a study. After the welcome feast, look for [Poppy](http://127.0.0.1:5173/?meet=poppy) visiting her grandpa Otis on the west lane.
 
 Press **E** beside a [porch rocker](http://127.0.0.1:5173/?home&room=porch&day) to [sit with Toto](http://127.0.0.1:5173/?home&sit=1&day). Toto takes the second chair. Drag or hold **←** or **→** for a full turn. Near the wall, the camera switches to the nearer rider’s view. Move or press **E** to stand.
 
@@ -189,10 +193,10 @@ In the west wing the first room is quiet. In the east wing you meet a sentry rig
 
 | Temple | West wing | East wing |
 | --- | --- | --- |
-| Dawn | [Sunlit Path](http://127.0.0.1:5173/?temple=1&inside&wing=1) · Cross each tile once.<br>[Sun Catcher](http://127.0.0.1:5173/?temple=1&inside&duel=1) · Pull the lever as the sun crosses the hoop. | [Buried Key](http://127.0.0.1:5173/?temple=1&inside&duel=2) · Bomb the cracked rock, take the key and use it on the north door.<br>[Orrery](http://127.0.0.1:5173/?temple=1&inside&wing=2) · Align the wheels. |
-| Lantern Crypt | [Moth Choir](http://127.0.0.1:5173/?temple=2&inside&wing=1) · Repeat the melody.<br>[Moth Haven](http://127.0.0.1:5173/?temple=2&inside&duel=1) · Call the moth and guide it to the pink flower. | [Waxing Moon](http://127.0.0.1:5173/?temple=2&inside&duel=2) · Swap moons from crescent to full.<br>[Moonlit Pairs](http://127.0.0.1:5173/?temple=2&inside&wing=2) · Match hidden symbols. |
-| Rain | [Riverbed](http://127.0.0.1:5173/?temple=3&inside&wing=1) · Connect nine channels.<br>[Briar Knot](http://127.0.0.1:5173/?temple=3&inside&duel=1) · Trace a vine to its root. | [Lily Leap](http://127.0.0.1:5173/?temple=3&inside&duel=2) · Jump frogs over each other until one remains.<br>[Orchard Scales](http://127.0.0.1:5173/?temple=3&inside&wing=2) · Balance the baskets. |
-| Sky | [Glacier Lock](http://127.0.0.1:5173/?temple=4&inside&wing=1) · Slide a crystal onto the star.<br>[Snow Spire](http://127.0.0.1:5173/?temple=4&inside&duel=1) · Rebuild the rings on the starred post. | [Aurora Prism](http://127.0.0.1:5173/?temple=4&inside&duel=2) · Mix red and blue for magenta.<br>[Wind Tunnel](http://127.0.0.1:5173/?temple=4&inside&wing=2) · Cross between gusts. |
+| Dawn | [Sunlit Path](http://127.0.0.1:5173/?temple=1&inside&wing=1) · Step on each disc once.<br>[Sun Catcher](http://127.0.0.1:5173/?temple=1&inside&duel=1) · Catch the sun in the glowing ring three times as it narrows. A miss starts over. | [Buried Key](http://127.0.0.1:5173/?temple=1&inside&duel=2) · Bomb the cracked rock, take the key and use it on the north door.<br>[Orrery](http://127.0.0.1:5173/?temple=1&inside&wing=2) · Point each arrow at its gold gem. Gears drag each wheel’s eastern neighbour along with it. |
+| Lantern Crypt | [Moth Choir](http://127.0.0.1:5173/?temple=2&inside&wing=1) · Repeat the six-bell melody.<br>[Moth Haven](http://127.0.0.1:5173/?temple=2&inside&duel=1) · Call the moth and guide it to the pink flower. | [Waxing Moon](http://127.0.0.1:5173/?temple=2&inside&duel=2) · Swap neighbouring moons until they wax from crescent to full.<br>[Moonlit Pairs](http://127.0.0.1:5173/?temple=2&inside&wing=2) · Match hidden symbols. |
+| Rain | [Riverbed](http://127.0.0.1:5173/?temple=3&inside&wing=1) · Connect nine channels.<br>[Briar Knot](http://127.0.0.1:5173/?temple=3&inside&duel=1) · Trace the vine that feeds the flower. A wrong cut regrows the briar and heals the sentry. | [Lily Leap](http://127.0.0.1:5173/?temple=3&inside&duel=2) · Jump frogs over each other until one remains.<br>[Orchard Scales](http://127.0.0.1:5173/?temple=3&inside&wing=2) · Balance the baskets. |
+| Sky | [Glacier Lock](http://127.0.0.1:5173/?temple=4&inside&wing=1) · Slide a crystal onto the star.<br>[Snow Spire](http://127.0.0.1:5173/?temple=4&inside&duel=1) · Move all four rings to the starred post. | [Aurora Prism](http://127.0.0.1:5173/?temple=4&inside&duel=2) · Mix the lamps until the crystal glows magenta.<br>[Wind Tunnel](http://127.0.0.1:5173/?temple=4&inside&wing=2) · Cross between gusts. |
 
 ### Required battles
 
@@ -255,7 +259,7 @@ Choose **Traveler & Companion** to compare the [Heroine](http://127.0.0.1:5173/?
 | [Monsters](http://127.0.0.1:5173/?studio=monsters) · **B** | Inspect roaming monsters, [temple rivals](http://127.0.0.1:5173/?studio=flick-flare) and [guardians](http://127.0.0.1:5173/?studio=sunplume). Scrub an attack to see its windup. |
 | [Villagers](http://127.0.0.1:5173/?studio=villagers) · **S** | Watch [Pip](http://127.0.0.1:5173/?studio=pip) roll dough, [Fern](http://127.0.0.1:5173/?studio=fern) fill a bottle or [Bram](http://127.0.0.1:5173/?studio=bram) pick apples. |
 
-- Meet [Ivy](http://127.0.0.1:5173/?studio=ivy), [Kit](http://127.0.0.1:5173/?studio=kit), [Otis](http://127.0.0.1:5173/?studio=otis), [Rowan](http://127.0.0.1:5173/?studio=rowan) and [June](http://127.0.0.1:5173/?studio=june). Use **1** for Idle or **2** for Greeting. Under **Innkeeper**, choose Nell or June and press **3** for Check in.
+- Meet [Ivy](http://127.0.0.1:5173/?studio=ivy), [Kit](http://127.0.0.1:5173/?studio=kit), [Otis](http://127.0.0.1:5173/?studio=otis), [Poppy](http://127.0.0.1:5173/?studio=poppy), [Rowan](http://127.0.0.1:5173/?studio=rowan) and [June](http://127.0.0.1:5173/?studio=june). Use **1** for Idle or **2** for Greeting. Under **Innkeeper**, choose Nell or June and press **3** for Check in.
 - Press **Space** to pause or resume. Drag the timeline to inspect a pose. Click the speed button for half or quarter speed.
 - Drag to rotate and scroll to zoom. **Reset view** or **R** restores the clip’s angle and zoom. For the traveler and villagers, use **Camera** or **C** to switch between **Face** and **Full body**. The traveler’s **Camera** menu also offers **Gear details** and **Show both**.
 - Press **M** to enable studio sound or **H** to hide the controls. The studio remembers your view and playback position across live reloads in the same tab.

@@ -224,7 +224,7 @@ export function crystal(p,x,y,z,size){
   m.rotation.set(s*.31,s*2,.16-s*.53)
  }
 }
-function tree(p,wood,foliage,x,y,z,h,jungle,light,r){
+function tree(p,wood,foliage,x,y,z,h,jungle,light,r,far){
  const bark=jungle?[0x322334,0xa76632]:[0x171537,0x794565]
  const dx=h*.13*sin(z),dz=h*.1*cos(x)
  const X=x+dx,Z=z+dz
@@ -235,10 +235,13 @@ function tree(p,wood,foliage,x,y,z,h,jungle,light,r){
   const length=h*(.19+r()*.18),A=X+length*u,B=Z+length*v,Y=y+h*(.67+.34*r())
   bough(wood,[[X,y+h*.61,Z],[X+u*.53*length,Y-.51,B-v*.44*length],[A,Y,B]],.21,.044,8,bark)
   if(jungle){
-   spray(p,A,Y,B,9,h*.36,banana,palm,-.09,a)
-   if(j%2===0)bromeliad(p,x+u*h*.09,y+h*(.22+.065*j),z+v*h*.09,h*.23,a)
-   if(j%2===0){
-    const bot=Y-h*(.32+r()*.2)
+   spray(p,A,Y,B,9,h*.36,far?petal:banana,palm,-.09,a)
+   // Sample vine lengths at both distances to keep the next branch in place.
+   const vine=j%2===0?h*(.32+r()*.2):0
+   if(far)continue
+   if(vine){
+    bromeliad(p,x+u*h*.09,y+h*(.22+.065*j),z+v*h*.09,h*.23,a)
+    const bot=Y-vine
     bough(wood,[[A,Y,B],[A-.13,(bot+Y)*.5,B+.14],[A,bot,B]],.033,.014,5,[0x24502a,0x5f9628])
     for(let k=0;k<9;k++){
      const s=k%2?1:-1
@@ -251,6 +254,8 @@ function tree(p,wood,foliage,x,y,z,h,jungle,light,r){
   }else{
    const palette=j%2?[0x141132,0x573a9a,0xc97acb]:[0x132040,0x334899,0x879fff]
    crown(foliage,r,A,Y+.35,B,h*.31,palette,41)
+   const drop=.73+r()*1.42
+   if(far)continue
    // Pendulous sprays frame the glowing bells below the canopy.
    for(let k=-1;k<=1;k++){
     const len=h*(.21+.11*cos(k*7+x+a))
@@ -263,7 +268,6 @@ function tree(p,wood,foliage,x,y,z,h,jungle,light,r){
      leaf.scale.setScalar((.43+.14*cos(a))*(1-.57*f))
     }
    }
-   const drop=.73+r()*1.42
    limb(p,0x532b54,[A,Y,B],[A,Y-drop,B],.016)
    cushion(p,light,A,Y-drop,B,.114,.205,.114)
    spray(p,A,Y-drop+.15,B,5,.31,petal,[0x9275df,0x418aba],-1.06,a)
@@ -420,6 +424,17 @@ export function* basin(p,i,random,time,puppy,patrolCenters){
  if(i!==3)forestFloor(p,i,random,trail,clear,time,puppy,patrolCenters)
 }
 
+function treeModel(i,height,id,light,bake,far=false){
+ const prototype=new Group(),wood=new Batch(),foliage=new Batch()
+ let seed=(id+1)*2731
+ const random=()=>((seed=seed*16807%2147483647)/2147483647)
+ if(i===3)spruce(wood,foliage,0,0,0,height,random)
+ else tree(prototype,wood,foliage,0,0,0,height,i===2,light,random,far)
+ if(wood.p.length)wood.finish(prototype)
+ if(foliage.p.length)foliage.finish(prototype)
+ return bake(prototype)
+}
+
 // Each stand reuses a small family of hand-shaped canopies. Keep separate
 // transforms for camera cutaways, while sharing the dense branches and snow.
 export function* forest(parts,i,light,bake){
@@ -433,14 +448,7 @@ export function* forest(parts,i,light,bake){
    const id=Number(h>5)*5+Math.abs(Math.floor(11*x+71*z))%5
    const height=id<5?4.2:6.5
    if(!variants.has(id)){
-    const prototype=new Group(),wood=new Batch(),foliage=new Batch()
-    let seed=(id+1)*2731
-    const random=()=>((seed=seed*16807%2147483647)/2147483647)
-    if(i===3)spruce(wood,foliage,0,0,0,height,random)
-    else tree(prototype,wood,foliage,0,0,0,height,i===2,light,random)
-    if(wood.p.length)wood.finish(prototype)
-    if(foliage.p.length)foliage.finish(prototype)
-    variants.set(id,bake(prototype))
+    variants.set(id,treeModel(i,height,id,light,bake))
     yield
    }
    const model=variants.get(id).clone()
@@ -586,6 +594,61 @@ export function undergrowth(p,i,random,light,banks){
    if(i===1&&j%4===0)orb(p,light,x,scale*.71,z,.047)
   }
  }
+}
+
+// A sloping waterline with the same roots and foliage as the next region.
+// Sample it for both the mesh and the plantings so every trunk meets soil.
+export function* woodedBanks(p,jungle,random,light,bake){
+ const trees=new Scenery(),bank=new Batch(),rim=group(p)
+ const [deep,rock,moss,top]=(jungle?
+  [0x113344,0x446552,0x258253,0x9ec442]:[0x171636,0x49395e,0x1e5e69,0x63619c]).map(c=>new Color(c))
+ const model=far=>treeModel(jungle?2:1,6,2,light,bake,far)
+ for(const side of [-1,1]){
+  function shore(z,d){
+   const edge=20.35+sin(z*.43+side)+.68*cos(z*.8)+noise(z,side)*.68
+   const x=side*(edge+d)
+   const rise=MathUtils.smoothstep(d,0,2.3)
+   const y=-1.95+MathUtils.smoothstep(d,0,1.4)*1.47+
+    rise*(.24+noise(x*.34,z*.29)*1.08+.19*d)+.42*noise(x*1.4,z*1.6)
+   const ends=MathUtils.smoothstep(abs(z),17,21)
+   return [x,MathUtils.lerp(y,-2,max(ends,MathUtils.smoothstep(d,7,10))),z]
+  }
+  // Reverse the rows on the east bank so both surfaces face up.
+  const columns=41
+  for(let j=0;j<=168;j++){
+   for(let k=0;k<columns;k++){
+    const [x,y,z]=shore(side*(21-j*.25),k*.25)
+    const shade=rock.clone().lerp(deep,MathUtils.smoothstep(-y,.71,1.62))
+    shade.lerp(moss,MathUtils.smoothstep(y,-.83,-.29)).lerp(top,noise(x,z)*MathUtils.smoothstep(y,-.43,.27))
+    const id=bank.v(x,y,z,shade.multiplyScalar(.66+.57*noise(2*x,2*z)))
+    if(j&&k)bank.quad(id-columns-1,id-columns,id,id-1)
+   }
+  }
+  for(let j=0;j<9;j++){
+   const [x,y,z]=shore(-16.5+j*4+1.15*random(),2.31+random()*2.35)
+   const size=(j%3===1?.56:.91)+random()*.39
+   trees.place('Waterside tree',model,x,y-.19,z,size,random()*tau)
+  }
+  for(let k=0;k<62;k++){
+   const [x,y,z]=shore(-17.5+35*random(),1.24+random()*1.91)
+   const h=.45+random()*.94
+   spray(rim,x,y-.12,z,6,h,frond,jungle?fern:violet,.65,random()*tau)
+   if(k%4===0){
+    if(jungle)flower(rim,x,y+.33*h,z,h*.81,false)
+    else mushroom(rim,x,y-.11,z,h*1.12,k%8?0xb14b9f:0x537ed4,light)
+   }
+   if(k%2===0){
+    const [u,v,w]=shore(z,.54+random()*.47)
+    cushion(rim,rock,u,v-.2,w,h*.68,h*.53,h*.81).rotation.set(.22,k,.33)
+    spray(rim,u,v-.1,w,6,h*.84,frond,jungle?fern:violet,1.07,k)
+   }
+  }
+  yield
+ }
+ bank.finish(rim)
+ bake(rim)
+ yield
+ yield* trees.finish(p)
 }
 
 // Keep the entire mountain silhouette outside both playable spaces.

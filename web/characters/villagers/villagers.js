@@ -345,7 +345,14 @@ function villager(scene,{person,shop:i,local},harvest,fixtures=scene,character){
  else dress(torso,i,coat,accent)
  batch(head,part=>part.parent===locks?hairFinish:finish,false,11)
  batch(torso,()=>finish,false,11)
- const hands=[-1,1].map(s=>bindArm(s,arm(root,s,palette,design?design.sleeves:outfit)))
+ // A child's limbs and clothes share one smaller frame. Keep her head
+ // independent so that turning and nodding never squash the face.
+ const figure=design?.bodyScale?group(root):root
+ if(design?.bodyScale){
+  figure.add(torso,...legs)
+  figure.scale.set(...design.bodyScale)
+ }
+ const hands=[-1,1].map(s=>bindArm(s,arm(figure,s,palette,design?design.sleeves:outfit)))
  const tools=i===0?group(fixtures,x,ground(x,z),z):group(root)
  if(i===0){
   tools.scale.copy(root.scale)
@@ -396,7 +403,7 @@ function villager(scene,{person,shop:i,local},harvest,fixtures=scene,character){
   tools.visible=!!work&&!party&&(i===0&&!studio||!chat&&!gift)
   const breath=.019*sin(t*2.6)
   torso.scale.y=1+breath*.65
-  head.position.set(0,2+breath,0)
+  head.position.set(0,(design?.headY??2)+breath,0)
   const pose=i===2&&!chat&&!party?gardenPose(resident.time,sale,resident.slot,resident.packing):null
   if(i===2){
    const bend=pose?.bend??0,angle=1.07*bend
@@ -437,6 +444,8 @@ function villager(scene,{person,shop:i,local},harvest,fixtures=scene,character){
   }else if(resident.seated){
    for(const leg of legs)leg.rotation.x=1.24
    hands.forEach((hand,j)=>hand(j?.37:-.37,1.08+.04*sin(t*3+j),-.51))
+  }else if(design?.clasp&&speaking){
+   hands.forEach((hand,j)=>hand(j?.111:-.111,1.276+.018*sin(5*t),-.461,{lift:-.062}))
   }else if(chat||party||!work){
    for(const hand of hands)hand()
   }
@@ -451,7 +460,7 @@ function villager(scene,{person,shop:i,local},harvest,fixtures=scene,character){
   if(d>12&&posed&&!party)return
   posed=true
   face({shut:speaking?0:Math.max(0,1-Math.abs(t%4.1-2)*12),curious:.24,resolve:0,
-   alarm:0,hurt:0,joy:speaking?.61:.22,lookX:0,lookY:nod,smile:gift?.09:studio&&!speaking?.28:design?.smile??.77,
+   alarm:0,hurt:0,joy:speaking?.61:.22,lookX:0,lookY:nod,smile:gift?.09:studio&&!speaking?(design?.idleSmile??.28):design?.smile??.77,
    part:party||gift||chat||sale?resident.mouth??0:.07,width:design?.width??.066})
   return bearing
  }

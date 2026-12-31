@@ -20,7 +20,7 @@ export const welcome=[
  ['Pip','Let’s feast! Bram, our grocer, made supper for the whole village!','square'],
  ['Bram','Pass the apple pie down this way. And mind the little nose under the table!','table'],
  ['Ivy','We’ve got room on our lane. How do you feel about neighbors who sing while they garden?','table'],
- ['Nell','You came for one night. I keep hoping you’ll stay. How would you like to live here?','table'],
+ ['Nell','You promised you’d stay until the Moonstone was safe. Well, it’s safe now, and I’d miss you two terribly. How would you like to make Sunvale your home?','table'],
  ['Lio','There’s room for a cottage by the west wall. Shall I draw it on the map?','table'],
  ['Traveler','Yes! We’d love to live here. Draw us a little garden too, won’t you?','table'],
  ['Rowan','I’ll start on your cottage tonight. Stay at the lodge, and I’ll have it ready by seven tomorrow morning!','table'],

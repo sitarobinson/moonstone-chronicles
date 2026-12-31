@@ -170,7 +170,7 @@ function Journal({settled,place,task,progress,entry,done,count,visited,found,bos
 function Controls({peaceful}:{peaceful:boolean}){
  return <>
   <h2>Controls</h2>
-  <p>WASD or Arrow Keys to move<br/>A/D to step sideways · ← → to turn<br/>Shift to run · Space to jump · Drag to look<br/>E to interact{!peaceful&&<> · F for Sword<br/>B for Star Bomb · H for red potion</>}<br/>C or hold right click for a close-up<br/>V for maps · Select another visited region to fast travel · J for quests<br/>Y for local sky · M for sound · Esc to pause · R to restart</p>
+  <p>WASD or Arrow Keys to move<br/>A/D to step sideways · ← → to turn<br/>Shift to run · Space to jump · Drag to look<br/>E to interact{!peaceful&&<> · F for Sword<br/>B for Star Bomb · H for red potion</>}<br/>C or hold right click for a close-up<br/>V for the map · Zoom for landmarks · Select a visited region to travel · J for quests<br/>Y for local sky · M for sound · Esc to pause · R to restart</p>
   <p>On touchscreens, drag on the left to walk and on the right to look. Tap Run to toggle sprinting.</p>
   <label id="padOption"><input type="checkbox" defaultChecked={document.body.classList.contains('movementPad')}
    onChange={e=>{

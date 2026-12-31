@@ -74,7 +74,9 @@ function earth(parent,roads){
   // Drop the hillside at the wall, but keep solid ground underneath
   // the temple paving when the camera looks out through the cutaway.
   const base=smooth(sanctuarySize.width/2+1-abs(x-gate.x))*sanctuarySize.depth
-  const bank=smooth((bridge.z-base-z)/1.2)*smooth((36-abs(x))/8)
+  // The marsh is offset west of town. Sink the whole northern slope
+  // below its waterline, including the bank beyond the west cottages.
+  const bank=smooth((bridge.z-base-z)/1.2)
   const approach=smooth((2.3-abs(x-bridge.x))/.7)*smooth((pavingEnd+1-z)/1.1)
   const y=height(x,z)
   const k=soil.v(x,y+(bridge.y-y)*approach-.022-bank*24,z,c)
@@ -353,6 +355,30 @@ function orchard(parent,trees,seed){
  return [...cells.values()].flatMap(cell=>cell.map(part=>part.finish(parent)))
 }
 
+// A snow line that can be picked out from the village. Keep the whole
+// massif beyond Cloudspire, with three summits along the northern ridge.
+function skyline(bank,north,r){
+ const n=300
+ for(let i=0;i<=22;i++){
+  const t=i/22
+  for(let j=0;j<=n;j++){
+   const u=(j-n/2)*2
+   const x=u+8*sin(.13*u+t*2)*(1-t)
+   const facet=noise(u*.042,t*4.7),fold=noise(u*.086+t*.7,4+t*3.8)
+   const rim=smooth((300-abs(x))/65)
+   const peak=max(54,163-1.32*abs(x+81),192-1.51*abs(x-14),144-1.22*abs(x-113))
+   const crest=rim*(peak+32*(noise(.074*x,2)-.5)+11*(noise(.22*x,6)-.5))
+   const y=-18+t*(crest+18)+t*(3*r()-1.5)
+   const z=north-88-139*t+28*facet+12*fold+11*cos(.08*x+3*t)
+   const c=hue(0x263e62,0x86b6e2,facet*.65+fold*.33)
+   const snow=smooth((y+37*fold+27*facet+19*r()-151)/15)
+   c.lerp(new Color(0xf1f8ff),snow)
+   const k=bank.v(x,y,z,c)
+   if(i&&j)bank.quad(k-n-2,k-n-1,k,k-1)
+  }
+ }
+}
+
 // Track the village origin in each region's local frame, using the same
 // translations as crossBank. The last northern edge is beyond the Sky Temple.
 export function mountainRange(parent,material){
@@ -374,19 +400,21 @@ export function mountainRange(parent,material){
     // Put a vertex on each corner so triangles never cut across the bounds.
     const a=tau*(j+.5)/n,f=j/n+layer*.172
     const peak=7+17*layer+19*noise(56*sin(a),22*cos(a))+10*noise(12*cos(a),14*sin(a))+4*noise(112*cos(a),112*sin(a))
-    // Both five-metre folds together still leave fourteen metres of clearance.
-    const pad=24+layer*13+t*32+5*cos(45*a+.37*layer)+5*sin(21*a+t*5)
+    // Keep the skyline low over the forests, rising behind Cloudspire.
+    const pad=58+layer*16+t*32+5*cos(45*a+.37*layer)+5*sin(21*a+t*5)
     const scale=max(abs(cos(a)),abs(sin(a)))
     const x=(halfWidth+pad)*cos(a)/scale,z=center+(halfDepth+pad)*sin(a)/scale
-    const y=-15+(peak+15)*t+1.3*(r()-.5)+2.6*sin(32*f+t*6)
+    const elevation=.84+.16*smooth((north+68-z)/80)
+    const y=-15+(peak*elevation+15)*t+1.3*(r()-.5)+2.6*sin(32*f+t*6)
     const c=hue(layer?0x50678c:0x285565,layer?0xabb7d1:0x7b9faf,.25+.5*t+.17*cos(a*42+t))
-    c.lerp(new Color(0xf3f6fe),smooth((y-28-layer*5+4*sin(213*a)+2*r())/3.8))
+    c.lerp(new Color(0xf3f6fe),smooth((y/elevation-28-layer*5+4*sin(213*a)+2*r())/3.8))
     const k=ridges.v(x,y,z,tint(c,.85+.17*r()))
     const l=j===n-1?k+1-n:k+1
     if(i)ridges.quad(k-n,l-n,l,k)
    }
   }
  }
+ skyline(ridges,north,r)
  const range=ridges.finish(parent)
  range.name='World mountains'
  range.material=material

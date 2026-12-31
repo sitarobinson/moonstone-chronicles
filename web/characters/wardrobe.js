@@ -1,6 +1,7 @@
 import {Color,MeshPhysicalMaterial,MeshStandardMaterial,SphereGeometry} from 'three'
 import {group,mesh,orb,cyl,pi,sin,cos} from '../../world.js'
 import {pigment} from './character.js'
+import {furFinish} from './coat.js'
 import {batch} from '../rendering/batch.js'
 
 const pearl=0xfff1da,gold=0xffc04b
@@ -72,7 +73,7 @@ export function mannequin(g){
 function fabric(joint,field){
  const swatches=[]
  for(const m of joint.children){
-  if(!m.isMesh)continue
+  if(!m.isMesh||m.material===furFinish)continue
   const {color}=m.geometry.attributes
   if(!color)continue
   const indices=[]

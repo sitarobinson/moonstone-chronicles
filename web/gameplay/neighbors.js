@@ -1,5 +1,6 @@
 import {neighborLine,favors} from './lane.js'
 import {world,sites} from './sites.js'
+import lines from '../voices/lines.json' with {type:'json'}
 const [bakerX,bakerZ]=world(0,2.1,.6)
 const [weaverX,weaverZ]=world(3,1.33,.26)
 const [hostX,hostZ]=world(4,-1.96,-2.26)
@@ -10,37 +11,34 @@ export const fruitBushes=[[0,-.71,.34],[0,.77,.76],[1,.57,.72],[2,-.89,-.18],[2,
  .map(([i,dx,dz])=>[fruitTrees[i][0]+dx,fruitTrees[i][1]+dz])
 export const produceCounter=world(5,0,-1.96)
 export const treeSide=z=>Math.sign(z-sites[5][1])
+// Each stage lists the one-based recording numbers for the greeting and optional answer.
 // Keep the walking lanes through the square and in front of each door open.
 export const neighbors=[
  {name:'Pip',role:'Baker',delay:0,room:0,x:bakerX,z:bakerZ,question:'What did Toto find?',
-  hello:'Oh, those ears! Toto can hear a honey loaf coming out of the oven from three streets away.',
-  tip:'Toto kept barking at the crates behind the Weaver’s shop. I looked up, and something on the roof winked at me!',
-  later:'When the bell rang, every loaf in my oven rose at once. I’ve been giving bread away all morning.',
-  advice:'Look for the spring off the wooden walkways in the marsh. A sip will put you right as rain.'},
+  stages:[[1,2],[12,13],[3,4],[14,15],[16,17]]},
  {name:'Lio',role:'Mapmaker',room:2,x:mapX,z:mapZ,question:'How do I read the map?',
-  hello:'I was drawing the village when a blue dragon sneezed on my ink. See that big blue lake? That’s my house.',
-  tip:'Press V and choose Local map. Tap a cottage to zoom in. A check marks a sunstone you’ve collected.',
-  later:'I’ve left the far side of the marsh blank. You’ll have to draw that bit for me.',
-  advice:'Walk a little way down each fork. Your local map remembers the paths you’ve seen, even after you turn back.'},
+  stages:[[6,7],[19,20],[8,9],[21,22],[23,24]]},
  {name:'Fern',role:'Herbalist',stock:3,side:0,slot:3,soldBatch:-1,x:4.5,z:1.85,time:0,walk:0,turn:0,pour:0,question:'May I buy a red potion?',
-  hello:'Toto has a knack for finding wildmint. He has a knack for rolling in it, too.',
-  tip:'You can buy from me here or in the garden. A red potion costs three coins and restores 2¼ hearts.',
-  later:'Three little flowers in Gloamwood have started glowing again. They always wake up in the same order.',
-  advice:'Count the sparks floating over the flowers. Start with one spark, then two, then three.'},
+  stages:[[1],[16],[3],[17],[18]]},
  {name:'Mira',role:'Weaver',room:3,x:weaverX,z:weaverZ,turn:-1.26,question:'May I try on some outfits?',
-  hello:'I saved a little fabric from each dress. Shall we make Toto a matching cape?'},
+  stages:[[1],[1],[7],[8],[9]]},
  {name:'Nell',role:'Innkeeper',room:4,x:hostX,z:hostZ,turn:1.33,question:'Yes, check us in.',
   hello:'Would you like the room upstairs? I’ve made up a little bed for Toto beside yours.',
   later:'Your room is ready. Shall I take you and Toto upstairs again?'},
  {name:'Bram',role:'Grocer',x:fruitTrees[0][0]+.27,z:fruitTrees[0][1]-1.57,time:0,room:-1,turn:0,question:'What’s in season?',
-  hello:'I’ve started keeping a basket of apples by the door for travelers.',
-  tip:'Apples, oranges and pears, all picked right outside the shop!',
-  later:'These trees are full of fruit again. I can barely keep up!',
-  advice:'Fern sells red potions at Wildmint. I always carry one on a long trip.'}
+  stages:[[2,1],[12,4],[3,13],[14,15],[16,17]]}
 ]
 export const replies={
+ advice:'Any advice for the road?',
  nap:'We did, thank you!',upstairs:'Yes, take us upstairs.',decline:'No, thanks.',
  another:'I’d like another, please.',buy:'I’ll take one.',leave:'Maybe later.',bye:'See you later!'
+}
+export function conversationStage(g){
+ const bosses=g.reaches?.bosses
+ if(bosses?.[2]?.hp===0)return 4
+ if(bosses?.[1]?.hp===0)return 3
+ if(g.done||bosses?.[0]?.hp===0)return 2
+ return g.count===3?1:0
 }
 export function conversation(g,person){
  if(person.local===0&&g.home?.readyAt)return ['I’m still working on your cottage. Want me to set a few pieces aside for you?']
@@ -53,16 +51,12 @@ export function conversation(g,person){
    'I’m glad! Toto slept right through the clock striking the hour.':'I’m glad! I could hear Toto snoring all the way down here.']
   return [g.roomKey?person.later:person.hello]
  }
- if(g.reaches.won){
+ if(g.reaches?.won){
   const favor=favors.find(f=>f.name===person.name)
   if(g.home?.moved&&favor&&g.favor===favor)return [favor.request]
   if(favor)return [favor.chat]
  }
- if(person.room===3)return [person.hello]
- const {hello,tip,later,advice}=person
- if(g.done)return [later,advice]
- if(g.count===3)return ['All three sunstones! Look for the copper dome at the north wall. The doors should be open now.',tip]
- return [hello,tip]
+ return person.stages[conversationStage(g)].map(number=>lines[person.name][number-1])
 }
 
 // Fern pauses at each bed, turns to walk, then turns back to the flowers.

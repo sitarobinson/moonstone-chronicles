@@ -13,19 +13,19 @@ export const shots=[
  [8.5,1,'I wanted to see the places Father drew in his journal.','Traveler'],
  [12,2,'He wrote about the little creatures who kept him company.','Traveler'],
  [16,3,'“As long as the Moonstone shines, even the loneliest road has a friend.”','Father'],
- [21,1,'That night… someone… someone stole the Moonstone!','Traveler','theft'],
- [22.5,3,'By dawn, our friends had turned on us.','Traveler','angry'],
- [24,2,'By dawn, our friends had turned on us.','Traveler','angry'],
- [25.5,1,'By dawn, our friends had turned on us.','Traveler','angry'],
+ [21,1,'We didn’t know it yet, but that night someone stole the Moonstone.','Traveler','theft'],
+ [22.5,3,'By dawn, Father’s gentle creatures had turned wild.','Traveler','angry'],
+ [24,2,'By dawn, Father’s gentle creatures had turned wild.','Traveler','angry'],
+ [25.5,1,'By dawn, Father’s gentle creatures had turned wild.','Traveler','angry'],
  [28.75,0,'I opened Father’s journal again. Had I missed something?','Traveler','reading'],
  [32.85,0,'There, beside his sketch of the Moonstone… three little notes.','Traveler','pages'],
  [36.35,0,'Wait… I know that journal.','Lio','approach'],
  [40.35,0,'Your father carried it everywhere. He and I mapped Sunvale together.','Lio'],
  [45.15,0,'He used to play those notes. Said the Moonstone would sing them back if it was near.','Lio'],
  [49.15,0,'Here. Take our map. Fill in the missing paths as you go.','Lio'],
- [55.65,0,'To bring back the Moonstone, free the four temples. Start with the three Sunstones hidden around Sunvale.','Lio'],
- [63.15,0,'I’ll save the Moonstone, Lio. I promise. I’ll restore all four regions to their former glory.','Traveler','promise'],
- [67.85,0,'We appreciate your help. It’s a crazy time we’re living in.','Lio','thanks']
+ [55.65,0,'The four temples keep the old songs. Wake them, and the Moonstone may hear. Start with the three Sunstones hidden around Sunvale.','Lio'],
+ [63.15,0,'Toto and I will stay until we put this right, Lio. I promise. We’ll bring back the Moonstone and restore all four regions.','Traveler','promise'],
+ [67.85,0,'Strange days. I’m glad you’re here.','Lio','thanks']
 ]
 
 const meeting=shots.find(shot=>shot[4]==='approach')[0]

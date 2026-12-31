@@ -42,7 +42,7 @@ export const puzzles=[
   {name:'Sunlit Path',kind:'path',pads:mosaic,step:2.75,start:6,end:2},
   {name:'Orrery',kind:'dial',pads:dials,start:[3,1,1],goal:[0,1,0]}
  ],[
-  {name:'Moth Choir',kind:'echo',pads:bells,song:[0,2,1,2]},
+  {name:'Moth Choir',kind:'echo',pads:bells,song:[0,2,1,2,0,1]},
   {name:'Moonlit Pairs',kind:'pairs',pads:cards,symbols:[1,2,0,3,2,3,1,0],start:Array(8).fill(0)}
  ],[
   {name:'Riverbed',kind:'flow',pads:mosaic,bends:[0,1,2,6,7,8],start:[3,2,1,1,0,1,1,2,0]},
@@ -87,21 +87,21 @@ export function unlocked(trial,room,to){
  return true
 }
 export function puzzleHint(p){
- if(p.kind==='path')return 'Walk from the star to the diamond. Touch every tile once, edge to edge.'
+ if(p.kind==='path')return 'Walk from the star to the diamond. Step on each disc once. No diagonals.'
  if(p.kind==='echo'){
   if(p.playing>=0)return 'Bells · '+p.song.slice(0,p.heard+1).map(n=>n+1).join('  ›  ')
   if(p.note)return p.note+' of '+p.song.length+' bells correct'
   return 'Play at the gold stand and repeat the sequence. Bells 1 to 3 run west to east.'
  }
  if(p.kind==='flow')return 'Turn the channels with E. Connect all nine to the glowing source and the far basin.'
- if(p.kind==='pairs')return 'Reveal two tiles with E. Find all four matching pairs.'
+ if(p.kind==='pairs')return 'Reveal two symbols with E. Find all four matching pairs.'
  if(p.kind==='balance'){
   const right=fruitWeight(p)
   return 'Move fruit with E until both baskets balance. Left '+(16-right)+' · Right '+right
  }
  if(p.kind==='ice')return 'Slide the crystal to the star with E. Ice stops it at rocks and edges.'
  if(p.kind==='wind')return p.running?'Reach the north flag. Cross on turquoise or jump the gusts.':'Start at the south flag. Cross on turquoise or jump the gusts.'
- return 'Match the arrows to the gold gems. E turns a wheel and its right neighbour.'
+ return 'Point each arrow at its gold gem. A gear drags the next wheel east along with it. The east wheel turns alone.'
 }
 
 // Each channel connects two sides in clockwise order from north. Trace
@@ -160,10 +160,11 @@ export function puzzlePrompt(p,pos){
  const j=nearest(p,pos)
  if(j<0)return ''
  if(p.kind==='echo')return j===3?'Play melody':p.playing>=0?'':'Ring bell '+(j+1)
- if(p.kind==='pairs')return p.turns[j]||p.first===j||p.second!=null?'':'Reveal tile'
+ if(p.kind==='pairs')return p.turns[j]||p.first===j||p.second!=null?'':'Reveal symbol'
  if(p.kind==='balance')return 'Move '+p.weights[j]+' fruit '+(p.turns[j]?'left':'right')
  if(p.kind==='ice')return p.sliding?'':'Slide crystal '+['north','east','south','west'][j]
- return p.kind==='flow'?'Rotate channel':'Turn linked wheels'
+ if(p.kind==='dial')return j<p.pads.length-1?'Turn wheel and its geared neighbour':'Turn wheel'
+ return 'Rotate channel'
 }
 export function usePuzzle(g,p){
  if(!puzzlePrompt(p,g.pos))return
@@ -210,7 +211,8 @@ export function usePuzzle(g,p){
   return g.event('tone','',j)
  }
  p.turnedAt??=[]
- for(const k of p.kind==='dial'?[j,(j+1)%3]:[j]){
+ // Each wheel drags its eastern neighbour through the gear between them.
+ for(const k of p.kind==='dial'&&j<p.pads.length-1?[j,j+1]:[j]){
   p.turns[k]++
   p.turnedAt[k]=g.t
  }

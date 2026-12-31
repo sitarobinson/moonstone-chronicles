@@ -67,7 +67,7 @@ export function createEditor(stage,canvas,character,finish){
  function change(field,id){
   draft={...draft,[field]:id}
   if(field==='style'||step===1)view='face'
-  if(field==='pet'||field==='collar')view='pet'
+  if(step===4)view='pet'
   stage.customize(draft)
   controls()
  }

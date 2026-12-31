@@ -4,6 +4,7 @@ import {
  MeshBasicMaterial,PerspectiveCamera,PlaneGeometry,Scene,Vector3,WebGLRenderTarget
 } from 'three'
 import {horizon} from '../rendering/light.js'
+import {dawnLights,dawnRoom,vaultedSky} from '../rendering/dawn.js'
 import {gate,entrance,shrine} from '../gameplay/reaches.js'
 
 // Reuse the destination's actual scenery. A single short view down the
@@ -19,7 +20,13 @@ export function doorway(renderer,createMonsters){
  const actors=new Group(),pose=createMonsters(actors)
  const ambient=new HemisphereLight(0xe4eeff,0xffc6b9,2)
  const cool=new Color(0x94baff)
- view.add(sun,ambient,actors)
+ const interiorLights=dawnLights(false)
+ interiorLights.visible=false
+ view.add(sun,ambient,actors,interiorLights)
+ function lightRoom(vaulted){
+  interiorLights.visible=vaulted
+  sun.visible=ambient.visible=!vaulted
+ }
  const corner=new Vector3(),matrix=new Matrix4(),frustum=new Frustum()
  let screen,previous,last=-1,angle=0,heading
  function addScreen(portal){
@@ -67,8 +74,11 @@ export function doorway(renderer,createMonsters){
   if(previous===source.id&&side===heading&&game.t>=last&&Math.abs(shift-angle)<.014&&game.t-last<(room>0?1/15:.4))return
   previous=source.id;last=game.t;angle=shift;heading=side
   const night=outside?daylight.night:0
+  const vaulted=dawnRoom(i,room)
+  lightRoom(vaulted)
+  if(vaulted)interiorLights.userData.aim(room,daylight)
   const sky=outside?horizon(new Color(),i,daylight):interior
-  view.background=sky
+  view.background=vaulted?vaultedSky:sky
   view.fog.color.copy(sky)
   view.fog.near=outside?10:18
   view.fog.far=outside?42:36
@@ -131,11 +141,12 @@ export function doorway(renderer,createMonsters){
  // Both render targets use linear colour. Start compiling the bridge
  // materials or the view through a door during background scene loading.
  draw.addScreen=addScreen
- draw.prepare=(land,world,interior)=>{
+ draw.prepare=(land,world,interior,vaulted=false)=>{
   if(!renderer.compile)return
   const previous=renderer.getRenderTarget()
   try{
    renderer.setRenderTarget(target)
+   if(interior)lightRoom(vaulted)
    renderer.compile(land,eye,interior?view:world)
   }finally{
    renderer.setRenderTarget(previous)

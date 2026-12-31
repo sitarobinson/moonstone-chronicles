@@ -22,13 +22,27 @@ export function solveMixed(hero,fight){
   }
  }
  switch(p.kind){
-  case 'sun':
-   hero.t=(Math.ceil(hero.t*.68/Math.PI)+.5)*Math.PI/.68
+  case 'sun':{
+   const period=Math.PI/.68
+   hero.t=(Math.ceil(hero.t/period)+.5)*period
    use(0)
    assert.ok(!p.solved)
-   hero.t+=Math.PI/.68/2
+   // Two catches, then a miss starts over. Three clean catches win.
+   for(let j=0;j<2;j++){
+    hero.t+=period/2
+    use(0)
+    hero.t+=period/2
+   }
+   assert.equal(p.values[0],2)
    use(0)
+   assert.equal(p.values[0],0,'A missed pull resets the catches')
+   for(let j=0;j<3;j++){
+    hero.t+=period/2
+    use(0)
+    hero.t+=period/2
+   }
    break
+  }
   case 'key':
    hero.pos.set(shrine,0,-7.4)
    assert.match(hero.prompt,/Locked/)
@@ -49,14 +63,38 @@ export function solveMixed(hero,fight){
     hero.tick(1/60)
    }
    break
-  case 'moons':use(0,1,1,3,2,3);break
-  case 'roots':use(1,0,2);break
-  case 'frogs':use(1,0,2);break
-  case 'spire':
-   use(0,2,0,2)
-   assert.equal(p.selected,0,'An illegal move keeps the lifted ring')
-   use(1,2,1,0,2,1,0,1,2,0,2)
+  case 'moons':
+   // A distant pick moves the selection. Only neighbours trade places.
+   use(0,3)
+   assert.equal(p.selected,3)
+   assert.deepEqual(p.values,[2,0,3,1])
+   use(3,0,1,2,3,1,2)
    break
+  case 'roots':
+   use(1)
+   assert.deepEqual(p.values,[0,0,0],'A wrong cut regrows the briar')
+   use(0,2)
+   break
+  case 'frogs':
+   use(3,1,6)
+   assert.deepEqual(p.values,[0,0,0,1,1,0,0])
+   use(3)
+   break
+  case 'spire':{
+   const moves=[]
+   const hanoi=(n,from,to,via)=>{
+    if(!n)return
+    hanoi(n-1,from,via,to)
+    moves.push(from,to)
+    hanoi(n-1,via,to,from)
+   }
+   hanoi(4,0,2,1)
+   assert.equal(moves.length,30,'Four rings take fifteen moves')
+   use(moves[0],moves[1],0,1)
+   assert.equal(p.selected,0,'An illegal move keeps the lifted ring')
+   use(...moves.slice(3))
+   break
+  }
   case 'prism':use(2,0,1);break
  }
  assert.equal(f.hp,fight?0:f.max)

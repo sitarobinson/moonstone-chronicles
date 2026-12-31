@@ -2,18 +2,18 @@ import {completeWings} from './temples.js'
 import {scatterCoins} from './coins.js'
 import {backyardBlocked} from './backyards.js'
 import {porchBlocked} from './porch.js'
-import {lane,floor,lotPoint,lotDepth,ranchWidth,porchDepth} from './sites.js'
+import {lane,laneX,floor,lotPoint,lotDepth,ranchWidth,porchDepth} from './sites.js'
 import {regions} from './regions.ts'
 import {furniture,layout,partitions,bathFixtures,restoreFurniture} from './furniture.js'
 export {furniture,layout,partitions,bathFixtures,passages} from './furniture.js'
 
 export const favors=[
- ['Lio',1,'lantern seed','porch lanterns','Could you bring me a lantern seed from a friend in Gloamwood? I’ll light your porch.','There we are. Now you’ll always find your way home.','Your map hangs beside your father’s. I left the paw prints in.'],
- ['Fern',2,'orchid cutting','window boxes','Ask a friend in the Orchid Wilds for a cutting. I’ll plant it by your windows.','Those orchids love the morning sun. Watch for them by your windows!','That little sprig of wildmint has taken over my garden.'],
- ['Mira',3,'snow silk','a woven rug','The creatures in Cloudspire spin the softest snow silk. Bring some and I’ll weave you a rug.','A soft new rug for two pairs of tired feet. Well, three if we count Toto’s.','Toto keeps falling asleep in my basket of yarn.'],
- ['Pip',1,'moonberry','a tea tray','Will you ask a friend in Gloamwood for a moonberry? I have a new tart recipe.','I left a tray of tarts at your cottage. Tell me what you think!','I can tell when Toto’s coming. I hear those little feet on the steps.'],
+ ['Lio',1,'lantern seed','porch lanterns','Could you ask one of the Gloamwood creatures for a lantern seed? They’re friendly again now. I’ll light your porch.','There we are. Now you’ll always find your way home.','Your map hangs beside your father’s. I left the paw prints in.'],
+ ['Fern',2,'orchid cutting','window boxes','Ask one of the Orchid Wilds creatures for a cutting. I’ll plant it by your windows.','Those orchids love the morning sun. Watch for them by your windows!','That little sprig of wildmint has taken over my garden.'],
+ ['Mira',3,'snow silk','a woven rug','The creatures in Cloudspire spin the softest snow silk. Bring some and I’ll weave you a rug.','A soft rug for tired feet. All six of them, counting Toto’s.','Toto keeps falling asleep in my basket of yarn.'],
+ ['Pip',1,'moonberry','a tea tray','Will you ask one of the Gloamwood creatures for a moonberry? I have a new tart recipe.','I left a tray of tarts at your cottage. Tell me what you think!','I can tell when Toto’s coming. I hear those little feet on the steps.'],
  ['Bram',2,'sunfruit pip','a fruit tree','I’d love to grow sunfruit here. Could you ask a friend in the Orchid Wilds for a pip?','Your very own sunfruit tree! I’ll be over in time for the first crop.','I’ve started keeping a basket of apples by the door for travelers.'],
- ['Nell',3,'cloud tuft','Toto’s cushion','Could you bring a tuft of cloud fluff back from a friend in Cloudspire? It’s for Toto.','Go on, Toto. Try out your new cushion at home!','I still put two extra plates on the table out of habit.']
+ ['Nell',3,'cloud tuft','Toto’s cushion','Could you bring a tuft of cloud fluff from one of the Cloudspire creatures? It’s for Toto.','Go on, Toto. Try out your new cushion at home!','I still set two places at breakfast. Habits form fast in Sunvale.']
 ].map(([name,area,item,reward,request,thanks,chat])=>({name,area,item,reward,request,thanks,chat}))
 const [storeX,storeZ]=lane[0]
 const sidewalk=i=>lotPoint(i,0,lotDepth(i)+porchDepth+.54)[0]
@@ -21,12 +21,14 @@ export const locals=[
  {name:'Rowan',role:'Furniture maker',x:storeX+.72,z:storeZ,turn:-Math.PI/2,y:floor(storeX,storeZ)},
  {name:'Ivy',role:'Neighbor',house:2,x:sidewalk(2),z:.95},
  {name:'Kit',role:'Neighbor',house:2,x:sidewalk(2),z:8},
- {name:'Otis',role:'Neighbor',house:3,x:sidewalk(3),z:-9.15}
+ {name:'Otis',role:'Neighbor',house:3,x:sidewalk(3),z:-9.15},
+ {name:'Poppy',role:'Neighbor',house:3,x:-laneX,z:-2.5,afterFeast:true}
 ]
 const smallTalk=[
  ['I’m Ivy. My daughter Kit and I live in the green cottage. She picked out both windows in the roof.','Kit wants to grow moonflowers like yours. I promised her a little patch of our garden.'],
  ['I’m Kit! Mum and I live in the green house. See that red wagon? I built it with Rowan!','Mum says Toto can come play any time. I’ll give him a ride in my wagon!'],
- ['Just me in the red cottage. I used to travel too. Then I planted a pear tree and stayed to see it flower.','Living on my own suits me, but I’m glad you and Toto moved in just down the lane.']
+ ['Just me in the red cottage. I used to travel too. Then I planted a pear tree and stayed to see it flower.','Living on my own suits me, but I’m glad you and Toto moved in just down the lane.'],
+ ['I’m staying with my grandpa Otis for a little while.','Kit and I painted a heart on your door, so Toto knows which house is his!']
 ]
 export function neighborLine(person,moved){
  return smallTalk[person.local-1][Number(moved)]

@@ -111,11 +111,15 @@ for(let area=0;area<4;area++){
  assert.ok(!g.reaches.onward)
  if(area<3){
   g.reaches.travel(g,area,{road:true,north:true})
+  g.reaches.rested[area]=true
+  if(area===1)g.reaches.sprouted=[true,false]
   assert.ok(files.save(3))
   g.reset()
   assert.ok(files.load(3))
   assert.ok(g.reaches.road)
   assert.equal(g.reaches.roadFrom,area+1)
+  assert.equal(g.reaches.springAvailable(area),false)
+  if(area===1)assert.deepEqual(g.reaches.sprouted,[true,false])
  }
  // Loading damaged data never applies even the successfully read fields.
  const old=g.reaches
@@ -144,4 +148,19 @@ for(let area=0;area<4;area++){
  assert.ok(next.home.owned[2]&&next.reaches.won)
  assert.equal(next.home.completed,4)
 }
-console.log('Passed autosave, manual slots, stale tabs, reload, puzzle progress, crossings and legacy homes')
+{
+ // Saves from the three-ring Snow Spire keep their progress.
+ const g=new Game(),storage=local(),files=adventureSaves(g,storage)
+ const spire=g.reaches.trials[3].challenges.findIndex(p=>p.kind==='spire')
+ assert.ok(files.save(1))
+ const slot='moonstone.adventure.1',save=JSON.parse(storage.getItem(slot))
+ for(const [solved,values,expected] of [[false,[1,2,0],[1,2,0,0]],[true,[2,2,2],[2,2,2,2]]]){
+  Object.assign(save.trials[3].challenges[spire],{solved,values})
+  storage.setItem(slot,JSON.stringify(save))
+  assert.ok(files.load(1))
+  const p=g.reaches.trials[3].challenges[spire]
+  assert.equal(p.solved,solved)
+  assert.deepEqual(p.values,expected)
+ }
+}
+console.log('Passed autosave, manual slots, stale tabs, reload, puzzle progress, four-ring spire, crossings and legacy homes')

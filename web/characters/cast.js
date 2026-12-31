@@ -11,6 +11,7 @@ import {createFace} from './face.js'
 import {dressHeroes,headScale} from './heroes.js'
 import {armGesture} from './gesture.js'
 import {wardrobe} from './wardrobe.js'
+import {coatDye} from './coat.js'
 import {batch} from '../rendering/batch.js'
 import {world,sites} from '../gameplay/sites.js'
 import {rockAngle,rockRadius,restTime} from '../gameplay/porch.js'
@@ -136,6 +137,8 @@ function buildRig(design){
  const iris=new Color(pigment(design,'eyes'))
  const expression=createFace(head,headScale,pigment(design,'skin'),iris,{male:!!design.gender,customSkin:!!design.skin})
  const skirt=cloth()
+ const dyeCoat=coatDye(toto,design)
+ dyeCoat(design)
  const change=wardrobe(body,arms,companionBody,dog.collar,design)
  function dispose(){
   // Batched geometry belongs to this rig. The face also owns its shaders.
@@ -145,7 +148,7 @@ function buildRig(design){
   })
   expression.dispose()
  }
- return {ringlets,waves,drops,dog,gesturePose,iris,gear:gesture.prop,expression,skirt,change,dispose}
+ return {ringlets,waves,drops,dog,gesturePose,iris,gear:gesture.prop,expression,skirt,change,dyeCoat,dispose}
 }
 
 export function createCast(scene,design=original){
@@ -159,6 +162,7 @@ export function createCast(scene,design=original){
    rig=buildRig(next)
   }else{
    rig.iris.setHex(pigment(next,'eyes'))
+   rig.dyeCoat(next)
    rig.change.dye(next)
   }
   design=next
