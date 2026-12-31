@@ -1,15 +1,14 @@
-import {MathUtils,Vector3} from 'three'
-import {pool,droplets} from '../../rendering/water.js'
-import {box,cyl,group,limb,orb,pi,sin,cos} from '../../../world.js'
-import {chests,chestYaw,well,crates,awning} from '../../gameplay/sunstones.js'
+import {Vector3} from 'three'
+import {obeliskCourt} from './sunObelisk.js'
+import {box,cyl,group,limb,orb,pi,sin} from '../../../world.js'
+import {chests,crates,awning} from '../../gameplay/sunstones.js'
 import {height} from '../../gameplay/sites.js'
 import {batch} from '../../rendering/batch.js'
 import {bevel} from './homes.js'
-import {brace,flower,hoop,ivy} from './cottageExterior.js'
+import {brace,flower} from './cottageExterior.js'
 
-const oak=0x99532c,cedar=0xb87542,beam=0x59302b,brass=0xf8b752,rope=0xe3ae68
+const oak=0x99532c,beam=0x59302b,brass=0xf8b752
 const teal=0x217279,rose=0xb33963,cream=0xffe9af
-const stones=[0xb7a18e,0xe3c59b,0xd7b68b,0xc69372]
 
 function grove(root){
  const c=chests[0]
@@ -18,125 +17,6 @@ function grove(root){
   const x=c.x+dx,z=c.z+dz,y=height(x,z)
   limb(root,0x507d46,[x,y-.05,z],[x,y+.19,z],.016)
   flower(root,x,y+.19,z,.088,dz<-.4?cream:0xe97d66)
- }
-}
-
-// The bucket is a flat cradle. Two lines beside the hinges leave room
-// for both the lid and the sunstone as they rise.
-function oldWell(root,finish,time,wetFinish){
- const c=chests[well],base=group(root,c.x,c.y-1.19,c.z)
- base.rotation.y=chestYaw[well]
- const stone=group(base)
- cyl(stone,0x473749,0,.16,0,1.26,1.27,.56,24)
- const water=pool(base,time,0,.788,0,1.04,0x187c92)
- const drain=wellRunoff(base,water)
- for(let row=0;row<4;row++){
-  const cap=row===3
-  for(let j=0;j<14;j++){
-   const a=(j+(row%2)*.5)*pi/7
-   const block=bevel(stone,stones[cap?1:(3*j+row)%4],1.16*sin(a),cap?1:.15+.30*row,1.16*cos(a),
-    cap?.54:.51,cap?.23:.31,cap?.45:.37,.047)
-   block.rotation.y=a
-  }
- }
- for(const side of [-1,1]){
-  const x=1.25*side
-  bevel(stone,beam,x,2.34,0,.25,2.68,.28)
-  bevel(stone,oak,x,2.4,.126,.16,2.42,.074)
-  for(const y of [1.19,1.42,3.47])bevel(stone,brass,x,y,0,.32,.095,.35)
-  brace(stone,oak,[x,3.04,0],[x-side*.56,3.67,0],.135)
-  // A short gabled canopy with scalloped tiles.
-  const slope=group(stone,.83*side,4.03,0)
-  slope.rotation.z=-side*.52
-  bevel(slope,beam,0,0,0,1.98,.16,1.98)
-  for(let r=0;r<4;r++)for(let j=-3;j<=3;j++){
-   bevel(slope,[teal,0x338382,0x19626b][Math.abs(j+r)%3],
-    side*(r-1.5)*.49,.18-.025*r,j*.303,.58,.14,.30,.06)
-  }
-  for(const s of [-1,1])bevel(slope,cedar,0,.012,s,2.04,.21,.11)
-  ivy(stone,side*1.57,3.64,.91,-side*.29,.64,side*3)
-  flower(stone,side*1.52,3.51,.99,.1,rose)
- }
- bevel(stone,beam,0,3.64,0,3.52,.16,.31)
- bevel(stone,brass,0,4.61,0,.24,.18,2.23)
- orb(stone,brass,0,4.06,1.04,.32,.34,.08,true)
- orb(stone,teal,0,4.06,1.1,.184,.2,.05,true)
- batch(stone,finish)
- const axleY=3.14,shaft=group(base,0,axleY,0),tray=group(base)
- cyl(shaft,oak,0,0,0,.11,.11,3.18,16).rotation.z=pi/2
- for(const s of [-1,1]){
-  for(let k=-2;k<=2;k++)cyl(shaft,rope,s*.73+.052*k,0,0,.173,.173,.047,12).rotation.z=pi/2
-  for(const x of [.58,.88,1.44])cyl(shaft,brass,x*s,0,0,.21,.21,.061,12).rotation.z=pi/2
-  bevel(tray,brass,s*.724,0,.04,.086,.19,.22)
- }
- const wheel=group(shaft,1.54,0,0)
- wheel.rotation.y=pi/2
- hoop(wheel,oak,0,0,0,.42,.063)
- hoop(wheel,brass,0,0,.045,.42,.026)
- for(let j=0;j<3;j++)bevel(wheel,brass,0,0,0,.83,.065,.06).rotation.z=j*pi/3
- limb(wheel,beam,[0,-.42,0],[0,-.42,.37],.066)
- orb(wheel,brass,0,-.42,.37,.09)
- for(let j=-2;j<=2;j++)bevel(tray,j%2?cedar:oak,0,-.063,j*.18,1.58,.126,.18)
- batch(shaft,finish)
- batch(tray,wetFinish)
- const lines=[-1,1].map(s=>cyl(base,rope,s*.73,0,.14,.032,.032,1))
- return (raised,age)=>{
-  shaft.rotation.x=raised*1.9/.17
-  tray.position.y=1.19-(1-raised)*1.9
-  drain(age,tray.position.y)
-  for(const line of lines){
-   line.position.y=(axleY+tray.position.y)/2
-   line.scale.y=axleY-tray.position.y
-  }
- }
-}
-
-// Measure from the crank start. Seeking or pausing the game keeps the
-// beads on the brass straps, latch, ropes and cradle in sync with the lift.
-function wellRunoff(base,water){
- const spray=droplets(base,64),level=water.position.y
- const {impacts,wake}=water.material.userData
- const edges=[[-.67,.448],[.52,.448],[.782,-.17],[-.32,-.448]]
- const beads=[[-.414,.51,.387],[.414,.51,.387],[0,.343,.44],
-  [-.73,.33,.14],[.73,.28,.14],[-.594,.49,-.14],[.594,.43,.19]]
- return (age,y)=>{
-  const wet=age>.45&&age<7
-  wake.value=wet?MathUtils.smoothstep(age,.45,.94)*(1-MathUtils.smoothstep(age,1.38,2.59)):0
-  spray(drop=>{
-   for(const hit of impacts)hit.z=-1
-   if(!wet)return
-   const fade=1-MathUtils.smoothstep(age,3,7)
-   for(const [i,[x,h,z]] of beads.entries()){
-    const t=age-.82-.041*i
-    if(t<0||fade<.095*i)continue
-    const cycle=t%(.57+.094*i)
-    const fall=Math.max(0,cycle-.21)
-    const top=y+h-4.9*fall*fall
-    const size=.027*fade*Math.min(1,cycle/.17)
-    if(top>Math.max(y,level))drop(x,top,z,size,size*(1.24+3*fall))
-   }
-   for(const [i,[x,z]] of edges.entries()){
-    const t=age-1.37-.092*i
-    if(t<0)continue
-    const cycle=t%(.73+.07*i),fall=Math.max(0,cycle-.16)
-    const h=y-.123-level,hit=fall-Math.sqrt(Math.max(0,h)/4.9)
-    const size=.032*fade*Math.min(1,cycle/.13)
-    if(hit<0&&h>0)drop(x,y-.123-4.9*fall*fall,z,size,size*(1.28+fall*3))
-    if(hit>=0&&hit<.58&&fade>.15){
-     impacts[i].set(x,z,hit)
-     if(hit<.19)for(const sign of [-1,1]){
-      drop(x+sign*hit*.39,level+hit*(.95-4.9*hit),z+.22*hit,size*.46)
-     }
-    }
-   }
-   // A short crown of spray as the arched lid breaks the surface.
-   for(let i=0;i<24;i++){
-    const t=age-.63-.34*(i%7)/6
-    if(t<0||t>.52)continue
-    const h=t*(1.38+.25*(i%5)-4.9*t),angle=i*2.4
-    if(h>0)drop((.55+t*.76)*sin(angle),level+h,(.32+t*.94)*cos(angle),.018,.035)
-   }
-  })
  }
 }
 
@@ -200,15 +80,16 @@ function canopy(root){
  }
 }
 
-export function createSunstoneSites(scene,finish,time,wetFinish){
+export function createSunstoneSites(scene,finish){
  const root=group(scene),stall=group(root)
  grove(stall)
  const up=new Vector3(0,1,0),normal=new Vector3()
  const models=crates.map((box,i)=>shippingCrate(root,box,i,finish))
  canopy(stall)
  batch(stall,finish)
- const lift=oldWell(root,finish,time,wetFinish)
- return (raised,upstairs,age,boxes,grip)=>{
+ const slideObelisk=obeliskCourt(root,finish)
+ return (g,cam,slide,upstairs)=>{
+  const {crates:boxes,crateGrip:grip}=g
   models.forEach((model,i)=>{
    const box=boxes[i]
    const lift=grip?.box===box?grip.lift:0
@@ -218,6 +99,6 @@ export function createSunstoneSites(scene,finish,time,wetFinish){
    model.position.set(box.x,box.y+lift-box.h/2,box.z).addScaledVector(normal,box.h/2)
   })
   root.visible=!upstairs
-  lift(raised,age)
+  slideObelisk(slide,g.pos,cam)
  }
 }

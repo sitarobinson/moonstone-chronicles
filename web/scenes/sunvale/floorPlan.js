@@ -7,7 +7,7 @@ import {positionItem} from './household.js'
 
 // Build this roofless view on first use. Clones share the actual batched
 // furniture geometry and finishes, while previews have independent transforms.
-export function createFloorPlan(furnishings,render){
+export function createFloorPlan(model,render){
  const scene=new Scene(),camera=new OrthographicCamera(-1,1,1,-1,.1,36)
  scene.background=new Color(0x231e39)
  camera.position.y=18
@@ -38,13 +38,23 @@ export function createFloorPlan(furnishings,render){
  box(floor,gold,0,.25,-.22,.86,.04,.055)
  const finish=new MeshStandardMaterial({vertexColors:true})
  batch(floor,()=>finish)
- const pieces=furnishings.map(model=>{
-  const copy=model.clone()
-  scene.add(copy)
-  return copy
- })
+ const pieces=group(scene)
+ let current,selected,preview
  return ({left,top,width,height},placed,id,pose)=>{
-  pieces.forEach((piece,i)=>positionItem(piece,i===id?pose:placed[i]))
+  if(placed!==current||selected!==id){
+   current=placed
+   selected=id
+   pieces.clear()
+   placed.forEach((p,i)=>{
+    if(!p||i===id)return
+    const item=model(i).clone()
+    positionItem(item,p)
+    pieces.add(item)
+   })
+   preview=model(id).clone()
+   pieces.add(preview)
+  }
+  positionItem(preview,pose)
   const scale=width/(w*2+.8),cx=left+width/2,cy=top+height/2
   camera.left=-cx/scale
   camera.top=cy/scale

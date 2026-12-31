@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {court} from '../web/gameplay/sites.js'
 import {Game,chests} from '../game.js'
 import {adventureSaves} from '../web/gameplay/saves.js'
 import {saveHome,settleWorld} from '../web/gameplay/lane.js'
@@ -40,6 +41,27 @@ function local(){
  assert.ok(next.load(0)&&!fresh.count)
 }
 
+{
+ const storage=local(),g=new Game(),files=adventureSaves(g,storage)
+ g.pos.set(court.x-1,court.y,court.z)
+ g.interact()
+ assert.ok(files.save(1))
+ const slot='moonstone.adventure.1'
+ const save=JSON.parse(storage.getItem(slot))
+ assert.equal(save.statueMoved,true)
+ g.reset()
+ assert.ok(files.load(1)&&!g.solid(court.x+.1,court.z))
+ assert.equal(g.count,0)
+ save.hoisted=true
+ delete save.statueMoved
+ storage.setItem(slot,JSON.stringify(save))
+ g.reset()
+ assert.ok(files.load(1)&&!g.solid(court.x+.1,court.z))
+ assert.equal(g.count,0)
+ save.hoisted=false
+ storage.setItem(slot,JSON.stringify(save))
+ assert.ok(files.load(1)&&g.solid(court.x+.1,court.z))
+}
 for(let area=0;area<4;area++){
  const storage=local(),events=[]
  const g=new Game(type=>events.push(type)),files=adventureSaves(g,storage)
@@ -48,7 +70,7 @@ for(let area=0;area<4;area++){
  g.hp=35
  g.potions=2
  g.coins=11
- g.crankAt=0
+ g.statueAt=0
  g.roomKey=true
  g.coinGroups[area][0].taken=true
  const pickup=g.coinGroups[area][0]
@@ -58,6 +80,7 @@ for(let area=0;area<4;area++){
  g.crates[2].y=g.crates[0].y+g.crates[2].h
  r.trial.lights.fill(true)
  r.trial.wings[1].solved=true
+ r.trial.challenges[1].solved=true
  r.trails[0][123]=1
  if(p.kind==='path'){
   g.pos.copy(p.pads[p.start])
@@ -74,7 +97,7 @@ for(let area=0;area<4;area++){
  assert.equal(g.hp,35)
  assert.equal(g.potions,2)
  assert.equal(g.coins,11)
- assert.ok(g.roomKey&&g.crankAt<0)
+ assert.ok(g.roomKey&&g.statueAt<0)
  assert.deepEqual(g.coinGroups[area][0],pickup)
  assert.ok(g.coinGroups[area][0].taken)
  assert.equal(g.crates[2].base,g.crates[0])

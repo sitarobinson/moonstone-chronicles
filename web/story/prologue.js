@@ -100,7 +100,7 @@ export function opening(stage,sounds,screen){
     {kind:'region',area:next[1]}):undefined
    index=n
   }
-  // Time the change in her voice to the theft, and let her look up before replying.
+  // Time the narration to the theft and let the traveler look up before replying.
   const speaking=a>=(delays[beat]??0)
   screen.show(label,text,started&&speaking,n===0)
   if(started&&speaking&&lastLine!==text){

@@ -47,7 +47,8 @@ try{
  assert.ok(html.includes('<style>'+css+'</style>'),'Hosted and offline styles differ')
 
  const lines=JSON.parse(await readFile('web/voices/lines.json','utf8'))
- for(const [actor,texts] of Object.entries(lines)){
+ assert.deepEqual(Object.keys(clips.Hero),lines.Traveler)
+ for(const [actor,texts] of Object.entries({...lines,Hero:lines.Traveler})){
   for(const [i,text] of texts.entries()){
    const path='./voices/'+actor+'-'+String(i+1).padStart(2,'0')+'.mp3'
    const url=remote[actor][text]
@@ -126,6 +127,37 @@ speech.stop()
 assert.deepEqual(started,stopped)
 assert.equal(speech.playing,false)
 console.log('Passed offline dialogue coverage, interrupted speech and mouth movement')
+
+// The editor saves into the same character object between conversations.
+{
+ const character={gender:0}
+ let heard
+ const player=dialogue({
+  currentTime:0,createGain:context.createGain,
+  createBufferSource:()=>({connect(){},start(){},stop(){}}),
+  async decodeAudioData(bytes){
+   heard=Buffer.from(bytes).toString('base64')
+   return {sampleRate:24000,getChannelData:()=>new Float32Array(2000).fill(.1)}
+  }
+ },{},clips,character)
+ async function expectVoice(actor,text,voice){
+  heard=null
+  await player.say(actor,text)
+  assert.ok(heard&&heard===clips[voice][text],voice+' · '+text)
+  assert.ok(player.mouth(actor)>.4)
+ }
+ await expectVoice('Traveler',shots[0][2],'Traveler')
+ character.gender=1
+ for(const [,,text,actor] of shots)await expectVoice(actor,text,actor==='Traveler'?'Hero':actor)
+ for(const text of Object.keys(clips.Traveler)){
+  assert.ok(clips.Hero[text]!==clips.Traveler[text],text)
+  await expectVoice('Traveler',text,'Hero')
+ }
+ character.gender=0
+ await expectVoice('Traveler',neighbors[1].question,'Traveler')
+ player.stop()
+}
+console.log('Passed Hero and Heroine narration, journal reading, mapmaker and replies')
 
 // The previous actor's delayed fetch must never take over a new reply.
 const requests=[],originalFetch=globalThis.fetch

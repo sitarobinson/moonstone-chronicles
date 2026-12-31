@@ -1,13 +1,16 @@
-import {chests,well,roof,tiles,surfaceHeight,onRoof,crates,cratePrompt,handleCrate,moveDelivery,releaseDelivery,hoist,stepAt,treasureBlocked} from './web/gameplay/sunstones.js'
+import {chests,vault,roof,tiles,surfaceHeight,onRoof,crates,cratePrompt,handleCrate,moveDelivery,releaseDelivery,atStatue,inCourt,stairHeight,statueSlide,stepAt,treasureBlocked} from './web/gameplay/sunstones.js'
 import {coinSpace,crossesCoin,scatterCoins} from './web/gameplay/coins.js'
 // Sunvale simulation in metres. The renderer reads this state but owns all meshes.
 import {Vector3,MathUtils} from 'three'
-import {totoBed,clockSite,lampLift,stairCorners,sites,height,floor,world,pickupDuration,grove,cottageTrees,lane,laneX,yard,laneDoors,lotDepth,lotPoint} from './web/gameplay/sites.js'
+import {totoBed,clockSite,atTower,court,lampLift,stairCorners,sites,height,floor,world,pickupDuration,grove,cottageTrees,lane,laneX,yard,laneDoors,lotDepth,lotPoint} from './web/gameplay/sites.js'
 import {positionAt,circuit,warningLead,breathLength,pulseTravel,pulseWindup,swingTime,protectionCooldown} from './web/gameplay/patrol.js'
+import {blockedBreath} from './web/gameplay/dragonCover.js'
+import {blastRock} from './web/gameplay/wingChallenges.js'
 import {Reaches,origin,gate,shrine,summit,boundary,sanctuarySize,entrance,keeps,guardians} from './web/gameplay/reaches.js'
 import {neighbors,tendGarden,bringCanInside,cabinet,shelfTrip,gardenCycle,potionReady,shelfTime,shelfSize,delivery,bakeCycle,harvest,harvestCycle,orchardCycle,fruitTrees,treeSide,fruitBushes} from './web/gameplay/neighbors.js'
 import {locals,nightClerk,laneTime,laneRoom,lotFloor,laneBlocked,laneLocked,roomName,friend,gardenAction,favors,newHome,furniture} from './web/gameplay/lane.js'
 import {porchAt,nearbyChair,sitDown,standUp,restTime} from './web/gameplay/porch.js'
+import {dailyStock,shopDay,pieceName} from './web/gameplay/stock.js'
 import {cottagePoint} from './web/gameplay/furniture.js'
 import {chooseScent,chestSpace,nearChest} from './web/gameplay/forage.js'
 
@@ -85,6 +88,8 @@ export class Game{
   this.locals=locals.map((person,local)=>({...person,local}))
   this.laneDoors=lane.map(()=>0)
   this.clock=0
+  this.shopDay=null
+  this.stock=[]
   this.lastRound=false
   this.home=newHome()
   this.previewOffset=0
@@ -95,6 +100,7 @@ export class Game{
   this.petObstacles=[...this.obstacles,[chestSpace.x,chestSpace.z,chestSpace.r+.08]]
   this.keys.clear()
   this.touchF=this.touchR=0
+  this.runMode=false
   this.t=this.stride=this.count=0
   this.swordReady=this.bombReady=this.potionReady=this.potions=0
   this.coins=6
@@ -103,16 +109,16 @@ export class Game{
   this.outfit=this.totoOutfit=0
   this.match=true
   this.crates=crates.map(c=>({...c}))
-  this.crankAt=Infinity
+  this.statueAt=Infinity
   this.lid=chests.map(()=>0)
   this.opened=chests.map(()=>false)
   this.collected=chests.map(()=>false)
   this.collectedAt=chests.map(()=>-Infinity)
   this.unsealAt=Infinity
-  this.hp=this.energy=100
+  this.hp=100
   this.shield=this.protectionReady=this.treat=0
   this.drawStart=this.swing=-10
-  this.done=this.journal=this.tired=false
+  this.done=this.journal=false
   this.ring=-10
   this.hit=-1
   this.attackAt=this.dragonPaused?Infinity:circuit
@@ -120,9 +126,9 @@ export class Game{
   this.pulsePending=false
   this.pulseOrigin.set(0,0,0)
   this.pulseTarget.set(0,0,0)
-  this.hurt=this.warning=false
+  this.hurt=this.warning=this.inCover=false
   this.fire=false
-  this.target.set(3.36,ground(3.36,10.66)+.24,10.66)
+  this.target.set(3.36,ground(3.36,10.66)+.17,10.66)
   this.resetPosition()
   this.coinGroups=scatterCoins()
  }
@@ -177,6 +183,11 @@ export class Game{
  setClock(now){
   this.clock=now+this.previewOffset
   const local=new Date(this.clock),hour=local.getHours()
+  const day=shopDay(local)
+  if(this.shopDay!==day){
+   this.shopDay=day
+   this.stock=dailyStock(day)
+  }
   // Allow time to finish a batch, collect the can and walk indoors by nine.
   this.lastRound=hour===20&&(local.getMinutes()===59||local.getMinutes()===58&&local.getSeconds()>=55)
   const closed=hour>=21||hour<7
@@ -223,11 +234,10 @@ export class Game{
   return ''
  }
  get canRestAtHome(){
-  const bed=this.home.placed[2]
-  if(!this.closed||this.laneRoom!==1||!bed)return false
+  if(!this.closed||this.laneRoom!==1)return false
   const [u,v]=cottagePoint(this.pos)
-  const sameRoom=v>-.5&&bed.v>-.5||roomName(1,u,v)===roomName(1,bed.u,bed.v)
-  return sameRoom&&hypot(u-bed.u,v-bed.v)<2.4
+  return this.home.placed.some((bed,id)=>bed&&furniture[id].type===2&&
+   (v>-.5&&bed.v>-.5||roomName(1,u,v)===roomName(1,bed.u,bed.v))&&hypot(u-bed.u,v-bed.v)<2.4)
  }
  get favor(){return favors[this.home.completed%favors.length]}
  get lockedShop(){
@@ -238,10 +248,10 @@ export class Game{
  buyFurniture(id){
   const piece=furniture[id]
   if(!this.reaches.won||this.closed||this.neighbor!==this.locals[0]||!Number.isInteger(id)||!piece||
-   this.home.owned[id]||this.coins<piece.price)return false
+   !this.stock.includes(id)||this.home.owned[id]||this.coins<piece.price)return false
   this.coins-=piece.price
   this.home.owned[id]=true
-  this.event('loot',piece.name+' added to inventory',8)
+  this.event('loot',pieceName(id)+' added to inventory',8)
   return true
  }
  deliver(person){
@@ -258,6 +268,7 @@ export class Game{
   if(!this.reaches.active)return stepAt(x,z,travelerRadius,this.crates,this.pos.y)
  }
  groundAt(x,z){
+  if(inCourt(x,z)&&statueSlide(this)===1)return stairHeight(x)
   const step=!this.reaches.active&&stepAt(x,z,0,this.crates,-Infinity)
   if(step)return surfaceHeight(step,x,z)
   const lot=laneRoom(x,z)
@@ -307,7 +318,8 @@ export class Game{
  }
  nearbyChest(){
   if(this.reaches.active||this.upstairs||this.room>=0||this.jump||this.up>0)return -1
-  return chests.findIndex((c,i)=>!this.collected[i]&&distance(this.pos,c)<(i===well?2.65:1.85)&&
+  return chests.findIndex((c,i)=>!this.collected[i]&&distance(this.pos,c)<1.85&&
+   (i!==vault||statueSlide(this)===1&&inCourt(this.pos.x,this.pos.z)&&this.pos.x>=court.x+court.run)&&
    (i!==roof||this.supportAt(this.pos.x,this.pos.z)===tiles))
  }
  get near(){return chests[this.nearbyChest()]}
@@ -322,7 +334,6 @@ export class Game{
   this.face=-this.yaw
   this.pitch=.34
   this.settleToto()
-  this.energy=100
   this.event('threshold')
  }
  settleToto(){
@@ -330,7 +341,7 @@ export class Game{
   this.pet.set(a,this.groundAt(a,b),b)
   this.petYaw=Math.atan2(a-this.pos.x,b-this.pos.z)
   this.petResting=true
-  this.petRunning=this.moving=this.tired=false
+  this.petRunning=this.moving=false
   this.petPace=this.pace=this.tracking=this.sniff=0
   this.scent=null
  }
@@ -446,16 +457,16 @@ export class Game{
    if(this.canRestAtHome)return 'Rest'
   }
   if(this.byBed)return 'Lie down'
-  if(this.reaches.active)return this.reaches.prompt(this.pos)
+  if(this.reaches.active)return this.reaches.prompt(this.pos,this.t)
   if(distance(this.pos,this.reaches.trailhead)<2.6)return this.reaches.trailHint
   if(distance(this.pos,gate)<2.5)return this.passage?'':'Three sunstones needed'
   if(this.atStairs){
    if(this.room===4&&!this.upstairs&&!this.roomKey)return 'Check in with '+this.neighbors[4].name
    return this.upstairs?'Go downstairs':'Go upstairs'
   }
+  if(atStatue(this))return 'Move obelisk'
   const chest=this.nearbyChest()
-  if(chest===well&&hoist(this)<1)return this.crankAt===Infinity?'Turn the well crank':''
-  if(chest>=0)return !this.opened[chest]?'Open chest':this.lid[chest]===1?'Take sunstone':''
+  if(chest>=0)return this.opened[chest]?'':'Open chest'
   if(this.neighbor)return 'Talk to '+this.neighbor.name
   return ''
  }
@@ -488,7 +499,6 @@ export class Game{
     return this.event('loot',h.planted===-1?'Seeds planted':'Moonflowers watered',8)
    }
    if(this.canRestAtHome){
-    this.energy=100
     return this.event('info','A quiet moment with Toto',8)
    }
   }
@@ -507,24 +517,24 @@ export class Game{
   if(this.neighbor)return this.event('talk',this.neighbor)
   if(distance(this.pos,this.reaches.trailhead)<2.6)return
   if(distance(this.pos,gate)<2.5)return this.enterGate()
+  if(atStatue(this)){
+   this.statueAt=this.t
+   return this.event('statue')
+  }
   const j=this.nearbyChest()
-  if(j===well&&hoist(this)<1){
-   if(this.crankAt===Infinity)this.crankAt=this.t
-   return
-  }
   if(j>=0){
-   if(!this.opened[j]){
-    this.opened[j]=true
-    return
-   }
-   if(this.lid[j]<1)return
-   this.collected[j]=true
-   this.collectedAt[j]=this.t
-   this.count++
-   this.treat=this.t+1.4
-   this.event('loot','Sunstone +1',8)
-   if(this.count===3)this.unsealAt=this.t+pickupDuration
+   this.opened[j]=true
+   if(this.lid[j]===1)this.collectStone(j)
   }
+ }
+ collectStone(j){
+  if(this.collected[j])return
+  this.collected[j]=true
+  this.collectedAt[j]=this.t
+  this.count++
+  this.treat=this.t+1.4
+  if(this.count===3)this.unsealAt=this.t+pickupDuration
+  this.event('loot','Sunstone +1',8)
  }
  ringBell(){
   if(this.done)return
@@ -535,9 +545,8 @@ export class Game{
   this.event('bell',guardians[0]+' defeated • Firefly Marsh is open',8)
  }
  leap(power=7.1){
-  if(this.crateGrip||this.porchSeat||this.journal||this.room>=0||this.laneRoom>=0||this.jump>0||this.up>0||this.energy<14)return false
+  if(this.crateGrip||this.porchSeat||this.journal||this.room>=0||this.laneRoom>=0||this.jump>0||this.up>0)return false
   this.up=power
-  this.energy-=14
   return true
  }
  pressSword(){
@@ -582,7 +591,8 @@ export class Game{
   const r=this.reaches
   if(this.crateGrip||this.reaches.won||this.sleeping||this.porchSeat||this.journal||this.room>=0||this.laneRoom>=0||this.t<this.bombReady)return false
   const targets=r.foes.filter(f=>f.hp&&distance(this.pos,f.pos)<=bombRadius&&r.visibleFrom(this.pos,f))
-  if(!targets.length){
+  const cracked=blastRock(this,r.challenge,this.pos.x-shrine,this.pos.z,bombRadius)
+  if(!targets.length&&!cracked){
    this.event('info',r.defended?'Move within '+bombRadius+' m of a visible enemy':'No enemies nearby',1)
    return false
   }
@@ -617,9 +627,10 @@ export class Game{
     a< -1.38+r&&abs(b-.35)<(i===4?1.4:.91)+r||a< -1.78+r&&b< -1.9+r
   }
   if(abs(x)>boundary.side-boundary.depth-r||z>boundary.south-boundary.depth-r)return true
-  if(treasureBlocked(x,z,r,feet,this.crates,ignoreBox))return true
+  if(treasureBlocked(x,z,r,feet,this.crates,ignoreBox,!ignoreBox&&statueSlide(this)===1))return true
   if(onRoof(x,z,feet,r))return false
-  if(abs(x-clockSite.x)<2.26+r&&abs(z-clockSite.z)<2.24+r)return true
+  // The four clock hands and surrounding trim project beyond the stone base.
+  if(atTower(x,z,r+(camera?.78:0)))return true
   if(laneBlocked(this,x,z,r,camera))return true
   // Both movement and camera sweeps probe this list many times a frame.
   for(let index=0;index<this.obstacles.length;index++){
@@ -715,13 +726,18 @@ export class Game{
    this.watchSpot=null
    this.recallAfter=this.t+1
   }
-  this.investigate(!this.crateGrip&&!this.watchSpot&&!this.reaches.active&&lot<0&&dogLot<0&&inside<0&&dogRoom<0&&!this.moving&&!this.jump&&!this.warning&&!this.fire&&
+  const stairs=inCourt(pos.x,pos.z,2.2)
+  this.investigate(!stairs&&!this.crateGrip&&!this.watchSpot&&!this.reaches.active&&lot<0&&dogLot<0&&inside<0&&dogRoom<0&&!this.moving&&!this.jump&&!this.warning&&!this.fire&&
    this.t>=this.treat&&this.t>=this.shield&&this.t-this.pulse>1.35)
   const {scent}=this
   let x,z
   if(scent){
    x=scent.x
    z=scent.z
+  }else if(stairs){
+   // Follow down the stairs, keeping away from the chest and its lid.
+   x=Math.min(chests[vault].x-1.6,pos.x-.96)
+   z=court.z+(pos.z>court.z?-.94:.94)
   }else if(this.watchSpot){
    x=this.watchSpot.x
    z=this.watchSpot.z
@@ -820,7 +836,7 @@ export class Game{
   this.sniff=MathUtils.damp(this.sniff,scent?.arrived?1:0,scent?10:17,dt)
   if(this.tracking<.001)this.tracking=0
   if(this.sniff<.001)this.sniff=0
-  if(this.watchSpot){
+  if(this.watchSpot||stairs){
    if(!this.petRunning)this.petYaw=Math.atan2(pet.x-pos.x,pet.z-pos.z)
   }else if(this.t>=this.recallAfter&&distance(pos,pet)>4.6&&!this.supportAt(oldX,oldZ))pet.set(oldX,0,oldZ)
   // A long-distance recall can land on the traveler's last footstep.
@@ -869,21 +885,34 @@ export class Game{
    this.attackAt+=circuit
    this.hurt=false
   }
-  // Lock the target when the roar starts, giving the player time to dodge.
-  if(t<this.attackAt-warningLead&&inside<0&&(this.moving||this.count)){
-   target.set(pos.x,ground(pos.x,pos.z)+.24,pos.z)
+  const sheltered=inside>=0||this.laneRoom>=0||!!this.porchSeat
+  this.inCover=false
+  // Lock the impact point at the roar. Skip a blocked pass rather than
+  // reacquiring the traveler without warning when they step out of cover.
+  if(t<this.attackAt-warningLead){
+   if(!sheltered&&(this.moving||this.count))target.set(pos.x,pos.y-this.jump+.17,pos.z)
+  }else if(!this.done){
+   this.inCover=sheltered||blockedBreath(this,t,pos,.5)
+   const acquiring=!this.warning&&!this.fire
+   const launch=Math.max(t,this.attackAt)
+   if((acquiring&&this.inCover)||blockedBreath(this,launch,target)){
+    this.attackAt+=circuit
+    this.hurt=false
+   }
   }
   this.warning=!this.done&&t>=this.attackAt-warningLead&&t<this.attackAt
-  if(this.warning&&inside<0&&this.alertedAt<this.attackAt-warningLead)this.alertedAt=t
+  if(this.warning&&!this.inCover&&this.alertedAt<this.attackAt-warningLead)this.alertedAt=t
   this.fire=!this.done&&t>=this.attackAt
-  if(this.fire&&!this.hurt&&inside<0&&this.jump<1.16&&this.shield<=t&&distance(pos,target)<2.15){
+  // A nearby traveler can still duck around a corner after the roar.
+  if(this.fire&&!this.hurt&&!this.inCover&&this.jump<1.16&&this.shield<=t&&distance(pos,target)<2.15&&
+   abs(pos.y-this.jump-target.y)<1.4){
    this.hurt=true
    this.hit=t
    this.hp-=30
    this.event('damage')
    if(this.hp<=0){
     this.resetPosition()
-    this.hp=this.energy=100
+    this.hp=100
     this.event('rescue','Toto brought you back to Sunvale')
    }
   }
@@ -982,7 +1011,9 @@ export class Game{
    this.open[i]=clamp(this.open[i]+dt*(near?4.8:-2.5),0,1)
   }
   for(let i=0;i<chests.length;i++){
-   if(this.opened[i])this.lid[i]=Math.min(1,this.lid[i]+dt*3.4)
+   if(!this.opened[i]||this.collected[i])continue
+   this.lid[i]=Math.min(1,this.lid[i]+dt*3.4)
+   if(this.lid[i]===1)this.collectStone(i)
   }
   const key=k=>Number(keys.has(k))
   const arrows=key('arrowright')-key('arrowleft')
@@ -1002,7 +1033,7 @@ export class Game{
   if(this.porchSeat){
    if(magnitude>.01)standUp(this)
    if(this.porchSeat.rise===null||restTime(this)>0){
-    this.energy=Math.min(100,this.energy+dt*13)
+    if(!this.dragonPaused)this.dragon(before)
     return
    }
    this.porchSeat=null
@@ -1017,10 +1048,7 @@ export class Game{
    this.hp=Math.min(100,this.hp+heal)
    this.sleepCredit-=heal
   }
-  if(this.energy<=0)this.tired=true
-  if(this.energy>=23)this.tired=false
-  const sprint=!this.crateGrip&&before<0&&oldLot<0&&magnitude>.01&&keys.has('shift')&&!this.tired
-  this.energy=clamp(this.energy+dt*(sprint?-21:13),0,100)
+  const sprint=!this.crateGrip&&before<0&&oldLot<0&&magnitude>.01&&(keys.has('shift')||this.runMode)
   const oldX=pos.x,oldZ=pos.z
   if(this.crateGrip)moveDelivery(this,dt,f,r)
   else if(magnitude>.01){

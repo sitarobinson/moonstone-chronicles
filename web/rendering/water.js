@@ -116,7 +116,7 @@ export function pool(root,time,x,y,z,radius,color,spring=false){
 }
 
 // A bright rim and a pinprick reflection keep small beads readable against
-// wood and foliage. Shared by the watering can, well, fountain and jets.
+// wood and foliage. Shared by the watering can, fountain and jets.
 export const dropMaterial=new MeshStandardMaterial({
  color:0x68cbea,roughness:.14,emissive:0x13455b,transparent:true,opacity:.81,depthWrite:false
 })

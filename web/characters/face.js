@@ -1,7 +1,8 @@
 import {
- BufferAttribute,Color,DoubleSide,DynamicDrawUsage,Float32BufferAttribute,Group,MathUtils,Mesh,
- MeshBasicMaterial,MeshStandardMaterial,PlaneGeometry,ShaderMaterial,Sphere,Vector2
+ BufferAttribute,Color,DoubleSide,DynamicDrawUsage,Group,MathUtils,Mesh,
+ MeshBasicMaterial,MeshStandardMaterial,PlaneGeometry,ShaderMaterial,Sphere,Vector2,Vector3
 } from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const {sin,cos,sqrt,abs,max,min,exp,PI}=Math
 const {smoothstep}=MathUtils
@@ -74,18 +75,21 @@ function patch(root,cols,lines,mat){
 // other grid line from the original surface, keeping the seam, normals,
 // expressions and UVs. Switch draw ranges without rebuilding GPU buffers.
 let skinGrid
-function distantSkin(mesh){
+function distantSkin(mesh,grids){
  const geo=mesh.geometry,full=geo.index.count
  if(!skinGrid){
   const indices=new Uint16Array(full+full/4)
   indices.set(geo.index.array)
-  const {widthSegments:w,heightSegments:h}=geo.parameters
-  const stride=w+1
-  let i=full
-  for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
-   const a=y*stride+x,b=a+2*stride
-   indices.set([a,b,a+2,b,b+2,a+2],i)
-   i+=6
+  let i=full,base=0
+  for(const grid of grids){
+   const {widthSegments:w,heightSegments:h}=grid.parameters
+   const stride=w+1
+   for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
+    const a=base+y*stride+x,b=a+2*stride
+    indices.set([a,b,a+2,b,b+2,a+2],i)
+    i+=6
+   }
+   base+=grid.attributes.position.count
   }
   skinGrid=new BufferAttribute(indices,1)
  }
@@ -97,6 +101,30 @@ function distantSkin(mesh){
   const far=camera.isPerspectiveCamera&&d2>(geo.drawRange.start?12:14)**2
   geo.setDrawRange(far?full:0,far?full/4:full)
  }
+}
+const templeWarmth=.31
+// Keep the ears in the face mesh so the temple and ear share their warm
+// fill, shadows and skin tone, even under hair or in dim interiors.
+function ear(side,villager,male,tint,warm){
+ const [x,y,z,w,h,d,tilt]=villager?[.37,-.116,-.042,.059,.084,.054,0]:
+  male?[.363,-.114,-.05,.073,.087,.057,.38]:[.376,-.114,-.054,.072,.097,.06,.44]
+ const grid=male&&!villager?new PlaneGeometry(1,1,40,28):new PlaneGeometry(1,1,24,16)
+ const {position,normal,uv}=grid.attributes
+ const colors=new Float32Array(position.count*3),tone=new Color(),n=new Vector3()
+ const temple=new Vector3(side*cos(tilt),sin(tilt),-.2).normalize()
+ for(let i=0;i<position.count;i++){
+  const a=uv.getX(i)*2*PI,b=(uv.getY(i)-.5)*PI
+  const u=sin(a)*cos(b),v=sin(b),f=cos(a)*cos(b)
+  position.setXYZ(i,u*w,v*h,f*d)
+  // Soften the shadow on the lobe and keep the inner curve slightly warmer.
+  n.set(u,v,f).lerp(temple,.42).normalize()
+  normal.setXYZ(i,n.x,n.y,n.z)
+  const inner=bell((v-.06)/.48)*bell((f+.19)/.48)
+  tone.copy(tint).lerp(warm,templeWarmth+.13*inner).toArray(colors,3*i)
+  uv.setXY(i,4,4) // Outside the painted cheek and freckle area.
+ }
+ grid.setAttribute('color',new BufferAttribute(colors,3))
+ return grid.rotateZ(-side*tilt).translate(side*x,y,z)
 }
 function skin(root,tone=0xffe8d3,{villager,customSkin,male,freckles,shape:{rows,contour,noseY}}){
  const material=new MeshStandardMaterial({vertexColors:true,roughness:.69,emissive:0x9b705b})
@@ -125,8 +153,8 @@ function skin(root,tone=0xffe8d3,{villager,customSkin,male,freckles,shape:{rows,
    #include <opaque_fragment>
   `)
  }
- const mesh=patch(root,128,sections,material)
- const geo=mesh.geometry,p=geo.attributes.position,colors=new Float32Array(3*p.count)
+ const geo=new PlaneGeometry(1,1,128,sections)
+ const p=geo.attributes.position,colors=new Float32Array(3*p.count)
  if(customSkin){
   warm.multiply(tint)
   shadow.multiply(tint)
@@ -144,7 +172,7 @@ function skin(root,tone=0xffe8d3,{villager,customSkin,male,freckles,shape:{rows,
    const cheekGlow=bell((u-.23)/.116)*bell((y+(male?.199:.17))/.074)*front
    const nose=bell(x/.035)*bell((y-noseY+.014)/.022)*front
    const lid=bell((u-.168)/.112)*bell((y-.06)/.059)*front
-   const c=tint.clone().lerp(warm,.31*(1-front)+.22*cheekGlow+.30*nose)
+   const c=tint.clone().lerp(warm,templeWarmth*(1-front)+.22*cheekGlow+.30*nose)
    c.lerp(shadow,.23*lid+.36*smoothstep(y,.065,.24)+.31*(1-smoothstep(y,-.37,-.294)))
    c.lerp(warm,.09*cheekGlow)
    const tip=bell((x-.006)/.013)*bell((y-noseY-.008)/.006)*front
@@ -157,10 +185,20 @@ function skin(root,tone=0xffe8d3,{villager,customSkin,male,freckles,shape:{rows,
  })
  geo.setAttribute('color',new BufferAttribute(colors,3))
  geo.computeVertexNormals()
- geo.morphTargetsRelative=true
- geo.morphAttributes.position=[jaw,cheek].map(a=>new Float32BufferAttribute(a,3))
- mesh.updateMorphTargets()
- if(villager)distantSkin(mesh)
+ const grids=[geo,ear(-1,villager,male,tint,warm),ear(1,villager,male,tint,warm)]
+ const surface=mergeGeometries(grids)
+ surface.boundingSphere=new Sphere(undefined,.8)
+ surface.morphTargetsRelative=true
+ surface.morphAttributes.position=[jaw,cheek].map(delta=>{
+  // Only the face moves with speech. Leave both ears at rest.
+  const values=new Float32Array(surface.attributes.position.count*3)
+  values.set(delta)
+  return new BufferAttribute(values,3)
+ })
+ const mesh=new Mesh(surface,material)
+ mesh.name='Facial skin'
+ root.add(mesh)
+ if(villager)distantSkin(mesh,grids)
  mesh.castShadow=mesh.receiveShadow=true
  return f=>{
   mesh.morphTargetInfluences[0]=f.part
@@ -202,32 +240,21 @@ export function cornea(side,coordinates=false,irisColor=new Color(.13,.285,.53))
    }
    void main(){
     #ifdef IRIS_COORDINATES
-    vec2 q=(pt.xy-vec2(.162*sideSign,-.045))/vec2(.092,.118)+vec2(gaze.x,-gaze.y);
-    float r=length(q);
-    float a=atan(q.y,q.x);
-    float light=smoothstep(-.2,.83,-q.y);
-    float strands=.5+.19*cos(33.*a+3.*r)+.16*cos(67.*a-7.*r)+.14*sin(13.*a-.7);
-    vec3 ink=vec3(.012,.006,.023);
-    vec3 iris=mix(vec3(.014,.048,.094),vec3(.09,.71,.75),light*(.60+.51*strands));
-    iris+=vec3(.061,.15,.14)*exp(-pow(abs(r-.70)*18.,2.))*light;
-    iris=mix(iris,ink,smoothstep(.84,1.,r));
-    float pupil=length((q-vec2(0.,.105))*vec2(1.,.89));
-    iris=mix(iris,vec3(.007,.004,.017),disc(pupil,.602*dilation));
-    iris+=vec3(.054,.055,.088)*smoothstep(.18,.87,q.y);
-    vec3 white=mix(vec3(1.08,1.,.89),vec3(.46,.34,.48),smoothstep(.53,1.,st.y));
-    vec3 color=mix(white,iris,disc(r,1.));
-    color*=.63+.37*smoothstep(.0,.22,1.-st.y);
-    vec2 reflected=q-vec2(gaze.x,-gaze.y)*.34;
-    float halo=length((reflected-vec2(.28,.48))*vec2(1.,1.13));
-    color+=vec3(.38,.44,.58)*exp(-halo*5.);
-    color=mix(color,vec3(2.2,2.08,1.89),disc(halo,.232));
-    color+=vec3(1.34,1.78,2.)*disc(length(reflected-vec2(.49,.17)),.069);
-    vec2 point=reflected+vec2(.34,.61);
-    point.x-=point.y*.24;
-    float gleam=min(length(point*vec2(1.,4.4)),length(point*vec2(3.6,1.)));
-    color+=vec3(1.6,1.96,2.18)*disc(gleam,.167);
-    color+=vec3(.3,.83,.88)*disc(length(reflected+vec2(.53,.37)),.057);
-    color+=vec3(.16,.33,.41)*exp(-abs(length(q+vec2(0.,.1))-.73)*49.)*light;
+    // Dragon eyes fill the lid, graduating from plum into a peach glow.
+    vec2 q=pt.xy+vec2(gaze.x,-gaze.y);
+    float lit=smoothstep(-.73,1.04,-q.y-.17*q.x*q.x);
+    vec3 color=mix(vec3(.022,.006,.045),vec3(1.03,.091,.24),pow(lit,1.67));
+    color=mix(color,vec3(1.2,.43,.22),smoothstep(.45,.98,lit));
+    float pupil=length((q-vec2(0.,.21))*vec2(1.,.78));
+    color=mix(color,vec3(.018,.002,.025),.29*disc(pupil,.45*dilation));
+    vec2 reflected=pt.xy+.53*vec2(gaze.x,-gaze.y);
+    vec2 spot=reflected-vec2(-.315*sideSign,.433);
+    spot.y+=spot.x*sideSign*.36;
+    float halo=length(spot*vec2(.84,1.24));
+    color+=vec3(.31,.09,.18)*exp(-halo*5.);
+    color=mix(color,vec3(1.55,1.46,1.4),disc(halo,.245));
+    color+=vec3(.77,.42,.56)*disc(length(reflected-vec2(.41*sideSign,.12)),.056);
+    color+=vec3(.57,.24,.17)*disc(length(reflected+vec2(.47*sideSign,.47)),.038);
     #elif defined MALE_EYES
     // A dark upper reflection, a bright crescent below the pupil and
     // two tapered reflections across the rim of the iris.

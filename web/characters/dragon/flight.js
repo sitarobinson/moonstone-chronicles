@@ -1,12 +1,12 @@
 import {
  AdditiveBlending,DoubleSide,Euler,Group,InstancedBufferAttribute,InstancedBufferGeometry,
- MathUtils,Mesh,MeshBasicMaterial,MeshPhysicalMaterial,MeshStandardMaterial,NormalBlending,
+ MathUtils,Mesh,MeshPhysicalMaterial,MeshStandardMaterial,NormalBlending,
  PlaneGeometry,PointLight,Quaternion,RingGeometry,ShaderMaterial,Vector3
 } from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {dragon,wings,tail} from '../../rigs/dragon.js'
+import {dragon,wings,tail,breathOrigin} from '../../rigs/dragon.js'
 import {dragonFace} from './dragonFace.js'
-import {sculptDragon} from './dragonModel.js'
+import {sculptDragon,bindTail} from './dragonModel.js'
 import {height} from '../../gameplay/sites.js'
 import {touchdown,liftoff,positionAt,courseTime,coursePoint,loopAngle,circuit,jawOpen,warningLead,breathLength} from '../../gameplay/patrol.js'
 
@@ -15,36 +15,31 @@ const Vec=Vector3
 const vertexColors=true,side=DoubleSide
 
 function rig(scene){
-  const {ears,paws}=sculptDragon()
-  const hide=new MeshPhysicalMaterial({vertexColors,side,roughness:.43,clearcoat:.27,clearcoatRoughness:.32})
-  const membrane=new MeshStandardMaterial({vertexColors,side,roughness:.61})
-  const eyes=new MeshBasicMaterial({vertexColors,side,toneMapped:false})
+  const {frills,feet,arms,tailParts}=sculptDragon()
+  const hide=new MeshPhysicalMaterial({vertexColors,side,roughness:.74,clearcoat:.05,clearcoatRoughness:.55,emissive:0x502e35})
+  const membrane=new MeshStandardMaterial({vertexColors,side,roughness:.61,emissive:0x822d53})
   // Keep each pivot intact, baking the scales, horns and claws into its
   // local space. Omit UVs so the spline lofts and ellipsoids can share buffers.
-  for(const joint of [dragon,...ears,...paws,...wings,...tail]){
-    const parts=new Map()
+  for(const joint of [dragon,...frills,...feet,...arms,...wings,tailParts]){
+    const pieces=[]
     for(const child of [...joint.children]){
       if(!child.isMesh)continue
       child.updateMatrix()
       const geo=child.geometry
       geo.deleteAttribute('uv')
       geo.applyMatrix4(child.matrix)
-      const mat=child.material.isMeshBasicMaterial?eyes:wings.includes(joint)?membrane:hide
-      if(!parts.has(mat))parts.set(mat,[])
-      parts.get(mat).push(geo)
+      pieces.push(geo)
       joint.remove(child)
     }
-    for(const [mat,pieces] of parts){
-      const geo=mergeGeometries(pieces)
-      const m=new Mesh(geo,mat)
-      m.castShadow=mat!==eyes
-      m.receiveShadow=true
-      joint.add(m)
-      for(const part of pieces)part.dispose()
-    }
+    const geo=mergeGeometries(pieces)
+    const m=joint===tailParts?bindTail(geo,hide):new Mesh(geo,wings.includes(joint)?membrane:hide)
+    m.castShadow=m.receiveShadow=true
+    if(joint===tailParts)dragon.add(m)
+    else joint.add(m)
+    for(const part of pieces)part.dispose()
   }
   scene.add(dragon)
-  return {express:dragonFace(dragon,ears),paws}
+  return {express:dragonFace(dragon,frills),feet,arms}
 }
 
 // Offset each billboard in view space after locating it in world space. This
@@ -162,12 +157,14 @@ function fire(scene){
     flames.visible=bright>0
     uniforms.strength.value=bright
     uniforms.time.value=game.t
-    uniforms.mouth.value.set(-3.88,.751,0).applyMatrix4(dragon.matrixWorld)
+    uniforms.mouth.value.copy(breathOrigin).applyMatrix4(dragon.matrixWorld)
     // Let embers die where the jet landed even if the next aim already moved.
     if(on)uniforms.impact.value.copy(target)
     glow.position.copy(uniforms.impact.value)
     glow.position.y+=.81
-    glow.intensity=bright*(32+5*sin(game.t*27))
+    // The impact light has no shadow map. Keep it from lighting someone
+    // through the wall when they dodge behind cover.
+    glow.intensity=game.inCover?0:bright*(32+5*sin(game.t*27))
   }
 }
 
@@ -209,7 +206,7 @@ function danger(scene){
   return ({warning,t,done},target)=>{
     if(warning&&!done){
       if(!mesh.visible||mesh.position.x!==target.x||mesh.position.z!==target.z){
-        mesh.position.set(target.x,0,target.z)
+        mesh.position.set(target.x,target.y-height(target.x,target.z)-.17,target.z)
         for(let i=0;i<positions.count;i++){
           positions.setY(i,.144+height(target.x+positions.getX(i),target.z+positions.getZ(i)))
         }
@@ -222,7 +219,7 @@ function danger(scene){
 }
 
 export function createFlight(scene){
-  const {express,paws}=rig(scene)
+  const {express,feet,arms}=rig(scene)
   const sole=new Vec()
   const breathe=fire(scene),warn=danger(scene)
   const target=new Vec(),before=new Vec(),after=new Vec()
@@ -231,7 +228,7 @@ export function createFlight(scene){
   return (game,dt)=>{
     const {t}=game
     const aim=game.target??game.pos
-    target.set(aim.x,height(aim.x,aim.z)+.17,aim.z)
+    target.copy(aim)
     const p=dragon.position
     // A turn tilts the lift vector into the bend. Estimate curvature with
     // a short window ahead and behind to avoid snapping at spline knots.
@@ -258,7 +255,7 @@ export function createFlight(scene){
     const age=t-game.attackAt
     const attack=game.done?0:smoothstep(age,-warningLead,-.13)*(1-smoothstep(age,1.24,breathLength))
     p.y+=7.2*climb
-    const heading=lerp(Math.atan2(course.z,-course.x),PI/2,settle)
+    const heading=lerp(Math.atan2(course.z,-course.x),1.16,settle)
     const delta=Math.atan2(target.z-p.z,p.x-target.x)-heading
     const yaw=heading+attack*Math.atan2(sin(delta),cos(delta))
     const pitch=clamp(-Math.atan2(course.y,Math.hypot(course.x,course.z)),-.5,.42)
@@ -267,7 +264,9 @@ export function createFlight(scene){
     const effort=Math.max(attack,1-smoothstep(p.y,17,30),smoothstep(sin(t*1.16),.31,.91))
     const landingDip=.19*Math.exp(-(((phase-touchdown-.14)/.17)**2))
     const crouch=.23*Math.exp(-(((phase-liftoff+.19)/.21)**2))
-    p.y+=.32*effort*sin(beat-.94)*(1-settle)+.032*fold*sin(4*t)-landingDip-crouch
+    const squash=(landingDip+crouch)*.24
+    dragon.scale.y=1-squash
+    p.y+=.32*effort*sin(beat-.94)*(1-settle)+.023*fold*sin(4*t)-1.3*squash
     const pullUp=retreat>=0&&retreat<1.28?.69*sin(PI*retreat/1.28):0
     const roll=bank*(1-attack)+.049*sin(.94*t)+.5*climb
     const spin=2*PI*smoothstep(phase,5,7.6)
@@ -276,32 +275,46 @@ export function createFlight(scene){
     const tilt=lerp(pitch,Math.min(.69,dip*.78),attack)+.032*sin(beat)*effort
     pose.set(roll*(1-inverted)*(1-settle)+spin,yaw,tilt*(1-settle)-pullUp-loop,'YZX')
     dragon.quaternion.slerp(rotation.setFromEuler(pose),dt&&t>0?1-Math.exp(-9*dt):1)
-    // Keep each foot planted as the chest settles and rises on uneven turf.
-    for(const paw of paws){
-      sole.copy(paw.userData.sole).applyQuaternion(dragon.quaternion).add(p)
-      const offset=height(sole.x,sole.z)-sole.y
-      paw.position.y=contact*clamp(offset,-.32,.54)
+    // Settle over the two hind feet on the slope. Tuck them back in
+    // flight and bring the little forearms together during a roll.
+    const airborne=1-settle
+    if(contact){
+      // Sample under the hips. The feet are further down the hill.
+      sole.set(-1.15,0,0).applyQuaternion(dragon.quaternion).add(p)
+      p.y+=contact*(height(sole.x,sole.z)+.074-height(p.x,p.z))
+    }
+    for(const foot of feet){
+      sole.copy(foot.userData.sole).multiply(dragon.scale).applyQuaternion(dragon.quaternion).add(p)
+      const offset=(height(sole.x,sole.z)-sole.y)/dragon.scale.y
+      foot.position.set(.34*airborne,.16*airborne+contact*offset,0)
+    }
+    for(const arm of arms){
+      const sign=Math.sign(arm.position.z)
+      arm.rotation.z=.056*sin(t*3.3)+.112*fold-.308*attack-.137*airborne
+      arm.rotation.y=sign*(.11*airborne-.22*tuck-.084*fold+.038*sin(beat))
     }
     const roar=jawOpen(game)
     express(t,roar,attack,climb)
-    const brake=smoothstep(phase,touchdown-.87,touchdown-.18)*(1-smoothstep(phase,liftoff+.48,liftoff+1.1))
+    const brake=smoothstep(phase,touchdown-1.52,touchdown-.68)*(1-smoothstep(phase,liftoff+.48,liftoff+1.1))
     const stroke=smoothstep(phase,liftoff-.08,liftoff+.51)
+    // Tuck the tips between the perimeter wall and the tree canopy.
+    const narrow=smoothstep(phase,touchdown-2.1,touchdown-1.12)*(1-smoothstep(phase,liftoff+.44,liftoff+1.16))
     wings.forEach((w,i)=>{
       const sign=i?1:-1
       w.rotation.x=sign*(.118+(.07+.54*effort)*sin(beat)+.076*bank*sign)
       w.rotation.x=lerp(w.rotation.x,sign*.77,tuck)
       // Flare above the shoulder, then drive down only as the feet lift.
       w.rotation.x=lerp(w.rotation.x,sign*(-.45+.96*stroke),brake)
-      w.rotation.x=lerp(w.rotation.x,-sign*.24,fold)
+      w.rotation.x=lerp(w.rotation.x,sign*.063,fold)
       w.rotation.y=sign*(-.59*tuck+.119*(1-effort)+.092*cos(beat-.67)*effort)
-      w.rotation.y=lerp(w.rotation.y,sign*.48,fold)
-      w.scale.z=.79-.48*fold
+      w.rotation.y=lerp(w.rotation.y,sign*.886,fold)
+      w.scale.set(.84-.326*fold,.77-.352*fold,.79-.349*narrow)
     })
     tail.forEach((bone,i)=>{
       bone.rotation.y=.082*sin(2*t-.45*i)-.19*bank
       bone.rotation.z=-.11*inverted-.087+.019*i+.065*sin(2.2*t-.57*i)
-      bone.rotation.y=lerp(bone.rotation.y,.18+.046*sin(t*3-i*.55),settle)
-      bone.rotation.z=lerp(bone.rotation.z,.034*sin(2*t-i*.4),settle)
+      bone.rotation.y=lerp(bone.rotation.y,-.315+.023*sin(t*3-i*.55),settle)
+      bone.rotation.z=lerp(bone.rotation.z,.015+.508*smoothstep(i,4,8)+.009*sin(2*t-i*.4),settle)
     })
     dragon.updateMatrixWorld()
     warn(game,target)

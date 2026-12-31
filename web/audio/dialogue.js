@@ -1,6 +1,6 @@
 // Offline pages embed MP3s. Hosted pages fetch one line at a time.
 // Ignore late network and decoder results when the speaker changes.
-export function dialogue(ctx,master,clips){
+export function dialogue(ctx,master,clips,character={}){
  let active=null
  function stop(){
   const old=active
@@ -12,7 +12,9 @@ export function dialogue(ctx,master,clips){
  }
  async function say(actor,text){
   stop()
-  const encoded=clips[actor]?.[text]
+  // Read the saved look at playback time. Both voices animate the Traveler rig.
+  const voice=actor==='Traveler'&&character.gender===1?'Hero':actor
+  const encoded=clips[voice]?.[text]
   if(!encoded)return
   const line={actor}
   active=line

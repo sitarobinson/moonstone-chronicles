@@ -1,12 +1,13 @@
 import {useLayoutEffect,useRef,useState} from 'react'
 import type {PointerEvent} from 'react'
 import {cottagePoint,footprint,furniture,placementIssue,suggestedSpot} from '../../gameplay/furniture.js'
+import {pieceName} from '../../gameplay/stock.js'
 import {roomName} from '../../gameplay/lane.js'
 import {ranchDepth,ranchWidth} from '../../gameplay/sites.js'
 
 type Pose={u:number,v:number,turn:number}
 export type InventoryProps={
- owned:boolean[],placed:(Pose|null)[],inside:boolean,building:boolean,
+ home:{owned:boolean[],placed:(Pose|null)[]},inside:boolean,building:boolean,
  player:ReturnType<typeof cottagePoint>,pet:ReturnType<typeof cottagePoint>,
  draw:(rect:DOMRect,id:number,pose:Pose)=>void,restore:()=>void,
  commit:(id:number,pose:Pose|null)=>boolean,close:()=>void
@@ -18,7 +19,8 @@ const arrows:Record<string,number[]>={
 }
 const snap=(v:number,limit:number)=>Math.min(limit,Math.max(-limit,Math.round(v*20)/20))
 
-function Arrangement({placed,id,player,pet,draw,back,save}:Pick<InventoryProps,'placed'|'player'|'pet'|'draw'>&{
+function Arrangement({placed,id,player,pet,draw,back,save}:Pick<InventoryProps,'player'|'pet'|'draw'>&{
+ placed:(Pose|null)[],
  id:number,back:()=>void,save:(pose:Pose|null)=>void
 }){
  const [pose,setPose]=useState<Pose>(()=>placed[id]??suggestedSpot(id))
@@ -65,7 +67,7 @@ function Arrangement({placed,id,player,pet,draw,back,save}:Pick<InventoryProps,'
  })
  return <div id="arrange">
   <header>
-   <b>{furniture[id].name}</b>
+   <b>{pieceName(id)}</b>
    <span role="status" className={issue?'blocked':''}>{issue||roomName(1,pose.u,pose.v)+' · Fits here'}</span>
   </header>
   <div className="planArea">
@@ -109,7 +111,7 @@ function Arrangement({placed,id,player,pet,draw,back,save}:Pick<InventoryProps,'
 }
 
 export function Inventory(props:InventoryProps){
- const {owned,placed,inside,building,commit,restore,close}=props
+ const {home:{owned,placed},inside,building,commit,restore,close}=props
  const [id,select]=useState(-1)
  const [notice,message]=useState('')
  const pieces=furniture.map((_,i)=>i).filter(i=>owned[i])
@@ -120,7 +122,7 @@ export function Inventory(props:InventoryProps){
  }
  function save(pose:Pose|null){
   if(!commit(id,pose))return
-  message(furniture[id].name+(pose?' placed':' packed away'))
+  message(pieceName(id)+(pose?' placed':' packed away'))
   back()
  }
  useLayoutEffect(()=>{
@@ -138,7 +140,7 @@ export function Inventory(props:InventoryProps){
    <div className={ids.length>=5?'pairList':undefined}>{ids.map(i=>{
     const pose=placed[i]
     return <button key={i} data-piece={i} disabled={!inside} onClick={()=>{message('');select(i)}}>
-     <span>{furniture[i].name}{pose&&<small>{roomName(1,pose.u,pose.v)}</small>}</span>
+     <span>{pieceName(i)}{pose&&<small>{roomName(1,pose.u,pose.v)}</small>}</span>
      {inside&&<strong>{pose?'Move':'Place'} ›</strong>}
     </button>
    })}</div>
@@ -153,6 +155,6 @@ export function Inventory(props:InventoryProps){
    {list(pieces.filter(i=>placed[i]),'In your cottage')}
    {!pieces.length&&<p>Visit Rowan at the furniture shop, opposite the bakery, to buy your first piece.</p>}
    <button className="key" id="finishDecorating" onClick={close}>Done</button>
-  </>:<Arrangement {...props} id={id} back={back} save={save}/>}
+  </>:<Arrangement {...props} placed={placed} id={id} back={back} save={save}/>}
  </div>
 }

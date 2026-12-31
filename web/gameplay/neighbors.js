@@ -33,8 +33,8 @@ export const neighbors=[
   hello:'Would you like the room upstairs? I’ve made up a little bed for Toto beside yours.',
   later:'Your room is ready. Shall I take you and Toto upstairs again?'},
  {name:'Bram',role:'Grocer',x:fruitTrees[0][0]+.27,z:fruitTrees[0][1]-1.57,time:0,room:-1,turn:0,question:'What’s in season?',
-  hello:'Apples, oranges and pears, all picked right outside the shop!',
-  tip:'The old well east of the bell tower has a crank. Give it a turn. I heard something rattling down there.',
+  hello:'I’ve started keeping a basket of apples by the door for travelers.',
+  tip:'Apples, oranges and pears, all picked right outside the shop!',
   later:'These trees are full of fruit again. I can barely keep up!',
   advice:'Fern sells red potions at Wildmint. I always carry one on a long trip.'}
 ]

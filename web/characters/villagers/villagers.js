@@ -324,7 +324,6 @@ function villager(scene,{person,shop:i,local},harvest,fixtures=scene,character){
  else hairstyle(head,locks,i,hair,accent,coat)
  for(const [index,leg] of legs.entries()){
   const s=index?1:-1
-  puff(head,skin,s*.37,-.116,-.042,.059,.084,.054)
   if(!outfit&&!design?.boots)puff(head,gold,s*.389,-.194,-.083,.031,.047,.031)
   if(design?.boots)design.boots(leg)
   else if(outfit)trouserLeg(leg,outfit)

@@ -1,286 +1,360 @@
-// Kilnwing. Bind-space geometry only; animation lives on the existing
-// dragon, wing pivots and nine linked tail bones in the Sunvale pawn.
+// Kilnwing's body, horns and scales share the wing, frill and tail pivots
+// used in flight. The face has its own animated surface in dragonFace.js.
 import {
  BufferGeometry,CatmullRomCurve3,Color,DoubleSide,Float32BufferAttribute,Group,MathUtils,Mesh,
- MeshBasicMaterial,MeshStandardMaterial,Raycaster,SphereGeometry,Vector3
+ Matrix4,MeshStandardMaterial,PlaneGeometry,Skeleton,SkinnedMesh,Sphere,SphereGeometry,Uint16BufferAttribute,Vector3
 } from 'three'
-import {dragon,wings,tail} from '../../rigs/dragon.js'
+import {dragon,wings,tail,tailStep} from '../../rigs/dragon.js'
+import {surface} from './dragonFace.js'
 
-const {sin, cos, PI} = Math
-const tau = 2*PI
-const V = (x,y,z) => new Vector3(x,y,z)
-const color = hex => new Color(hex)
-const hide=0x69caff, sky=0x94e1ff, ice=0xc8f8ff, blue=0x4588db
-const indigo=0x404a96, amber=0xffb863, honey=0xffde91, horn=0xfff3d8
-const paint = new MeshStandardMaterial({vertexColors:true, side:DoubleSide})
-const light = new MeshBasicMaterial({vertexColors:true, side:DoubleSide})
+const {sin,cos,PI}=Math
+const tau=2*PI
+const V=(x,y,z)=>new Vector3(x,y,z)
+const color=hex=>new Color(hex)
+const coral=0xff8696,rose=0xd84d79,blush=0xffb5af,cream=0xfff7ec,peach=0xffd1b9
+const paint=new MeshStandardMaterial({vertexColors:true,side:DoubleSide})
 
-function finish(parent, pos, tint, index, emissive=false) {
-  const geo = new BufferGeometry()
-  geo.setAttribute('position',new Float32BufferAttribute(pos,3))
-  geo.setAttribute('color',new Float32BufferAttribute(tint,3))
-  geo.setIndex(index)
+function finish(parent,geometry,tint){
+ geometry.setAttribute('color',new Float32BufferAttribute(tint,3))
+ const m=new Mesh(geometry,paint)
+ m.castShadow=m.receiveShadow=true
+ parent.add(m)
+ return m
+}
+
+function oval(parent,at,size,base,tip=base,tilt=0){
+ const geo=new SphereGeometry(1,28,18),p=geo.attributes.position
+ const tint=[],c=color(base),high=color(tip)
+ for(let i=0;i<p.count;i++)tint.push(...c.clone().lerp(high,.5+.5*p.getY(i)))
+ const part=finish(parent,geo,tint)
+ part.position.set(...at)
+ part.scale.set(...size)
+ part.rotation.z=tilt
+ return part
+}
+
+// Build a curved surface from rings, closing the seam with shared normals.
+function rings(parent,rows,sides,point){
+ const pos=[],tint=[],index=[]
+ for(let j=0;j<=rows;j++){
+  const section=point(j/rows)
+  for(let i=0;i<sides;i++){
+   const [v,dye]=section(tau*i/sides)
+   pos.push(...v)
+   tint.push(...dye)
+   if(j){
+    const a=j*sides+i,b=j*sides+(i+1)%sides
+    index.push(a-sides,b-sides,a,a,b-sides,b)
+   }
+  }
+ }
+ const geo=new BufferGeometry()
+ geo.setAttribute('position',new Float32BufferAttribute(pos,3))
+ geo.setIndex(index)
+ geo.computeVertexNormals()
+ return finish(parent,geo,tint)
+}
+
+// Flatten a scale along the surface it grows from. A broad round
+// root blends under the next layer, with a convex ridge down to the tip.
+function scale(parent,points,normal,width,depth,base,tip,faceted=false){
+ const path=new CatmullRomCurve3(points.map(p=>V(...p)))
+ const n=V(...normal),start=color(base),end=color(tip)
+ return rings(parent,16,faceted?20:18,t=>{
+  const at=path.getPoint(t),dir=path.getTangent(t)
+  const across=n.clone().cross(dir).normalize(),up=dir.cross(across)
+  const size=faceted?sin(PI*t**.727)**.926:Math.sqrt(1-(2*t-1)**2)*(1.38-1.01*t)
+  const dye=start.clone().lerp(end,MathUtils.smoothstep(t,.13,1))
+  return a=>{
+   const w=cos(a),h=sin(a)
+   if(!faceted)return [at.clone().addScaledVector(across,width*size*w)
+    .addScaledVector(up,depth*size*h),dye]
+   // A central ridge and a fine pearl bevel catch light as the head turns.
+   const ridge=h>0?1-.53*Math.abs(w)-.47*w**6:h*.662
+   const rim=MathUtils.smoothstep(Math.abs(w),.735,.938)
+   const shine=Math.max(0,h)**9
+   const face=dye.clone().lerp(end,.32*Math.max(0,h)+.113*rim)
+   face.multiplyScalar(.825+.17*Math.max(0,ridge)+.214*shine-.145*rim)
+   if(h>.15&&h<.45)face.lerp(end,.864*sin(PI*t)**2)
+   return [at.clone().addScaledVector(across,width*size*w)
+    .addScaledVector(up,depth*size*ridge),face]
+  }
+ })
+}
+
+// A single pear-shaped body, with the bib and the rose spots painted into
+// the skin. The arms can swing across it without catching on a chest ruff.
+function torso(){
+ const profile=new CatmullRomCurve3([
+  V(-1.23,-1.235,0),V(-1.21,-1.174,.598),V(-1.17,-.87,.918),
+  V(-1.14,-.505,1.043),V(-1.18,-.056,.957),V(-1.312,.39,.763),
+  V(-1.447,.769,.57),V(-1.455,1.066,0)
+ ])
+ const shade=color(0xda537d),light=color(0xff9295),low=color(0xffc9bb),high=color(cream)
+ rings(dragon,56,80,t=>{
+  const {x,y,z:r}=profile.getPoint(t)
+  const bib=low.clone().lerp(high,MathUtils.smoothstep(y,-1.1,.35))
+  return a=>{
+   const front=cos(a),side=sin(a)
+   const dye=shade.clone().lerp(light,.46+.35*front+.17*y)
+   const edge=.62+.14*MathUtils.smoothstep(y,-.55,.3)-.06*Math.cos(5*side)
+   dye.lerp(bib,MathUtils.smoothstep(front,edge-.032,edge+.029))
+   return [V(x-r*front,y,r*side),dye]
+  }
+ })
+ // Dorsal plates continue into the tail, down the ridge between the wings.
+ for(const [x,y,r] of [[-.65,.72,.41],[-.39,.39,.39],[-.24,.038,.32],[-.188,-.246,.245]]){
+  scale(dragon,[[x-.254,y-.166,0],[x,y,0],[x+r,y+.126,0]],[0,0,1],r*.71,r*.49,rose,blush)
+ }
+}
+
+// Grow the crest from the same curved forehead as the face. Smaller
+// overlapping scales lead into the swept points between the horns.
+function crest(){
+ const spike=(points,width,depth,side=0)=>{
+  scale(dragon,points,[-1,1,side],width,depth,0xec899a,cream,true)
+ }
+ spike([[-2.46,2.66,0],[-2.345,3.097,0],[-2.062,3.391,0],[-1.671,3.884,0]],.323,.229)
+ spike([[-2.017,2.911,0],[-1.755,3.321,0],[-1.24,3.562,0],[-.864,3.775,0]],.338,.284)
+ spike([[-1.583,2.856,0],[-1.205,3.206,0],[-.516,3.486,0]],.306,.252)
+ spike([[-1.101,2.639,0],[-.817,2.95,0],[-.212,3.076,0]],.236,.197)
+ // The central plates bridge the seam where the left and right fans meet.
+ for(const [y,size] of [[1.916,.107],[2.123,.132],[2.355,.168]]){
+  const points=[0,.45,1].map(t=>surface(0,y+size*2.775*t,size*(.057+.775*t)))
+  spike(points.reverse(),size,.436*size)
+ }
+ for(const s of [-1,1]){
+  spike([[-2.376,2.692,.227*s],[-2.175,3.041,.394*s],[-1.894,3.325,.515*s],
+   [-1.506,3.601,.769*s]],.234,.183,.61*s)
+  spike([[-1.986,2.798,.307*s],[-1.702,3.133,.546*s],[-1.085,3.401,.997*s]],.248,.218,.79*s)
+  spike([[-1.562,2.71,.342*s],[-1.16,2.981,.641*s],[-.655,3.075,.863*s]],.204,.183,.91*s)
+  for(const [angle,y,sweep,lift,width] of [
+   [.041,2.01,.148,.255,.074],[.082,2.128,.228,.306,.102],
+   [.074,2.304,.343,.349,.124],[.06,2.493,.449,.39,.16],
+   [.224,2.381,.367,.326,.114],[.362,2.536,.551,.301,.158],
+   [.478,2.698,.676,.232,.151],[.541,2.541,.685,.257,.131]
+  ]){
+   const points=[0,.48,1].map(t=>surface(s*(angle+sweep*t),y+lift*t,.003+width*t*.92))
+   spike(points,width,.481*width,s*(angle+sweep))
+  }
+ }
+}
+
+function horn(s){
+ // Grow out from the temples, then curl back in to frame the crest.
+ const path=new CatmullRomCurve3([V(-1.515,2.06,s*.91),V(-1.524,2.335,s*1.279),
+  V(-1.494,2.813,s*1.464),V(-1.532,3.289,s*1.249)])
+ const base=color(0x9662a5),pink=color(0xff819c),tip=color(0xffefd3)
+ rings(dragon,56,32,t=>{
+  const at=path.getPoint(t),axis=path.getTangent(t)
+  const side=V(1,0,0).cross(axis).normalize(),up=axis.cross(side)
+  const dye=base.clone().lerp(pink,t).lerp(tip,MathUtils.smoothstep(t,.61,1))
+  const width=.337*(1-.26*t)*Math.sqrt(1-t**3)
+  return a=>{
+   const groove=(.5+.5*cos(t*2.77*tau+s*a))**6
+   const r=width*(1-.095*groove)
+   return [at.clone().addScaledVector(side,r*cos(a)).addScaledVector(up,r*sin(a)),
+    dye.clone().multiplyScalar(1-.25*groove)]
+  }
+ })
+}
+
+// The ear opens like a tiny wing. Loft both sides from the cheek to
+// three scalloped points, raising the ribs out of the pale inner skin.
+function ear(s){
+ const fan=new Group()
+ fan.position.set(-1.648,1.426,1.197*s)
+ dragon.add(fan)
+ const tips=[V(.656,.048,1.086),V(.632,-.415,.957),V(.419,-.636,.658),V(.124,-.594,.164)]
+ const web=color(0xffe3b9),rim=color(0xff8990),root=color(0xdc5179)
+ rings(fan,28,96,t=>{
+  const arch=sin(PI*t),taper=Math.sqrt(1-t*t)
+  return a=>{
+   const along=3*Math.min(a,tau-a)/PI
+   const k=Math.min(2,Math.floor(along)),u=along-k
+   const hollow=sin(PI*u),rib=1-MathUtils.smoothstep(hollow,.035,.468)
+   const tip=tips[k].clone().lerp(tips[k+1],u)
+   tip.z-=hollow*[.154,.088,.028][k]
+   tip.y+=hollow*[.038,.103,.078][k]
+   const y=along/3
+   const p=V(-.187,.297-.569*y,-.054).lerp(tip,t)
+   p.y+=arch*(.161-.114*y)
+   p.x-=.127*arch+sin(a)*taper*(.108+.026*rib)+.028*rib*arch+.112*hollow*t*t
+   p.z*=s
+   const dye=root.clone().lerp(rim,.35+.65*t)
+   const panel=MathUtils.smoothstep(t,.193,.649)*(1-MathUtils.smoothstep(t,.946,1))
+   dye.lerp(web,(1-rib)*panel*(a<PI?.51:.99))
+   return [p,dye]
+  }
+ })
+ return fan
+}
+
+// The small hands rest against the breast. Keep the arm and wrist on
+// one surface and taper the two ivory claws towards the belly.
+function forearm(s){
+ const arm=new Group()
+ arm.name='Dragon forearm'
+ arm.position.set(-1.57,.36,.594*s)
+ dragon.add(arm)
+ const path=new CatmullRomCurve3([
+  V(.206,.088,0),V(-.062,-.068,.251),V(-.378,-.295,.314),
+  V(-.57,-.44,.236),V(-.62,-.538,0)
+ ])
+ const shade=color(0xe86784),light=color(0xffa19a),spot=color(0xf3667c)
+ rings(arm,44,48,t=>{
+  const at=path.getPoint(t),z=.086*sin(PI*t)-.156*t*t
+  return a=>{
+   const front=cos(a),r=at.z
+   const mark=Math.exp(-(((t-.49-.07*sin(a))/.046)**2))+.81*Math.exp(-(((t-.63-.07*sin(a))/.039)**2))
+   const dye=shade.clone().lerp(light,.67+.31*front).lerp(spot,mark*MathUtils.smoothstep(front,.72,1))
+   return [V(at.x-.567*r*front,at.y+.824*r*front,s*(z+r*sin(a))),dye]
+  }
+ })
+ for(const [x,z,r] of [[-.66,-.22,.084],[-.717,-.015,.061]]){
+  scale(arm,[[x+.071,-.439,s*z],[x,-.508,s*z],[x-.038,-.608,s*(z-.038)]],
+   [-1,0,0],r,.85*r,peach,cream)
+ }
+ return arm
+}
+
+function foot(s){
+ const leg=new Group()
+ dragon.add(leg)
+ const x=-1.159,z=.842
+ const profile=new CatmullRomCurve3([V(-.225,-1.308,0),V(-.203,-1.298,.337),
+  V(-.127,-1.129,.496),V(.01,-.826,.588),V(.04,-.549,.534),
+  V(.04,-.313,.361),V(.04,-.215,0)])
+ const foot=color(0xe46886),knee=color(coral),spot=color(blush)
+ rings(leg,40,64,t=>{
+  const at=profile.getPoint(t),r=at.z
+  return a=>{
+   const dye=foot.clone().lerp(knee,MathUtils.smoothstep(t,.27,.82))
+   const side=s*sin(a)
+   for(const [h,u,size] of [[-.631,.627,.084],[-.775,.812,.047],[-.753,.45,.041]]){
+    const d=Math.hypot(at.y-h,(side-u)*.71)
+    dye.lerp(spot,(1-MathUtils.smoothstep(d,size*.7,size*1.17))*Math.max(0,-cos(a)))
+   }
+   return [V(x+at.x+r*cos(a),at.y,s*z+.846*r*sin(a)),dye]
+  }
+ })
+ for(let j=-1;j<=1;j++){
+  const outer=j*j,tx=x-.542+.058*outer,tz=s*(z+.179*j)
+  oval(leg,[tx,-1.164,tz],[.244,.144,.151],0xe46682,0xff9899)
+  scale(leg,[[tx-.143,-1.167,tz],[tx-.217,-1.197,tz],[tx-.326,-1.274,tz]],
+   [0,1,0],.074,.073,peach,cream)
+ }
+ leg.userData.sole=V(x-.542,-1.308,s*z)
+ return leg
+}
+
+// One membrane per span. Pull the trailing edge between the rays inward
+// while keeping the leading edge arched and the wrist attached to the back.
+function sail(parent,s){
+ const wrist=V(-.3,1.48,1.9)
+ const ribs=[
+  [[-.24,2.48,3.48],[.19,2.99,4.99],[.98,3.02,6.23]],
+  [[.47,1.95,3.67],[1.33,1.99,4.97],[2.13,1.83,5.63]],
+  [[.82,1.51,3.16],[1.93,1.19,3.93],[2.91,.9,4.14]],
+  [[.69,1.004,2.764],[1.79,.53,2.83],[2.49,.056,2.58]],
+  [[.58,.693,1.86],[1.18,.113,1.42],[1.31,-.24,.55]],
+  [[-.143,1.067,1.32],[-.18,.528,.733],[-.42,.047,.047]]
+ ].map(row=>new CatmullRomCurve3([wrist,...row.map(p=>V(...p))]))
+ const rows=28,cols=18
+ for(let j=0;j<ribs.length-1;j++){
+  const geo=new PlaneGeometry(1,1,cols,rows),p=geo.attributes.position,tint=[]
+  for(let k=0;k<=rows;k++){
+   const t=k/rows,a=ribs[j].getPoint(t),b=ribs[j+1].getPoint(t)
+   for(let i=0;i<=cols;i++){
+    const u=i/cols,arch=sin(PI*u),at=a.clone().lerp(b,u)
+    at.lerp(wrist,arch*t**3*(j===4?.05:.137))
+    at.y+=.196*arch*sin(t*PI)
+    at.z+=.112*arch*sin(t*PI)
+    p.setXYZ(k*(cols+1)+i,at.x,at.y,at.z*s)
+    const dye=color(0xc64574).lerp(color(0xff9d9f),.19+.72*arch)
+    dye.lerp(color(0xffd7bd),.65*arch*t+.13*sin(PI*t))
+    dye.lerp(color(rose),.81*MathUtils.smoothstep(t,.91,1))
+    tint.push(...dye)
+   }
+  }
   geo.computeVertexNormals()
-  const m = new Mesh(geo,emissive ? light : paint)
-  m.castShadow=m.receiveShadow=true
-  parent.add(m)
-  return m
-}
-
-function egg(parent,c,at,size,tilt=0,glow=false,sides=12) {
-  const geometry = new SphereGeometry(1,sides,Math.max(5,sides/2))
-  const p=geometry.attributes.position
-  const rgb=[]
-  for(let i=0;i<p.count;i++)rgb.push(...color(c).multiplyScalar(.89+.109*p.getY(i)))
-  geometry.setAttribute('color',new Float32BufferAttribute(rgb,3))
-  const m = new Mesh(geometry,glow?light:paint)
-  m.position.set(...at)
-  m.scale.set(...size)
-  m.rotation.z=tilt
-  m.castShadow=m.receiveShadow=true
-  parent.add(m)
-  return m
-}
-
-// Loft an elliptical profile along a spline using a parallel-transported
-// frame, so horns, toes and wing bones keep their section through bends.
-// Section rows are [x,y,z,depth,width?].
-function loft(parent,rows,root,tip=root,sides=10,samples=rows.length*3) {
-  const center = new CatmullRomCurve3(rows.map(r=>V(...r.slice(0,3))))
-  const pos=[],tint=[],index=[]
-  const tangent=center.getTangent(0)
-  const axis=Math.abs(tangent.z)<.94?V(0,0,1):V(1,0,0)
-  let cross=axis.cross(tangent).normalize()
-  for(let j=0;j<=samples;j++){
-    const t=j/samples, f=t*(rows.length-1), k=Math.min(rows.length-2,Math.floor(f))
-    const a=rows[k],b=rows[k+1]
-    const r=MathUtils.lerp(a[3],b[3],f-k)
-    const w=MathUtils.lerp(a[4]??a[3],b[4]??b[3],f-k)
-    const at=center.getPoint(t),dir=center.getTangent(t)
-    const side=dir.clone().cross(cross).normalize()
-    cross=side.clone().cross(dir).normalize()
-    const dye=color(root).lerp(color(tip),t*t)
-    for(let i=0;i<sides;i++){
-      const theta=tau*i/sides
-      const p=at.clone().addScaledVector(cross,r*cos(theta)).addScaledVector(side,w*sin(theta))
-      pos.push(...p)
-      tint.push(...dye.clone().multiplyScalar(.875+.125*cos(theta)))
-      if(j){
-        const m=j*sides+i, n=j*sides+(i+1)%sides
-        index.push(m-sides,n-sides,m,m,n-sides,n)
-      }
-    }
-  }
-  // End faces sit within the adjacent joint.
-  for(let i=1;i<sides-1;i++){
-    const k=sides*samples
-    index.push(0,i+1,i,k,k+i,k+i+1)
-  }
-  return finish(parent,pos,tint,index)
-}
-
-function mirror(s,rows) {
-  return rows.map(([x,y,z,...profile])=>[x,y,z*s,...profile])
-}
-
-function neckAndChest(){
-  const chest=loft(dragon,[
-    [-2.76,1.27,0,.398,.436],[-2.24,1.39,0,.42,.435],[-1.87,1.02,0,.525,.49],
-    [-1.48,.34,0,.695,.608],[-.86,.04,0,1,.827],[-.21,-.028,0,.96,.844],
-    [.49,-.027,0,.742,.715],[.96,.01,0,.678,.628],[1.45,.019,0,.439,.433],
-    [1.63,.039,0,.229,.29]
-  ],hide,blue,32,45)
-
-  // Nested breast plates follow the throat's outer S-curve.
-  const plates=[
-    [-2.32,1.02,.18,.32],[-2.17,.906,.126,.381],[-2.085,.716,.105,.427],
-    [-2.006,.515,.16,.46],[-1.91,.315,.28,.505],[-1.786,.088,.47,.56],
-    [-1.607,-.183,.59,.584],[-1.4,-.407,.76,.607],[-1.167,-.644,.99,.614],
-    [-.935,-.791,1.28,.62],[-.67,-.844,1.49,.608],[-.37,-.868,1.58,.59],
-    [-.071,-.842,1.72,.57],[.22,-.748,1.816,.545],[.49,-.652,1.845,.491],
-    [.762,-.603,1.667,.445],[1.024,-.559,1.746,.384]
-  ]
-  for(const [x,y,t,w] of plates){
-    const inward=V(cos(t),sin(t),0)
-    const origin=V(x,y,.0001).addScaledVector(inward,-1.5)
-    const at=new Raycaster(origin,inward).intersectObject(chest,false)[0].point
-    const base=at.clone().addScaledVector(inward,.085)
-    egg(dragon,0x73bce7,base,[.135,.254,w],t,false,24)
-    const rim=at.clone().addScaledVector(inward,.049)
-    egg(dragon,0xe2fbff,rim,[.124,.25,w*.99],t,false,24)
-  }
-  // A few broad scales leave the belly silhouette soft.
-  for(const s of [-1,1]){
-    for(const [x,y,z,r] of [[-.52,.13,.83,.16],[-.18,.27,.81,.11],[-.22,.01,.85,.09]]){
-      egg(dragon,ice,[x,y,s*z],[r,r*.76,.05],.2)
-    }
-  }
-  for(const [x,y,r] of [[-1.31,1,.32],[-.74,.93,.29],[-.17,.87,.25],[.35,.72,.22],[.81,.62,.18]]){
-    egg(dragon,amber,[x,y,0],[r,r*1.42,r*.53],-.41,false,20)
-  }
-}
-
-function crown(){
-  const ears=[]
-  for(const s of [-1,1]){
-    const sweep=(rows,...args)=>loft(dragon,mirror(s,rows),...args)
-    const oval=(c,x,y,z,a,b,d,angle=0,lit=false)=>{
-      const m=egg(dragon,c,[x,y,z*s],[a,b,d],0,lit,28)
-      m.rotation.y=s*angle
-      return m
-    }
-    // Swept golden horns and petal-shaped ears frame the face.
-    sweep([[-2.74,2.27,.69,.27],[-2.59,2.55,.799,.234],
-      [-2.38,2.811,.889,.154],[-2.27,3.096,.87,.043]],amber,horn,20)
-    oval(honey,-2.686,2.425,.758,.299,.123,.29).rotation.z=-.51
-    const outer=sweep([[-2.57,1.77,1.08,.26,.19],[-2.31,1.94,1.374,.307,.18],
-      [-1.99,2.18,1.574,.191,.131],[-1.79,2.38,1.632,.028]],blue,ice,18)
-    const inner=oval(0xfaa5c7,-2.398,1.989,1.465,.067,.158,.33,.85)
-    inner.rotation.x=-s*.57
-    const ear=new Group()
-    ear.position.set(-2.57,1.77,1.08*s)
-    for(const part of [outer,inner]){
-      part.position.sub(ear.position)
-      ear.add(part)
-    }
-    dragon.add(ear)
-    ears.push(ear)
-  }
-
-  loft(dragon,[[-3.09,2.541,0,.16,.207],[-2.891,2.721,0,.165,.18],
-    [-2.64,2.834,0,.124,.13],[-2.488,2.992,0,.019]],sky,amber,18)
-  return ears
-}
-
-function paw(s,hind){
-  const leg=new Group()
-  dragon.add(leg)
-  const x=hind?.92:-.93
-  egg(leg,hide,[x,-.38,s*.71],[.43,.59,.38],.4,false,24)
-  egg(leg,sky,[x+.221,-.839,s*.745],[.358,.394,.326],.48,false,24)
-  for(let i=-1;i<=1;i++){
-    const z=s*(.75+.19*i)
-    egg(leg,ice,[x+.127,-1.087+.055*i*i,z],[.182,.176,.139],0,false,16)
-    egg(leg,horn,[x+.063,-1.192+.055*i*i,z],[.105,.116,.087],-.39,false,16)
-  }
-  leg.userData.sole=V(x+.063,-1.308,s*.75)
-  return leg
-}
-
-// Surface the wings as tensioned sails between curved finger bones. Each web
-// sinks into a scallop at its trailing edge, with ridges and hand-dyed borders.
-function sail(parent,s) {
-  const wrist=V(-1.07,2.08,2.68)
-  const fingers=[
-    [[-.74,2.88,4.084],[-.216,3.202,5.591],[.563,3.16,6.69]],
-    [[-.02,2.357,3.917],[1.147,1.982,4.866],[2.299,1.56,5.63]],
-    [[.248,1.619,3.281],[1.883,1.084,3.53],[3.287,.634,3.936]],
-    [[.381,1.225,2.765],[2.101,.409,2.274],[3.138,-.168,2.111]],
-    [[.319,.821,2.114],[1.201,.043,1.258],[1.716,-.393,.811]],
-    [[-.334,.875,1.447],[-.146,.329,.867],[-.749,.003,.141]]
-  ]
-  const ribs=fingers.map(points=>new CatmullRomCurve3([wrist,...points.map(p=>V(...p))]))
-  const cells=14,rows=22
-  for(let j=0;j<ribs.length-1;j++){
-    const pos=[],tint=[],index=[]
-    for(let k=0;k<=rows;k++){
-      const t=.015+.985*k/rows
-      const a=ribs[j].getPoint(t),b=ribs[j+1].getPoint(t)
-      for(let i=0;i<=cells;i++){
-        const u=i/cells,arch=sin(PI*u)
-        const m=a.clone().lerp(b,u)
-        m.lerp(wrist,arch*t**2*(j===4?.043:.205))
-        m.y+=.217*arch*sin(t*PI)
-        m.z+=.073*arch*sin(3.2*t+j*2)
-        const veins=sin(12*u+.681*sin(t*4+j))**12
-        const base=color(0x6868c8).lerp(color(0x81d9ff),.17+.76*arch)
-        base.lerp(color(0xf9c6ff),.44*arch*sin(t*PI))
-        base.multiplyScalar(.946+.053*cos(43*u+t*3)-.132*veins)
-        if(k>=rows-4)base.lerp(color(0x4546a4),.71*(k-rows+5)/5)
-        if(k===rows-2)base.lerp(color(0xffdf98),.76*arch)
-        if(k===rows)base.lerp(color(0x343c88),.9)
-        pos.push(m.x,m.y,m.z*s);tint.push(...base)
-        if(k&&i){
-          const m=k*(cells+1)+i,n=m-cells-1
-          index.push(m-1,n-1,m,n-1,n,m)
-        }
-      }
-    }
-    if(s===-1)index.reverse()
-    finish(parent,pos,tint,index)
-  }
-  const sweep=(rows,...args)=>loft(parent,mirror(s,rows),...args)
-  fingers.forEach((pts,j)=>{
-    const r=j===0?.184:.098
-    sweep([[...wrist,r],[...pts[0],r*.742],[...pts[1],r*.532],[...pts[2],.012]],j===0?hide:blue,indigo,9,18)
-    if(j<4){
-      const a=ribs[j].getPoint(.943)
-      const tip=ribs[j].getPoint(1)
-      const end=tip.clone().addScaledVector(tip.clone().sub(a),.74)
-      end.y+=.074
-      sweep([[...a,.054],[...tip,.033],[...end,.003]],0xffac63,horn,8,5)
-    }
+  finish(parent,geo,tint)
+ }
+ for(const [j,rib] of ribs.entries()){
+  rings(parent,28,12,t=>{
+   const at=rib.getPoint(t),axis=rib.getTangent(t)
+   const side=V(0,1,0).cross(axis).normalize(),up=axis.cross(side)
+   const r=(j===0?.154:.065)*(1-.966*t)
+   const dye=color(0xc84166).lerp(color(coral),t)
+   return a=>{
+    const p=at.clone().addScaledVector(side,r*cos(a)).addScaledVector(up,r*sin(a))
+    p.z*=s
+    return [p,dye]
+   }
   })
-  sweep([[-.757,.002,.042,.287],[-.133,.314,.877,.237],[-.29,.942,1.46,.228],
-    [-.768,1.627,2.106,.169],[...wrist,.175]],hide,blue,16,18)
-  sweep([[-.82,.021,.118,.126],[-.526,.537,1.041,.199],[-.653,1.217,1.904,.197],
-    [...wrist,.217],[-.965,2.39,3.174,.168]],sky,hide,14,17)
-  sweep([[-.989,1.97,2.624,.177],[-1.23,2.312,2.702,.133],
-    [-1.529,2.544,2.677,.078],[-1.694,2.591,2.55,.004]],0xffc87e,horn)
-  for(let j=0;j<4;j++){
-    const t=.156+j*.135,p=ribs[0].getPoint(t)
-    sweep([[...p,.111-t*.101],[p.x-.186,p.y+.223,p.z+.041,.066-t*.079],
-      [p.x-.124,p.y+.426-t*.25,p.z+.142,.004]],blue,amber,8,7)
-  }
+ }
+ scale(parent,[[-.48,-.09,0],[-.35,.65,1.01*s],[-.3,1.48,1.9*s],[-.225,2.07,2.73*s]],
+  [-1,0,0],.215,.19,rose,coral)
 }
 
-function caudalFin(){
-  for(let j=0;j<tail.length;j++){
-    const g=tail[j],r=.537-j*.053
-    // Compress each section once, without compounding scale down the chain.
-    if(j)g.position.x=.41
-    loft(g,[[-.121,0,0,r*.94],[.069,0,0,r*1.033],[.278,0,0,r*.981],[.706,0,0,r-.055]],hide,blue,16,8)
-    loft(g,[[.072,-r*.727,0,r*.273,r*.56],[.322,-r*.774,0,r*.216,r*.491],
-      [.698,-r*.682,0,r*.133,r*.413]],0xdafaff,0x78bef1,10,7)
-    loft(g,[[.05,r*.758,0,.14-j*.011,.081],[.16,r+.136,0,.1-j*.009,.057],
-      [.45,r+.421-j*.026,0,.007]],indigo,ice,9,8)
-    for(let s of [-1,1]){
-      for(let q of [0,.289]){
-        loft(g,mirror(s,[[q,.029,r*.81,.117-j*.008],[q+.112,.011,r*.932,.097-j*.006],
-          [q+.311,.083,r*.862,.011]]),hide,ice,7,5)
-      }
-    }
+// Build the tail straight, with a soft ridge and little plates along the
+// spine. Skin both to the same bones so the tip can curl without gaps.
+function tailMesh(){
+ const skin=new Group()
+ const length=tailStep*tail.length
+ const root=color(rose),light=color(coral),tip=color(peach),base=color(0xffd1c3)
+ const radius=t=>.584*(1-.75*t)*Math.sqrt(1-t**6)
+ rings(skin,72,36,t=>{
+  const r=radius(t)
+  return a=>{
+   const dye=root.clone().lerp(light,.45+.38*cos(a))
+    .lerp(base,MathUtils.smoothstep(-cos(a),.46,.65))
+    .lerp(tip,MathUtils.smoothstep(t,.751,1))
+   const spot=Math.hypot(.32*cos(a)-.036,(t*10%1-.5)*.38)
+   dye.lerp(tip,.61*(1-MathUtils.smoothstep(spot,.024,.053))*(1-t))
+   return [V(t*length,r*cos(a),r*sin(a)),dye]
   }
-  const tip=tail.at(-1)
-  for(let s of [-1,1]){
-    loft(tip,[[.194,.004,0,.113,.119],[.573,s*.109,0,.194,.113],
-      [.861,s*.148,0,.111,.061],[1.394,s*.471,0,.003]],sky,amber)
-  }
-  loft(tip,[[.211,0,0,.121],[.737,0,0,.243,.137],[1.133,0,0,.157,.085],
-    [1.865,.157,0,.004]],blue,ice)
+ })
+ for(let j=1;j<=7;j++){
+  const x=j*tailStep,r=radius(x/length),h=.486-j*.044
+  scale(skin,[[x-.143,r-.182,0],[x,r,0],[x+.236,r+h,0]],
+   [0,0,1],.237-j*.016,.168-j*.012,rose,blush)
+ }
+ return skin
+}
+
+export function bindTail(geo,material){
+ const vertices=geo.attributes.position,index=[],weights=[]
+ for(let i=0;i<vertices.count;i++){
+  const along=MathUtils.clamp(vertices.getX(i)/tailStep,0,tail.length-1)
+  const bone=Math.min(Math.floor(along),tail.length-2)
+  index.push(bone,bone+1,0,0)
+  weights.push(1-(along-bone),along-bone,0,0)
+ }
+ geo.setAttribute('skinIndex',new Uint16BufferAttribute(index,4))
+ geo.setAttribute('skinWeight',new Float32BufferAttribute(weights,4))
+ const mesh=new SkinnedMesh(geo,material)
+ const inverses=tail.map((_,i)=>new Matrix4().makeTranslation(-i*tailStep,0,0))
+ mesh.bind(new Skeleton(tail,inverses),new Matrix4())
+ mesh.boundingSphere=new Sphere(tail[0].position.clone(),tailStep*tail.length+.55)
+ return mesh
 }
 
 export function sculptDragon(){
-  // Keep every pivot and parent link used by the baked animation graph.
-  for(const joint of [dragon,...wings,...tail]){
-    for(const child of [...joint.children]){
-      if(!wings.includes(child)&&!tail.includes(child))joint.remove(child)
-    }
-  }
-  neckAndChest()
-  const ears=crown(),paws=[]
-  for(const side of [-1,1]){
-    paws.push(paw(side,false),paw(side,true))
-    const wing=wings[side===1?1:0]
-    wing.scale.set(.83,.84,.79)
-    sail(wing,side)
-  }
-  caudalFin()
-  for(const bone of tail){
-    for(const part of bone.children){
-      if(!part.isMesh)continue
-      part.geometry.scale(.7,1,1)
-    }
-  }
-  return {ears,paws}
+ for(const child of [...dragon.children]){
+  if(!wings.includes(child)&&child!==tail[0])dragon.remove(child)
+ }
+ torso()
+ crest()
+ const frills=[],feet=[],arms=[]
+ for(const [i,wing] of wings.entries()){
+  const side=i?1:-1
+  horn(side)
+  frills.push(ear(side))
+  feet.push(foot(side))
+  arms.push(forearm(side))
+  wing.clear()
+  sail(wing,side)
+ }
+ return {frills,feet,arms,tailParts:tailMesh()}
 }

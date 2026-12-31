@@ -1,7 +1,7 @@
 import {MathUtils,MeshBasicMaterial,SphereGeometry} from 'three'
 import {group,mesh} from '../../../world.js'
 import {createBramblecapRig} from '../../rigs/bramblecap.js'
-import {smile,storyEyes} from './monsterParts.js'
+import {roamingFace} from './monsterParts.js'
 import {mushroomModel} from '../../scenes/wilderness.js'
 import {shellRadius} from '../../gameplay/reaches.js'
 
@@ -48,14 +48,13 @@ export function bramblecap(parent,bake,moon){
   for(const k of [-1,1])oval(foot,0xafa5c5,k*.072,-.026,.182,.046,.042,.078)
   bake(foot)
  }
- smile(skin,-.003,.826,.15)
  bake(cap)
  bake(skin)
- const expression=storyEyes(eyes)
+ const expression=roamingFace(eyes,-.003,.826,.15)
  root.userData.pose=(f,g)=>{
-  expression(f.mood)
+  const mood=expression(f)
   const roll=f.roll,age=roll?g.t-roll.at:0,phase=roll?.phase
-  const rise=phase==='open'?smooth(age,0,.42):phase==='rest'?1-smooth(age,.42,.85):roll||f.mood==='happy'?1:0
+  const rise=phase==='open'?smooth(age,0,.42):phase==='rest'?1-smooth(age,.42,.85):roll||mood==='happy'?1:0
   const pop=phase==='open'?sin(PI*smooth(age,0,.55)):0
   const swing=sin(f.stride)*f.pace*rise
   const dip=phase==='windup'?sin(PI*smooth(age,0,.72)):0
@@ -70,7 +69,7 @@ export function bramblecap(parent,bake,moon){
   pivot.rotation.x=angle-.18*dip+.13*land
   body.scale.setScalar(.55+.45*rise)
   body.position.y=-.4*(1-rise)
-  cap.position.y=(f.mood==='angry'?.124:0)-1.04*(1-rise)+.052*pop+.019*swing*swing
+  cap.position.y=(mood==='angry'?.124:0)-1.04*(1-rise)+.052*pop+.019*swing*swing
   cap.rotation.z=.036*swing
   for(let j=0;j<2;j++){
    const side=j?1:-1,step=side*swing

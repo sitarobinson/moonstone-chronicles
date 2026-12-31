@@ -1,3 +1,4 @@
+import {challenges} from './wingChallenges.js'
 import {Vector3} from 'three'
 import {galleries,guardians,rivals} from './regions.ts'
 
@@ -10,14 +11,16 @@ export const exits=[
 ]
 export const directions=['North','West','South','East']
 export const [innerGate,,door]=exits
-// An entrance hall with two independent wings. Both lead back to the
-// hall. The only way into the last room is through the rival's chamber.
+// West starts in a quiet room. East starts with a roaming sentry. Keep
+// the original room numbers so adventures saved in a puzzle still load.
 export const layout=[
- [1,3,-1,4],
+ [1,3,-1,6],
  [2,null,0,null],
  [null,null,1,null],
- [null,null,null,0],
- [null,0,null,null]
+ [5,null,null,0],
+ [null,null,6,null],
+ [null,null,3,null],
+ [4,0,null,null]
 ]
 
 const points=row=>row.map(([x,z])=>new Vector3(shrine+x,0,z))
@@ -54,6 +57,8 @@ export function newWings(area){
 }
 // Restored-world previews should display completed apparatus, too.
 export function completeWings(trial){
+ for(const f of trial.sentries)f.hp=0
+ for(const p of trial.challenges)p.solved=true
  for(const p of trial.wings){
   p.solved=true
   if(p.kind==='balance')p.turns=[0,1,0,0,1]
@@ -61,23 +66,33 @@ export function completeWings(trial){
  }
 }
 export function roomName(area,room){
+ if(room>=5)return challenges[area][room-5].name
  return room===-1?'Outside':room===0?galleries[area]:room===1?rivals[area]:room===2?guardians[area]:puzzles[area][room-3].name
 }
 export function roomClear(trial,room){
+ if(room>=5)return trial.challenges[room-5].solved
  if(room===0)return trial.lights.every(Boolean)
  if(room===1)return trial.guards.every(f=>!f.hp)
  return trial.wings[room-3].solved
 }
 export const seals=[3,0,4]
+export function earned(trial,id){
+ return roomClear(trial,id)&&(id===0||roomClear(trial,id+2))
+}
 export function unlocked(trial,room,to){
  if(to===null)return false
- if(room===0&&to===1)return seals.every(id=>roomClear(trial,id))
- if(to===2)return roomClear(trial,1)&&seals.every(id=>roomClear(trial,id))
+ if(to===5||room===6&&to===4)return roomClear(trial,room)
+ if(room===0&&to===1)return seals.every(id=>earned(trial,id))
+ if(to===2)return roomClear(trial,1)&&seals.every(id=>earned(trial,id))
  return true
 }
 export function puzzleHint(p){
  if(p.kind==='path')return 'Walk from the star to the diamond. Touch every tile once, edge to edge.'
- if(p.kind==='echo')return 'Play the score at the gold stand, then repeat the bells in order.'
+ if(p.kind==='echo'){
+  if(p.playing>=0)return 'Bells · '+p.song.slice(0,p.heard+1).map(n=>n+1).join('  ›  ')
+  if(p.note)return p.note+' of '+p.song.length+' bells correct'
+  return 'Play at the gold stand and repeat the sequence. Bells 1 to 3 run west to east.'
+ }
  if(p.kind==='flow')return 'Turn the channels with E. Connect all nine to the glowing source and the far basin.'
  if(p.kind==='pairs')return 'Reveal two tiles with E. Find all four matching pairs.'
  if(p.kind==='balance'){
@@ -114,7 +129,7 @@ export function flow(p){
 function solve(g,p){
  p.solved=true
  const r=g.reaches
- g.event('loot',p.name+' complete · '+(seals.every(id=>roomClear(r.trial,id))?'North gate open':r.sealCount+' of 3 seals'),1)
+ g.event('loot',p.name+' complete · '+(r.chamber===3?'North door open':r.sealCount+' of 3 seals'),1)
 }
 export function fruitWeight(p){
  return p.weights.reduce((total,n,j)=>total+n*p.turns[j],0)

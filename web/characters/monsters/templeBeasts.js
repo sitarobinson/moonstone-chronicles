@@ -5,6 +5,7 @@ import {
  RingGeometry,SphereGeometry,Vector3
 } from 'three'
 import {mesh,orb} from '../../../world.js'
+import {sentries as wingRivals} from '../../gameplay/duels.js'
 import {createTempleBeastRig} from '../../rigs/templeBeast.js'
 import {batch} from '../../rendering/batch.js'
 import {plume,smile,storyEyes} from './monsterParts.js'
@@ -346,7 +347,18 @@ const sovereigns=[
  [mossfang,0x605678,0x305666,0xe1e9d2,amber,1.16,.926],
  [lynx,0x7383b4,0x8d78b3,0xffeffa,amber,1.04,1.05]
 ]
-export function templeBeast(parent,area,boss,twin=0){
+const wingCoats=[
+ [[0xf68851,0xb73759,0xffe5b6,aqua],[0xffd574,0xe06734,0xfff7d0,ruby]],
+ [[0x7595ce,0x513c87,0xbadfff,amber],[0x904579,0x423060,0xfbafab,aqua]],
+ [[0xb4da70,0x357e69,0xffefb0,ruby],[0x77dedb,0x459bb2,0xf4e6bf,amber]],
+ [[0x6e82be,0x334066,0xc2eaff,amber],[0x94b9db,0x55528b,0xe6eeff,ruby]]
+]
+export function templeBeast(parent,area,boss,twin=0,side){
+ if(side!==undefined){
+  const sculpt=area?sentries[area][0]:sparks
+  const shape=[sculpt,...wingCoats[area][side],side?.94:1.06,side?1.07:.97]
+  return creature(parent,shape,wingRivals[area][side].name,area*.59+side,!!side,false)
+ }
  const shape=boss?sovereigns[area]:area?sentries[area]:twins[twin]
  return creature(parent,shape,boss?guardians[area]:area?rivals[area]:sparkNames[twin],area*.59+twin*1.3,twin===0,boss)
 }

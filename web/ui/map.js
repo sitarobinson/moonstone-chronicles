@@ -37,6 +37,8 @@ export function mapView(width,height,x,z,zoom,village=false){
 export function createMap(game,stage,close){
  const root=document.createElement('section')
  root.id='atlas'
+ root.setAttribute('role','dialog')
+ root.setAttribute('aria-modal','true')
  root.setAttribute('aria-label','Adventure maps')
  root.hidden=true
  root.innerHTML=`<div id="chart"></div><button class="key" id="atlasSwitch"></button><div id="atlasPins"></div>
@@ -108,7 +110,7 @@ export function createMap(game,stage,close){
     if(r.discovered(entrance))place(0,entrance.z,'home gate',title,(r.boss.hp?'✦':check)+'<span>'+title+'</span><em>'+title+'</em>')
     if(r.discovered(exit))marker(exit,'Return','↩')
    }
-   if(r.temple)for(const f of r.foes)if(f.hp)marker(f.pos,f.boss?guardians[r.area]:rivals[r.area],'✦')
+   if(r.temple)for(const f of r.foes)if(f.hp)marker(f.pos,f.boss?guardians[r.area]:f.name??rivals[r.area],'✦')
    if(!r.road&&objective&&objective!==r.trailhead&&objective!==altar&&!exits.includes(objective))marker(objective,'Next objective',gem).classList.add('active')
    root.querySelector('#atlasTitle span').textContent=r.task
   }else{

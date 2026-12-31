@@ -28,7 +28,9 @@ type Props={
  change:(field:Field,id:number)=>void, close:(save:boolean)=>void, reset:()=>void
 }
 
-function Designer({step,draft,page,change,close,reset}:Props){
+type Options=Pick<Props,'step'|'draft'|'page'|'change'>
+
+function CharacterOptions({step,draft,page,change}:Options){
  function choices(label:string,field:Field,labels?:string[]){
   const swatches=field in palettes?palettes[field as Tint]:undefined
   const list=labels??swatches!.map(([name])=>name)
@@ -41,10 +43,7 @@ function Designer({step,draft,page,change,close,reset}:Props){
    </div>
   </fieldset>
  }
- const last=step===steps.length-1
  return <>
-  <header><small>✦ &nbsp; Moonstone Chronicles</small><button id="cancelLook" aria-label="Cancel changes" onClick={()=>close(false)}>×</button></header>
-  <h2 tabIndex={-1} id="creatorHeading" aria-live="polite">{headings[step]}</h2>
   <nav id="steps" aria-label="Character options">{steps.map((label,i)=>
    <button key={label} aria-current={i===step?'step':'false'} onClick={()=>page(i)}>{label}</button>)}</nav>
   <div id="features">
@@ -54,6 +53,16 @@ function Designer({step,draft,page,change,close,reset}:Props){
    {step===3&&<>{choices('Glove style','glove',gloves)}{choices('Sword, boots & cuffs','gear')}</>}
    {step===4&&<>{choices('Companion','pet',companions)}{choices('Collar color','collar')}</>}
   </div>
+ </>
+}
+
+function Designer({close,reset,...options}:Props){
+ const {step,page}=options
+ const last=step===steps.length-1
+ return <>
+  <header><small>✦ &nbsp; Moonstone Chronicles</small><button id="cancelLook" aria-label="Cancel changes" onClick={()=>close(false)}>×</button></header>
+  <h2 tabIndex={-1} id="creatorHeading" aria-live="polite">{headings[step]}</h2>
+  <CharacterOptions {...options}/>
   <footer>
    <div><button id="defaults" onClick={reset}>Reset to default</button>
     <button id="saveLook" hidden={last} onClick={()=>close(true)}>Save character</button></div>
@@ -61,6 +70,18 @@ function Designer({step,draft,page,change,close,reset}:Props){
     <button id="nextStep" onClick={()=>last?close(true):page(step+1)}>{last?'Save character':'Next  ›'}</button></div>
   </footer>
  </>
+}
+
+// The studio keeps its own camera, timeline and temporary changes.
+export function createStudioDesigner(element:HTMLElement){
+ const render=screen(element)
+ return ({save,reset,status,...options}:Options&{save:()=>void,reset:()=>void,status:string})=>render(<>
+  <CharacterOptions {...options}/>
+  <div className="studioActions">
+   <button id="defaults" onClick={reset}>Reset to default</button>
+   <button id="saveLook" onClick={save} aria-live="polite">{status||'Save character'}</button>
+  </div>
+ </>)
 }
 
 type Orbit={

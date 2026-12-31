@@ -73,7 +73,7 @@ function arm(upper,{elbow,hand},side){
  }
 }
 
-export function armGesture({gloves,prop}){
+export function armGesture({gloves,prop,male}){
  const {sheath,wand,crystals}=prop
  const left=arm(arms[0],gloves[0],-1),right=arm(arms[1],gloves[1],1)
  const axis=new Vector3(),rest=new Vector3(),ready=new Vector3()
@@ -124,12 +124,12 @@ export function armGesture({gloves,prop}){
   crystals.rotation.y=t*3.2+glitter*2
   crystals.scale.setScalar(.76*sin(PI*glitter))
 
-  // Hang the wrists just outside the skirt, clear of the right hip.
+  // The jacket leaves room for the longer arms to hang closer to the hips.
   const relaxed=1-smoothstep(Math.max(joy,air,draw,alarm),0,.32)
   const reachBack=(.095+.025*run)*foot
-  const hang=.711+.002*breath+.014*foot*foot
+  const hang=(male?.618:.711)+.002*breath+.014*foot*foot
   const depth=-.076
-  const width=.663+.032*walk+.036*run
+  const width=(male?.59:.663)+.032*walk+.036*run
   rest.set(.481+.097*walk+.245*joy+.152*air, .843+.105*walk+.326*joy+.089*air+.015*breath,
    -.397+.148*foot-.058*checkIn-.057*joy)
   rest.lerp(ready.set(width,hang,depth+reachBack),relaxed)

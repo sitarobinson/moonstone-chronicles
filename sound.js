@@ -196,7 +196,7 @@ export function soundscape(character={},MusicWorker){
    distance=relative.length()
    side=(relative.x*Math.cos(g.yaw)+relative.z*Math.sin(g.yaw))/Math.max(distance,1)
   }
-  const amount=1/(1+(distance/34)**2),sheltered=g.room>=0
+  const amount=1/(1+(distance/34)**2),sheltered=g.room>=0||g.laneRoom>=0
   if(filter)filter.frequency.setTargetAtTime(sheltered?720:730+amount*8250,ctx.currentTime,.084)
   if(pan)pan.pan.setTargetAtTime(side*.78,ctx.currentTime,.068)
   flightBus.gain.setTargetAtTime((.09+1.11*amount)*(sheltered?.27:1),ctx.currentTime,.093)
@@ -231,7 +231,7 @@ export function soundscape(character={},MusicWorker){
   speak(actor,text){
    if(!ctx){pending=[actor,text];return}
    if(muted)return
-   speech??=dialogue(ctx,master,JSON.parse(document.getElementById('voices').textContent))
+   speech??=dialogue(ctx,master,JSON.parse(document.getElementById('voices').textContent),character)
    speech.say(actor,text)
   },
   stopSpeech(){

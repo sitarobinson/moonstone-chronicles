@@ -2,9 +2,9 @@
 // planting, and changing grades at the six houses share a single datum.
 import {BufferGeometry,CatmullRomCurve3,Color,Float32BufferAttribute,Vector3} from 'three'
 import {mesh,limb} from '../../../world.js'
-import {height,grove,cottageTrees,lane,laneX,lotPoint,yard,ranchWidth,ranchDepth} from '../../gameplay/sites.js'
+import {height,court,grove,cottageTrees,lane,laneX,lotPoint,yard,ranchWidth,ranchDepth} from '../../gameplay/sites.js'
 import {porchAt} from '../../gameplay/porch.js'
-import {boundary,trailheads,gate,sanctuarySize} from '../../gameplay/reaches.js'
+import {boundary,trailheads,gate,sanctuarySize,origin,trailOffsets,joinDistance,span} from '../../gameplay/reaches.js'
 
 const bridge=trailheads[0],pavingEnd=bridge.z+.24
 
@@ -79,7 +79,11 @@ function earth(parent,roads){
   const y=height(x,z)
   const k=soil.v(x,y+(bridge.y-y)*approach-.022-bank*24,z,c)
   if(paved)patch.push([k,c,paved])
-  if(j>-q/2&&i>-q/2)soil.quad(k-q-2,k-1,k,k-q-1)
+  // Cut out the actual soil beneath the sliding cover. The retaining
+  // walls overlap the outermost cells even along the coarser south bank.
+  const cut=x>court.x&&soil.p[3*(k-1)]<court.x+court.length&&
+   z>court.z-court.width/2&&soil.p[3*(k-q-1)+2]<court.z+court.width/2
+  if(!cut&&j>-q/2&&i>-q/2)soil.quad(k-q-2,k-1,k,k-q-1)
  }
  // Restore the grass and tree shade together when returning to an empty lot.
  const ground=soil.finish(parent)
@@ -349,29 +353,54 @@ function orchard(parent,trees,seed){
  return [...cells.values()].flatMap(cell=>cell.map(part=>part.finish(parent)))
 }
 
-function highlands(parent,clear){
- const r=stream(64479),ridges=new Batch(),needles=new Batch()
+// Track the village origin in each region's local frame, using the same
+// translations as crossBank. The last northern edge is beyond the Sky Temple.
+export function mountainRange(parent,material){
+ const offsets=[new Vector3()]
+ for(const shift of trailOffsets){
+  const next=offsets.at(-1).clone().sub(shift)
+  next.z+=joinDistance
+  offsets.push(next)
+ }
+ const north=boundary.north-sanctuarySize.depth-offsets.at(-1).z
+ const halfDepth=(boundary.south-north)/2,center=boundary.south-halfDepth
+ const halfWidth=max(boundary.side,...offsets.slice(1).map(p=>abs(origin-p.x)+span))
+ const r=stream(64479),ridges=new Batch()
  for(let layer=0;layer<2;layer++){
   const n=668
   for(let i=0;i<=23;i++){
    const t=i/23
    for(let j=0;j<n;j++){
-    const a=tau*j/n,f=j/n+layer*.172
+    // Put a vertex on each corner so triangles never cut across the bounds.
+    const a=tau*(j+.5)/n,f=j/n+layer*.172
     const peak=7+17*layer+19*noise(56*sin(a),22*cos(a))+10*noise(12*cos(a),14*sin(a))+4*noise(112*cos(a),112*sin(a))
-    const D=40+layer*29+t*36+5*cos(45*a+.37*layer)+5*sin(21*a+t*5)
+    // Both five-metre folds together still leave fourteen metres of clearance.
+    const pad=24+layer*13+t*32+5*cos(45*a+.37*layer)+5*sin(21*a+t*5)
+    const scale=max(abs(cos(a)),abs(sin(a)))
+    const x=(halfWidth+pad)*cos(a)/scale,z=center+(halfDepth+pad)*sin(a)/scale
     const y=-15+(peak+15)*t+1.3*(r()-.5)+2.6*sin(32*f+t*6)
     const c=hue(layer?0x50678c:0x285565,layer?0xabb7d1:0x7b9faf,.25+.5*t+.17*cos(a*42+t))
     c.lerp(new Color(0xf3f6fe),smooth((y-28-layer*5+4*sin(213*a)+2*r())/3.8))
-    // The northern horizon must clear the marsh even when Sunvale is
-    // rendered behind the player on the first crossing.
-    const x=D*cos(a),z=D*sin(a)
-    const retreat=smooth(-z/12)*smooth((42-abs(x-bridge.x))/18)
-    const k=ridges.v(x,y,z-68*retreat,tint(c,.85+.17*r()))
+    const k=ridges.v(x,y,z,tint(c,.85+.17*r()))
     const l=j===n-1?k+1-n:k+1
     if(i)ridges.quad(k-n,l-n,l,k)
    }
   }
  }
+ const range=ridges.finish(parent)
+ range.name='World mountains'
+ range.material=material
+ range.castShadow=range.receiveShadow=false
+ return reaches=>{
+  range.visible=!reaches.temple
+  range.position.copy(offsets[reaches.area])
+  if(reaches.road)range.position.sub(trailOffsets[reaches.area])
+ }
+}
+
+function conifers(parent,clear){
+ // Keep the trees on their own seed when the ridgeline changes.
+ const r=stream(3690842591),needles=new Batch()
  for(let i=0;i<690;i++){
   const x=r()*94-47,z=r()*94-47
   if(abs(x)<boundary.side+2&&z<boundary.south+2||!clear(x,z,3))continue
@@ -390,7 +419,6 @@ function highlands(parent,clear){
   }
   limb(parent,0x433438,[x,y-.5,z],[x,y+h*.4,z],h*.021,.037,5)
  }
- ridges.finish(parent).name='Sunvale horizon'
  needles.finish(parent)
 }
 export function landscape(ground,outdoors,grass,roads,clear,flowers){
@@ -400,7 +428,7 @@ export function landscape(ground,outdoors,grass,roads,clear,flowers){
  orchard(outdoors,grove,18823)
  const trees=orchard(outdoors,cottageTrees,5831)
  for(const mesh of trees)mesh.name='Cottage trees'
- highlands(outdoors,clear)
+ conifers(outdoors,clear)
  return paved=>{
   if(path.visible===paved)return
   path.visible=paved

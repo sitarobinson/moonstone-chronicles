@@ -3,7 +3,10 @@ const east=Math.PI/2,west=-east
 // Local X side and Z end of the stairs in each cottage.
 export const stairCorners=[[1,-1],[-1,-1],[1,1],[-1,-1],[1,-1],[1,1]]
 export const totoBed={u:1.01,v:1.49,height:.228}
-export const clockSite={x:0,z:30}
+export const clockSite={x:0,z:31.75}
+export function atTower(x,z,pad=0){
+ return Math.abs(x-clockSite.x)<2.26+pad&&Math.abs(z-clockSite.z)<2.24+pad
+}
 export const lampLift=1.75
 export const sites=[
  [-11,15,east,'Honeycomb Bakery',0xc52635],
@@ -36,7 +39,7 @@ export const laneDoors=lane.map((_,i)=>lotPoint(i,0,lotDepth(i)))
 const buildings=[...sites,...lane]
 // The landscape and collision system share the same trunk positions.
 export const grove=[
- [-27.5,4.6],[28.5,15],[-31.5,4],[25.5,-7],[-25.3,-16],[-30.5,-17],[31.5,-7],[-16.9,26],[9.5,24.5],[15,-17],[-27.5,24.5],
+ [-27.5,4.6],[28.5,15],[-31.5,4],[25.5,-7],[-25.3,-16],[-30.5,-17],[31.5,-7],[-16.9,26],[21.3,27.8],[19,-19.5],[-27.5,24.5],
  [-33.5,25],[31.5,24],[28.5,-13],[-34.5,-17],[-34.5,4],[27.5,19],[27.5,29],[-14.7,32],
  [-40,25],[-40,-17],[40,-10],[41,18],[38,25]
 ]
@@ -49,12 +52,14 @@ export const cottageTrees=[
 export const pickupDuration=1.24
 // A level loading yard keeps the wooden crates seated on the ground.
 export const yard={left:15.35,right:laneX-1.4,north:-14.25,south:.35}
+// The obelisk slides away from the western entrance. Measure eastward from the lip of the first step.
+export const court={x:5.05,y:-.78,z:26.6,width:3.72,length:6,run:3,depth:1.56,steps:6,rim:.42,plinth:2.2}
 export const clearing={x:-16.1,z:-16.5}
 const hillside=(x,z)=>.118*(20-z)+.032*Math.abs(x)+.35*Math.sin(.36*x+.13*z)+.15*Math.cos(.6*z)
 const grassLevel=hillside(clearing.x,clearing.z)
 export function height(x,z){
  const grade=(a,b)=>.118*(20-b)+.032*Math.abs(a)
- let y=hillside(x,z)+Math.max(0,Math.abs(x)-villageSide)*(.36+.19*Math.sin(.21*z))
+ let y=hillside(x,z)
  // Blend the flat patch under the chest into the surrounding meadow.
  const d2=(x-clearing.x)**2+(z-clearing.z)**2
  if(d2<9){
@@ -75,6 +80,12 @@ export function height(x,z){
   const t=Math.max(0,Math.min(1,(d-1)/1.5))
   const flat=floor(sites[3][0],sites[3][1])-.22
   y=flat+(y-flat)*t*t*(3-2*t)
+ }
+ // Keep the stone rails level and soften the bank into the lawn.
+ const border=Math.max(court.x-x,x-court.x-court.length-court.plinth,Math.abs(z-court.z)-court.width/2)
+ if(border<2.3){
+  const t=Math.max(0,(border-.8)/1.5)
+  y=court.y+(y-court.y)*t*t*(3-2*t)
  }
  return y
 }

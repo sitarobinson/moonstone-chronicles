@@ -67,3 +67,37 @@
  .adjustPiece button:active{background:#885e6d}
 }
 @media(max-width:370px){.planButtons button{font-size:13px;padding:10px 6px}}
+
+/* Rowan’s daily selection */
+.chat #panel:has(#showroom){width:min(645px,96vw);max-height:65vh}
+#showroom .stockLine,#showroom footer{display:flex;align-items:center;justify-content:space-between;gap:8px;font:13px system-ui}
+#showroom .stockLine{margin:7px 0 9px}
+.stockLine strong,.stockCards b{color:var(--gold)}
+#panel:has(#showroom) h2{min-height:44px;padding-right:48px}
+.stockCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.stockCards button{
+ display:flex;align-items:center;gap:10px;padding:6px 10px 6px 5px;border:1px solid #e6bb6e6b;
+ border-radius:12px;background:linear-gradient(110deg,#544363,#ffffff06);text-align:left
+}
+.stockCards button:enabled:is(:hover,:focus-visible){border-color:var(--gold);background-color:#68455d}
+.stockCards img{width:min(32%,88px);aspect-ratio:1;filter:drop-shadow(0 4px 4px #140e2477)}
+.stockCards strong{display:block;font:17px/1.05 Georgia}
+.stockCards small,.stockCards b{display:block;font:13px system-ui}
+.stockCards small{margin:3px 0;color:#dacbe2}
+.stockCards button:disabled{cursor:default;filter:none;background:#ffffff06}
+.stockCards button:disabled b{color:#cfbdd4}
+#showroom footer button{flex-shrink:0}
+@media(max-width:540px),(max-height:550px){
+ .chat #panel:has(#showroom){padding:10px;max-height:84dvh}
+ .stockCards{gap:5px}
+ .stockCards button{gap:5px;padding:5px}
+ .stockCards strong{font-size:14px}
+ .stockCards small,.stockCards b,#showroom footer{font-size:13px}
+ #showroom footer button{font-size:13px}
+ .stockCards strong{font-size:16px}
+ .stockCards img{width:min(34%,58px)}
+}
+@media(max-width:420px){
+ .stockCards button{flex-direction:column;text-align:center;gap:2px}
+ .stockCards img{width:63px}
+}

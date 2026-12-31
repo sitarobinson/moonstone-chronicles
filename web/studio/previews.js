@@ -1,12 +1,13 @@
+import {touchdown,liftoff,positionAt} from '../gameplay/patrol.js'
 import {completeWings} from '../gameplay/temples.js'
-import {chests,well,crates,tiles,tileHeight} from '../gameplay/sunstones.js'
+import {chests,crates,tiles,tileHeight} from '../gameplay/sunstones.js'
 import {seatSide,chairs} from '../gameplay/porch.js'
-import {restoreFurniture} from '../gameplay/furniture.js'
+import {layout,restoreFurniture} from '../gameplay/furniture.js'
 import {settleWorld} from '../gameplay/lane.js'
 import {MathUtils} from 'three'
 import {gate,entrance,temples} from '../gameplay/reaches.js'
 import {treeSide,orchardCycle,gardenCycle,shelfTime,shelfSize} from '../gameplay/neighbors.js'
-import {sites,lane,laneX,lotPoint,world,stairCorners} from '../gameplay/sites.js'
+import {sites,court,lane,laneX,lotPoint,world,stairCorners} from '../gameplay/sites.js'
 
 export function previewRegion(game,params){
  // Optional walk-up preview. Restart always returns to ordinary play.
@@ -25,7 +26,7 @@ export function previewRegion(game,params){
    game.setClock(Date.now())
    game.startCottage()
   }
-  if(params.has('furnished')||params.has('inventory'))game.home.owned.fill(true)
+  if(params.has('furnished')||params.has('inventory'))game.home.owned.fill(true,0,layout.length)
   if(params.has('furnished'))game.home.placed=restoreFurniture(game.home.owned)
   game.coins=25
  }
@@ -107,7 +108,16 @@ export function previewRegion(game,params){
    r.survey(game.pos)
    if(params.has('inside')){
     game.enterGate()
-    if(params.has('wing')){
+    if(params.has('duel')){
+     r.travel(game,preview,{temple:true,room:params.get('duel')==='2'?6:5})
+    }else if(params.has('boss')){
+     r.trial.lights.fill(true)
+     completeWings(r.trial)
+     for(const foe of r.trial.guards)foe.hp=0
+     const phase=Number(params.get('phase'))
+     if(phase===2||phase===3)r.boss.hp=r.boss.max*(4-phase)/3
+     r.travel(game,preview,{temple:true,room:2})
+    }else if(params.has('wing')){
      r.travel(game,preview,{temple:true,room:params.get('wing')==='2'?4:3})
      game.pos.z=6.4
     }else if(preview===3&&params.has('chimes')){
@@ -138,7 +148,19 @@ export function previewVillage(game,params,stage,hud){
  const meet=[...game.neighbors,...game.locals].find(person=>person.name.toLowerCase()===params.get('meet'))
  const shop=Number(params.get('shop'))-1
  const facade=shop===6?lane[0]:sites[shop]
- if(params.has('outside')&&facade&&!game.reaches.active){
+ if(params.get('dragon')==='landing'&&!game.reaches.active){
+  const lawn=positionAt(touchdown)
+  const x=lawn.x-6,z=lawn.z+3.4
+  game.t=touchdown-4
+  game.pos.set(x,game.groundAt(x,z),z)
+  game.yaw=.54
+  game.face=-game.yaw
+  game.pitch=.29
+  game.pet.set(x-1,game.groundAt(x-1,z),z)
+  game.roamAfter=liftoff
+  stage.frame(game,0)
+  hud()
+ }else if(params.has('outside')&&facade&&!game.reaches.active){
   const [x,z]=facade,side=Math.sign(x)
   game.pos.set(-side,game.groundAt(-side,z),z)
   game.pet.copy(game.pos)
@@ -149,14 +171,16 @@ export function previewVillage(game,params,stage,hud){
   stage.frame(game,0)
   hud()
  }else if(params.has('treasure')&&!game.reaches.active){
+  const treasure=params.get('treasure')
+  const target=['well','statue'].includes(treasure)?'obelisk':treasure
   const [x,z,yaw]=({
-   well:[chests[well].x-2.2,chests[well].z-.84,Math.PI/2],
+   obelisk:[court.x-1.86,court.z-1.08,Math.PI/2],
    deck:[tiles.x+2.76,tiles.z,-Math.PI/2],
    roof:[crates[0].x,crates[0].z+2.25,0]
-  })[params.get('treasure')]??[chests[0].x+1.48,chests[0].z+2.75,-.15]
-  const rooftop=params.get('treasure')==='deck'
+  })[target]??[chests[0].x+1.48,chests[0].z+2.75,-.15]
+  const rooftop=target==='deck'
   game.pos.set(x,rooftop?tileHeight(x,z):game.groundAt(x,z),z)
-  const side=params.get('treasure')==='well'?-1.45:1.45
+  const side=target==='obelisk'?1.18:1.45
   const a=x+side*Math.cos(yaw),b=z+side*Math.sin(yaw)
   if(rooftop)game.pet.set(laneX,game.groundAt(laneX,z),z)
   else game.pet.set(a,game.groundAt(a,b),b)
@@ -175,6 +199,7 @@ export function previewVillage(game,params,stage,hud){
   game.yaw=west?-.88:x?.2:Math.PI
   game.face=-game.yaw
   game.pitch=west?.58:x?.12:-.08
+  if(side==='tower')stage.holdView(game,.48)
   stage.frame(game,0)
   hud()
  }else if(!game.reaches.active&&(params.has('house')||shop===6||(shop<0&&!meet&&(params.has('home')||params.has('building'))))){

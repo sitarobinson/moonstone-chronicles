@@ -32,7 +32,6 @@ export const HealthBar=memo(function HealthBar({hp,coins,potions,sleeping,canDri
      aria-valuenow={value} aria-valuetext={value+' of '+maxHearts+' hearts'}>
      {Array.from({length:maxHearts},(_,i)=><Heart key={i} fill={MathUtils.clamp(value-i,0,1)}/>)}
     </div>}
-    <div className="bar"><div id="energy"/></div>
     <div id="supplies">
      <span id="coins">◉ {coins} coins</span>
      <button className="key" id="drink" hidden={sleeping||!potions} disabled={!canDrink}

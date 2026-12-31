@@ -1,18 +1,18 @@
-import {well} from '../web/gameplay/sunstones.js'
-import {gate,sanctuarySize,door,shrine} from '../web/gameplay/reaches.js'
+import {slideSeconds} from '../web/gameplay/sunstones.js'
+import {gate,sanctuarySize,door,shrine,boundary,trailheads,origin,landing,farBank,exit,entrance} from '../web/gameplay/reaches.js'
 import assert from 'node:assert/strict'
-import {Color,Group,Mesh,SphereGeometry,BoxGeometry,MeshBasicMaterial,InstancedMesh,PerspectiveCamera,Fog,Scene} from 'three'
+import {Box3,Color,Group,Mesh,SphereGeometry,BoxGeometry,MeshBasicMaterial,InstancedMesh,PerspectiveCamera,Fog,Scene} from 'three'
 import {sceneCache,sceneKey,releaseScene} from '../web/rendering/streaming.ts'
 import {batch} from '../web/rendering/batch.js'
 import {createFace} from '../web/characters/face.js'
 import {geometryBytes} from '../web/rendering/performance.ts'
 import {createIslands} from '../web/scenes/islands.js'
-import {Game,room,chests} from '../game.js'
+import {Game,room} from '../game.js'
 import {hero} from '../web/rigs/hero.js'
 import {previewRegion} from '../web/studio/previews.js'
 import {createStage} from '../web/scenes/stage.js'
 import {scene as world} from '../world.js'
-import {lotPoint} from '../web/gameplay/sites.js'
+import {clockSite,court,lotPoint} from '../web/gameplay/sites.js'
 import {chairs,seatSide} from '../web/gameplay/porch.js'
 import {timeZoneSite} from '../web/rendering/sky.js'
 
@@ -138,7 +138,7 @@ assert.notEqual(sceneKey({...crypt,room:1}),sceneKey(crypt))
  assert.equal(instances,1)
 }
 
-// Real terrain, trails, all twenty chambers and an immediate second visit.
+// Real terrain, trails, all twenty-eight chambers and an immediate second visit.
 // This counts model buffers. It does not simulate WebGL or estimate FPS.
 const scene=new Scene(),camera=new PerspectiveCamera(),game=new Game()
 scene.fog=new Fog(0xffffff,1,124)
@@ -173,6 +173,40 @@ function show(){
  assert.equal(scene.fog,haze,'Moving between the town, bridges and temples keeps the same fog shader')
  assert.ok(update.resources().length<=3)
  if(r.active)assert.ok(update.resources().some(land=>land.visible))
+}
+// Check the whole range, including the triangles between sampled vertices.
+{
+ const range=scene.getObjectByName('World mountains')
+ const p=range.geometry.attributes.position,index=range.geometry.index.array
+ const north=entrance.z-sanctuarySize.depth+trailheads.reduce((z,head)=>z+head.z-landing.z+farBank.z-exit.z,0)
+ let beyond=false
+ for(let j=0;j<index.length;j+=3){
+  const a=index[j],b=index[j+1],c=index[j+2]
+  const x=p.getX(a),z=p.getZ(a)
+  if(Math.abs(x)<1&&z<north)beyond=true
+  const side=boundary.side+10
+  assert.ok(Math.min(x,p.getX(b),p.getX(c))>side||Math.max(x,p.getX(b),p.getX(c))< -side||
+   Math.max(z,p.getZ(b),p.getZ(c))<north-10||Math.min(z,p.getZ(b),p.getZ(c))>boundary.south+10,
+   'Mountain slopes must clear the entire route from Sunvale through Cloudspire')
+ }
+ assert.ok(beyond,'Northern peaks beyond the Sky Temple')
+ // Changing the local origin at either end of a bridge must not move the peaks.
+ for(const head of trailheads){
+  game.pos.copy(head)
+  show()
+  for(let bank=0;bank<2;bank++){
+   if(bank)game.pos.copy(farBank)
+   const view=range.position.clone().sub(game.pos)
+   r.crossBank(game,true)
+   show()
+   assert.ok(range.visible&&range.position.clone().sub(game.pos).distanceTo(view)<1e-6)
+  }
+ }
+ assert.ok(Math.abs(range.position.x-origin)<boundary.side)
+ r.travel(game,0)
+ show()
+ assert.equal(range.position.length(),0)
+ console.log('Passed mountain clearance and alignment through every crossing')
 }
 function tour(){
  let peak=0
@@ -210,10 +244,11 @@ function tour(){
    peak=Math.max(peak,geometryBytes(scene,update.resources()))
   }
   r.travel(game,area,{temple:true})
-  for(let room=0;room<5;room++){
+  for(let room=0;room<7;room++){
    r.trial.room=room
    show()
    assert.ok(scene.getObjectByName('temple:'+area+':'+room)?.visible)
+   assert.ok(!scene.getObjectByName('World mountains').visible)
   }
  }
  r.travel(game,0)
@@ -258,6 +293,29 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
  assert.equal(room(walker.pet.x,walker.pet.z),-1)
  console.log('Passed shop camera and companion round trip after character preview')
 
+ // Orbit next to the tower and on both sides of the obelisk reveal.
+ // The tower stays solid even when it cuts away for the camera.
+ const byTower=new Game(undefined,stage.flowers,true)
+ const building=world.getObjectByName('Clocktower pennant').parent
+ const bell=world.getObjectByName('Sunvale bell')
+ const clockHand=world.getObjectByName('Hour hand')
+ byTower.pitch=.34
+ for(const [x,z] of [[0,clockSite.z-2.7],[2.73,clockSite.z-1],[4.25,court.z],[3.55,court.z+1.17]]){
+  assert.ok(!byTower.solid(x,z))
+  byTower.pos.set(x,byTower.groundAt(x,z),z)
+  for(let i=0;i<24;i++){
+   byTower.yaw=i*Math.PI/12
+   byTower.face=-byTower.yaw
+   stage.frame(byTower,1/30)
+   assert.ok(hero.visible&&stage.camera.position.distanceTo(byTower.pos)>5.5)
+   assert.equal(bell.visible,building.visible)
+   assert.equal(clockHand.parent.visible,building.visible)
+   if(!x&&i===0)assert.ok(!building.visible&&byTower.solid(clockSite.x,clockSite.z))
+   if(!x&&i===12)assert.ok(building.visible)
+  }
+ }
+ console.log('Passed tower cutaway, reappearance and orbit around the obelisk')
+
  // Keep the normal follow view across the forecourt and through the open arch.
  const temple=world.getObjectByName('Sunvale temple')
  for(const open of [false,true]){
@@ -282,6 +340,20 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
   stage.frame(visitor,0)
   assert.ok(temple.visible)
   assert.ok(visitor.solid(gate.x+2,gate.z))
+  const west=world.getObjectByName('West temple wall'),east=world.getObjectByName('East temple wall')
+  assert.equal(world.getObjectByName('Firefly Marsh gate').parent,west)
+  for(const side of [-1,1]){
+   visitor.pos.set(side*5.75,visitor.groundAt(side*5.75,gate.z+1.08),gate.z+1.08)
+   visitor.yaw=-side*Math.PI*.62
+   stage.frame(visitor,0)
+   assert.ok(hero.visible&&!temple.visible)
+   assert.equal(west.visible,side>0)
+   assert.equal(east.visible,side<0)
+   assert.ok(visitor.solid(visitor.pos.x,gate.z))
+   visitor.yaw=0
+   stage.frame(visitor,0)
+   assert.ok(temple.visible&&west.visible&&east.visible)
+  }
  }
  console.log('Passed locked and open Sunvale temple camera approaches')
 
@@ -335,7 +407,7 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
 
  const explorer=new Game(undefined,stage.flowers,true)
  previewRegion(explorer,new URLSearchParams('temple=1&inside&restored&day'))
- for(const [side,target] of [[0,1],[2,0],[1,3],[3,0],[3,4],[1,0]]){
+ for(const [side,target] of [[0,1],[2,0],[1,3],[0,5],[2,3],[3,0],[3,6],[0,4],[2,6],[1,0]]){
   explorer.reaches.crossDoor(explorer,side)
   assert.equal(explorer.reaches.chamber,target)
   for(const angle of [0,.88,Math.PI/2,Math.PI]){
@@ -421,24 +493,44 @@ console.log('Passed scene preloading, disposal, camera detail levels and repeate
  console.log('Passed both seated perspectives, full turns and restored walking view')
 
  const climber=new Game(undefined,[],true)
- const pool=world.getObjectByName('Well water')
- const beads=pool.parent.getObjectByName('Water droplets')
- const wellSite=chests[well]
- climber.pos.copy(wellSite)
- climber.pos.x-=2.2
- climber.pos.y=climber.groundAt(climber.pos.x,climber.pos.z)
+ const obelisk=world.getObjectByName('Sun obelisk')
+ const cover=world.getObjectByName('Stair cover')
+ const flag=world.getObjectByName('Clocktower pennant')
+ const cloth=flag.geometry.attributes.position
+ climber.pos.set(court.x-1,court.y,court.z)
  stage.frame(climber,0)
- assert.equal(beads.visible,false)
+ const initial=cloth.array.slice()
+ assert.equal(obelisk.position.x,court.plinth/2)
+ assert.ok(Math.abs(new Box3().setFromObject(obelisk,true).max.y-10.65)<.01,'Sun clears the uphill shops')
+ assert.equal(cover.visible,true)
  climber.interact()
- for(const seconds of [1,1.72,8,1.72]){
-  climber.t=climber.crankAt+seconds
+ for(const fraction of [.5,1,0,1]){
+  climber.t=climber.statueAt+slideSeconds*fraction
   stage.frame(climber,0)
-  assert.equal(beads.visible,seconds<7)
-  assert.ok(beads.count<=beads.instanceMatrix.count)
-  assert.ok(beads.instanceMatrix.array.every(Number.isFinite))
-  assert.equal(pool.material.userData.wake.value>0,seconds<2)
+  assert.equal(obelisk.position.x,court.plinth/2+court.length*fraction)
+  assert.equal(cover.visible,fraction<1)
+  if(cover.visible)assert.equal(cover.scale.x,1-fraction)
+  assert.ok(cloth.array.every(Number.isFinite))
+  for(let j=0;j<cloth.count;j++)if(initial[3*j]===0)
+   assert.deepEqual(cloth.array.slice(3*j,3*j+3),initial.slice(3*j,3*j+3))
+  if(fraction)assert.notEqual(cloth.array.at(-1),initial.at(-1))
+  else assert.deepEqual(cloth.array,initial)
  }
- console.log('Passed the well splash, drips, drying and rewind')
+ // Facing along each of the four controls must keep forward straight
+ // ahead throughout the descent and on the landing.
+ for(const offset of [0,1.5,3.5]){
+  climber.pos.x=court.x+offset
+  climber.pos.y=climber.groundAt(climber.pos.x,court.z)
+  for(let i=0;i<8;i++){
+   climber.yaw=i*Math.PI/4
+   climber.face=-climber.yaw
+   stage.frame(climber,0)
+   const direction=stage.camera.getWorldDirection(climber.pos.clone())
+   const alignment=direction.x*Math.sin(climber.yaw)-direction.z*Math.cos(climber.yaw)
+   assert.ok(alignment>.99999*Math.hypot(direction.x,direction.z))
+  }
+ }
+ console.log('Passed obelisk reveal, stair controls, anchored flag, wind and animation rewind')
  const crate=climber.crates[0]
  climber.pos.set(crate.x,crate.y,crate.z)
  for(const side of [-1,1]){

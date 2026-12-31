@@ -34,13 +34,17 @@ Pip, the baker, remembers Toto making a fuss over the crates behind the Weaver�
 
 Three matching wooden crates sit behind the shop. Toto settles down on the lane to watch as the traveler stacks two by the striped awning and sets the third beside them. From the single crate, the traveler can jump to the top of the stack and reach the awning. One last leap brings the red shingles within reach. A chest sits on the roof near the eaves.
 
-Bram, the grocer, has heard something rattling down the old well east of the bell tower. The traveler turns the crank. A second chest breaks the surface, water dripping from its brass fittings.
+A golden sun crowns the stone obelisk east of the bell tower. Two brass tracks run beneath its base. The traveler pushes the obelisk back, revealing six steps. Toto follows her down to a second chest between two lanterns.
 
 In the northwest grove, the ground levels out among the wildflowers. The third chest rests in the grass.
 
-At the north end of the shop lane, the doors of the Temple of Dawn swing open as the traveler collects the last Sunstone. Sparks lead the traveler across the gallery. In one wing a sunlit path runs from a star to a diamond. In the other, turning one wheel turns its neighbor. The traveler can explore the two wings and the gallery in any order. Each lights one gem above the stairs.
+At the north end of the shop lane, the doors of the Temple of Dawn swing open as the traveler collects the last Sunstone. Sparks lead the traveler across the gallery. A sunlit path runs from a star to a diamond. At the far end, Cinderpip darts past a golden hoop. The traveler waits for the sun to pass through it and pulls the lever.
 
-When all three gems shine, the gate lifts. Flick and Flare attack together. The last chamber belongs to Sunplume.
+In the other wing, Glimmer patrols a locked door. A Star Bomb splits a cracked rock and a brass key falls out. It fits the lock on the door. Beyond it, turning one wheel turns its neighbor. The traveler can explore the two wings and the gallery in any order. Each lights one gem above the stairs.
+
+When all three gems shine, the gate lifts. As soon as the traveler and Toto cross the threshold, the bars drop behind them. Flick and Flare attack together. The gate stays shut until both fall.
+
+The last chamber belongs to Sunplume. Twice during the fight, a shield flares to life. Each time it fades, Sunplume attacks faster.
 
 If the traveler loses the last heart here, the first thing they feel is a cold nose against their cheek. Toto nudges once, waits, then nudges again. Little gold sparks drift up as the traveler opens their eyes. They’re back at the entrance to the chamber. All three gems are still lit.
 
@@ -66,7 +70,7 @@ The little creatures from the forest have become dangerous. Mistwings drop bombs
 
 Lighting the flowers in that order opens the Lantern Crypt. The traveler and Toto have reached the very place where the Moonstone disappeared.
 
-Inside, each lamp changes the lights beside it. The traveler plays back the bells of the Moth Choir and uncovers matching pairs of symbols by moonlight. With the lamps burning together and both wings quiet, the way opens to Wickmask, who slips across the room after each hit. Beyond Wickmask waits Nightglass.
+Inside, each lamp changes the lights beside it. The traveler plays back the bells of the Moth Choir. A lost moth leaves its lantern and follows them to a pink flower, past Duskmask. Across the hall, Wickshade keeps watch over four moons. The traveler puts them in order from crescent to full and uncovers matching pairs of symbols by moonlight. With all three gems lit, the way opens to Wickmask, who slips across the room after each hit. Beyond Wickmask waits Nightglass.
 
 With the guardian defeated, the traveler can finally see the pedestal. It’s empty.
 
@@ -80,7 +84,7 @@ Rain falls through the canopy of Orchid Wilds. Splashers spray water across the 
 
 Outside, water is everywhere. Inside the temple, two orchids are dying of thirst.
 
-The traveler makes a trip to the fountain for each flower. Both bloom. In the side chambers, the traveler guides a stream into a dry basin and divides the orchard harvest evenly between two baskets. The way opens to Dewbell and then to Mossfang. When the battle is over, the last drops of rain play the third note. The western gate opens onto Frostwind Pass.
+The traveler makes a trip to the fountain for each flower. Both bloom. In the west wing, the traveler guides a stream into a dry basin. Dodging Thornbell, they trace a thorny vine back to its root and free a flower. In the east, frogs leap between lily pads under Rainbud’s watch. When only one remains, the door opens onto two baskets waiting for an equal share of the harvest. The way opens to Dewbell and then to Mossfang. When the battle is over, the last drops of rain play the third note. The western gate opens onto Frostwind Pass.
 
 Now the traveler knows the whole tune. Where could they play it loud enough for the Moonstone to answer?
 
@@ -94,7 +98,7 @@ Three notes come back from beyond the north doorway.
 
 > “Toto, listen! It’s singing back. The Moonstone’s here!”
 
-The traveler slides a crystal across the ice onto a golden star and waits for a lull in the wind to dash between the flags. Beyond the stairs, Rimeclad guards the way to the final chamber. Past Rimeclad, the Aurora Lynx stands between the traveler and the altar. When the Lynx falls, the familiar gold light appears on the floor.
+The traveler slides a crystal across the ice onto a golden star. Beyond it, Shardclad prowls between three spires. The traveler moves a tower of icy rings to the spire with a star. Across the hall, red and blue light meet in a crystal as Froststep circles. A door rises, and the traveler waits for a lull in the wind to dash between the flags. Beyond the stairs, Rimeclad guards the way to the final chamber. Past Rimeclad, the Aurora Lynx stands between the traveler and the altar. When the Lynx falls, the familiar gold light appears on the floor.
 
 This time, the gold light calls to the Moonstone. If the traveler accepts the journey back, the crescent lifts from the altar and flies to the traveler’s heart. Only then does the light carry the two friends away. The traveler can also stay and take the crescent from the altar by hand. Either way, the Moonstone is safe.
 
@@ -126,7 +130,7 @@ Rowan promises to start that evening. Mira offers to stitch the curtains. For to
 
 The Frostblade still hangs at the traveler’s hip on the walk back to the lodge. At seven the next morning, the cottage on the west lane is ready. The traveler hangs the sword and its scabbard side by side on the bare living-room wall.
 
-There’s furniture to pick out at Rowan’s shop, a bed of moonflowers to tend and a pair of rocking chairs on the porch. The neighbors have a few reasons for the traveler and Toto to take to the road again.
+Every morning at seven, Rowan puts four different pieces of furniture on display. There’s a bed of moonflowers to tend and a pair of rocking chairs on the porch. The neighbors have a few reasons for the traveler and Toto to take to the road again.
 
 Lio’s first favor takes them back to Gloamwood. This time, they can walk right up to one of the creatures that used to chase them and ask for a lantern seed.
 

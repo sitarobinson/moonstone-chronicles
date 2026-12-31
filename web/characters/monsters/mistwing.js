@@ -5,7 +5,7 @@ import {
 import {group,mesh} from '../../../world.js'
 import {createMistwingRig} from '../../rigs/mistwing.js'
 import {releaseTime,dropDelay,dropRadius} from '../../gameplay/reaches.js'
-import {oval,shine,roundedBody,sweep,plume,smile,storyEyes} from './monsterParts.js'
+import {oval,shine,roundedBody,sweep,plume,roamingFace} from './monsterParts.js'
 
 const violetCoat=roundedBody(false,true)
 const moonstone=new MeshBasicMaterial({color:0xb3ffe2})
@@ -83,7 +83,6 @@ export function mistwing(parent,bake){
   bake(paw)
   for(let j=0;j<2;j++)oval(skin,0xd8c7ec,s*(.233+j*.141),1.57-j*.063,.47,.029,.064,.026).rotation.z=s*.41
  }
- smile(skin,1.024,.694,.144)
  oval(skin,0x8983be,0,1.758,.164,.285,.16,.256)
  mesh(skin,new OctahedronGeometry(.101),moonstone,0,1.426,.661).scale.y=1.37
  bake(skin)
@@ -101,9 +100,9 @@ export function mistwing(parent,bake){
  const burst=oval(drop,new MeshBasicMaterial({color:0xffd77a,transparent:true,depthWrite:false}),0,.08,0,1,1,1)
  for(const m of [rim,pool])m.rotation.x=-Math.PI/2
  drop.traverse(m=>m.castShadow=m.receiveShadow=false)
- const expression=storyEyes(eyes)
+ const expression=roamingFace(eyes,1.024,.694,.144)
  root.userData.pose=(f,g)=>{
-  expression(f.mood)
+  expression(f)
   const t=g.t,phase=5*t+f.index*2.1,beat=Math.sin(phase*2.5)
   const age=f.drop?t-f.drop.at:-1
   const ease=(a,b)=>MathUtils.smoothstep(age,a,b)

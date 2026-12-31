@@ -119,22 +119,8 @@ function badge(p,x,y,z,r,reversed=false){
  oval(g,gold,0,0,-.365,.299,.299,.148)
  oval(g,aqua,0,0,-.423,.221,.221,.187)
 }
-function ears(drops,design,skin){
+function earrings(drops,design){
  for(const s of [-1,1]){
-  if(design.gender){
-   const ear=group(head,s*.363,-.114,-.05)
-   ear.rotation.z=-s*.38
-   const shell=oval(ear,skin,0,0,0,.073,.087,.057,true)
-   shell.material=porcelain
-   // Tint the inner curve on the skin itself, leaving a soft outer rim.
-   const {color,position}=shell.geometry.attributes
-   const blush=new Color(skin).multiply(new Color(0xf5ae95)),tone=new Color()
-   for(let i=0;i<position.count;i++){
-    const radius=(position.getY(i)-.06)**2+(position.getZ(i)+.19)**2
-    tone.fromBufferAttribute(color,i).lerp(blush,.84*Math.exp(-4.5*radius))
-    color.setXYZ(i,tone.r,tone.g,tone.b)
-   }
-  }else oval(head,design.skin?skin:0xee8861,s*.376,-.114,-.054,.072,.097,.06).rotation.z=-s*.44
   const stud=group(head,.394*s,-.16,-.082)
   drops.push(stud)
   if(design.gender)continue
@@ -431,24 +417,28 @@ function overskirt(s){
 // Short jackets end at the waistband of the trousers. The two long coats
 // open down the front so the knees and sword frog can move independently.
 function jacket(cut,skin){
+ // Fit the shirt, jacket and trim together without scaling the head or weapon.
+ const coat=group(body)
+ coat.scale.set(1.14,1,1.11)
  const sailor=cut===1,scout=cut===2,stars=cut===3,captain=cut===4
  const shirt=sailor||!cut?pearl:scout?0x61422e:ink
  const leather=0x6d3824
- loft(body,[[1.388,.135,.12,skin],[1.76,.134,.127,skin]])
- loft(body,[[.774,.284,.181,ink],[.835,.324,.206,ink],[.971,.321,.228,0x363344],
+ loft(coat,[[1.388,.135,.12,skin],[1.76,.134,.127,skin]])
+ loft(coat,[[.774,.284,.181,ink],[.835,.324,.206,ink],[.971,.321,.228,0x363344],
   [1.085,.27,.204,ink]],52)
- loft(body,[[.91,.31,.228,shadow],[1.05,.29,.235,shirt],[1.18,.287,.24,shirt],
-  [1.332,.31,.245,shirt],[1.435,.318,.246,shirt],[1.52,.268,.222,shirt],
+ loft(coat,[[.91,.31,.228,shadow],[1.05,.31,.235,shirt],[1.18,.328,.24,shirt],
+  [1.332,.362,.245,shirt],[1.435,.343,.239,shirt],[1.52,.245,.201,shirt],
   [1.555,.137,.132,silk]],64)
  // Sew both lapels and the coat tails from a continuous curved panel.
  const rows=22,cols=80,xyz=[],rgb=[],index=[]
  for(let i=0;i<=rows;i++){
   const t=i/rows
-  const w=[.232,.329,.321,.303,.338],d=[.197,.259,.262,.247,.259]
+  const w=[.258,.388,.356,.319,.338],d=[.218,.259,.262,.247,.259]
   const p=Math.min(3,t*4|0),u=t*4-p
-  const spread=stars?.177:captain?.124:scout?.056:.011
-  const width=MathUtils.lerp(w[p],w[p+1],u)+spread*t**5
-  const depth=MathUtils.lerp(d[p],d[p+1],u)+spread*t**5
+  const spread=stars?.109:captain?.082:scout?.034:.011
+  const taper=p===0?1-(1-u)**2:u
+  const width=MathUtils.lerp(w[p],w[p+1],taper)
+  const depth=MathUtils.lerp(d[p],d[p+1],taper)
   for(let j=0;j<=cols;j++){
    const f=j/cols,edge=Math.min(j,cols-j)
    const back=sin(pi*f)
@@ -457,7 +447,9 @@ function jacket(cut,skin){
    const fall=stars?.485:captain?.304:scout?.105:.037
    const y=1.521-.627*t-fall*t**5*(.39+.61*back)
    const fold=cos(angle*12)*t**4
-   xyz.push((width+.012*fold)*sin(angle),y,-(depth+.012*fold)*cos(angle))
+   // Keep even the longest tails tucked in until they clear the belt.
+   const flare=.012*fold+spread*t**5*MathUtils.smoothstep(.98-y,0,.15)
+   xyz.push((width+flare)*sin(angle),y,-(depth+flare)*cos(angle))
    const trim=edge===0||i===rows||i===rows-2&&stars
    const color=trim?gold:edge===1&&sailor?pearl:stars||captain?ink:violet
    rgb.push(...new Color(color).multiplyScalar(.89+.1*cos(angle*4)+.12*fold))
@@ -467,51 +459,51 @@ function jacket(cut,skin){
    }
   }
  }
- painted(body,xyz,index,rgb)
- loft(body,[[.955,.347,.277,brass],[.966,.347,.278,shine],[.977,.347,.276,leather],
+ painted(coat,xyz,index,rgb)
+ loft(coat,[[.955,.347,.277,brass],[.966,.347,.278,shine],[.977,.347,.276,leather],
   [1.039,.335,.27,leather],[1.051,.335,.27,gold],[1.061,.319,.26,brass]],56)
- badge(body,0,1.006,-.279,.065)
+ badge(coat,0,1.006,-.279,.065)
  if(scout){
   // Hood, cross-body satchel and clasp.
-  oval(body,violet,0,1.332,.268,.32,.261,.183,true)
-  sweep(body,[[-.229,1.482,-.167],[-.132,1.341,-.25],[.071,1.157,-.27],[.213,1.03,-.207]],.048,leather)
-  const bag=group(body,-.283,.923,-.176)
+  oval(coat,violet,0,1.332,.268,.32,.261,.183,true)
+  sweep(coat,[[-.229,1.482,-.167],[-.132,1.341,-.25],[.071,1.157,-.27],[.213,1.03,-.207]],.048,leather)
+  const bag=group(coat,-.283,.923,-.176)
   bag.rotation.y=.831
   oval(bag,leather,0,0,0,.14,.131,.076)
   oval(bag,0xb36d38,0,.048,-.045,.147,.082,.06)
   oval(bag,shine,0,.014,-.106,.024)
   for(let j=0;j<3;j++){
-   const fold=mesh(body,new TorusGeometry(.257-j*.027,.067,14,48),j===0?ink:purple,0,1.4+j*.056,0)
+   const fold=mesh(coat,new TorusGeometry(.257-j*.027,.067,14,48),j===0?ink:purple,0,1.4+j*.056,0)
    fold.rotation.set(pi/2,.21*cos(3*j),0)
   }
-  badge(body,-.137,1.388,-.282,.066)
+  badge(coat,-.137,1.388,-.282,.066)
  }else if(sailor){
   for(const s of [-1,1]){
-   sweep(body,[[.224*s,1.515,-.126],[.185*s,1.404,-.233],[.076*s,1.315,-.261],[0,1.27,-.27]],t=>.069-.033*t,violet)
-   sweep(body,[[.223*s,1.473,-.191],[.179*s,1.399,-.294],[.085*s,1.322,-.309],[0,1.272,-.307]],.009,pearl)
-   oval(body,0xb73829,.04*s,1.197,-.278,.034,.099,.017).rotation.z=.36*s
+   sweep(coat,[[.224*s,1.515,-.126],[.185*s,1.404,-.233],[.076*s,1.315,-.261],[0,1.27,-.27]],t=>.069-.033*t,violet)
+   sweep(coat,[[.223*s,1.473,-.191],[.179*s,1.399,-.294],[.085*s,1.322,-.309],[0,1.272,-.307]],.009,pearl)
+   oval(coat,0xb73829,.04*s,1.197,-.278,.034,.099,.017).rotation.z=.36*s
   }
-  oval(body,0xe45138,0,1.277,-.297,.059,.049,.048)
+  oval(coat,0xe45138,0,1.277,-.297,.059,.049,.048)
  }else{
-  loft(body,[[1.423,.24,.207,ink],[1.493,.236,.224,purple],[1.539,.184,.176,gold],[1.566,.176,.164,shine]],56)
+  loft(coat,[[1.423,.24,.207,ink],[1.493,.236,.197,purple],[1.539,.184,.176,gold],[1.566,.176,.164,shine]],56)
   for(const s of [-1,1]){
    if(captain){
     for(let j=0;j<3;j++){
      const y=1.368-j*.104
-     sweep(body,[[s*.17,y,-.24],[.085*s,y-.027,-.269],[0,y-.028,-.27]],.012,gold)
-     oval(body,shine,.17*s,y,-.244,.024)
+     sweep(coat,[[s*.17,y,-.24],[.085*s,y-.027,-.269],[0,y-.028,-.27]],.012,gold)
+     oval(coat,shine,.17*s,y,-.244,.024)
     }
    }else if(stars){
     for(let j=0;j<4;j++){
      const y=1.39-.086*j
-     orb(body,j%2?pearl:shine,s*(.152-.021*j),y,-.241,.021,.039,.013)
+     orb(coat,j%2?pearl:shine,s*(.152-.021*j),y,-.241,.021,.039,.013)
     }
    }else{
-    sweep(body,[[.201*s,1.501,-.156],[.141*s,1.435,-.233],[.073*s,1.319,-.265]],t=>.043-.036*t,cream)
-    for(let j=0;j<3;j++)oval(body,shine,.084*s,1.276-.072*j,-.255,.017)
+    sweep(coat,[[.201*s,1.501,-.156],[.141*s,1.435,-.233],[.073*s,1.319,-.265]],t=>.043-.036*t,cream)
+    for(let j=0;j<3;j++)oval(coat,shine,.084*s,1.276-.072*j,-.255,.017)
    }
   }
-  badge(body,0,1.429,-.269,stars?.077:.053)
+  badge(coat,0,1.429,-.269,stars?.077:.053)
  }
 }
 
@@ -777,16 +769,25 @@ export function receivingHands(parent,style){
   return hand
  })
 }
-function makeArm(arm,s,skin,style){
+function makeArm(arm,s,skin,style,male){
  const shade=new Color(skin).multiply(new Color(0xe8b698))
- const elbow=group(arm,0,-.395,0)
- loft(arm,[[-.396,.089,.089,skin],[-.342,.095,.095,skin],[-.292,.097,.097,shade],
+ // Scale only the geometry. The elbow and wrist pivots also define the
+ // reach used by the two-handed sword and journal poses.
+ const length=male?1.08:1
+ const elbow=group(arm,0,-.395*length,0)
+ const upper=male?group(arm):arm,lower=male?group(elbow):elbow
+ if(male){
+  upper.scale.set(1.22,length,1.22)
+  lower.scale.set(1.18,length,1.18)
+ }
+ loft(upper,[[-.396,.089,.089,skin],[-.342,.095,.095,skin],[-.292,.097,.097,shade],
   [-.236,.099,.099,shade]]).material=porcelain
- oval(elbow,skin,0,0,0,.09).material=porcelain
- loft(elbow,[[-.163,.078,.078,shade],[-.102,.09,.09,skin],[0,.089,.089,skin]]).material=porcelain
- gauntlet(elbow,[0,-.112,0],[0,-.329,0],style)
+ oval(lower,skin,0,0,0,.09).material=porcelain
+ loft(lower,[[-.163,.078,.078,shade],[-.102,.09,.09,skin],[0,.089,.089,skin]]).material=porcelain
+ gauntlet(lower,[0,-.112,0],[0,-.329,0],style)
  const hand=modelHand(elbow,s,gloveTones[style])
- hand.position.y=-.38
+ hand.position.y=-.38*length
+ if(male)hand.scale.setScalar(1.07)
  hand.name=s>0?'Right glove':'Left glove'
  return {elbow,hand}
 }
@@ -866,10 +867,11 @@ export function frostblade(parent){
  return {sheath,wand}
 }
 function limbs(design,skin){
- const prop=regalia(),gloves=[]
+ const prop=regalia(),gloves=[],male=!!design.gender
  for(const [i,s] of [[0,-1],[1,1]]){
-  const leg=legs[i],arm=arms[i]
-  if(design.gender||design.cut===2){
+  const arm=arms[i],leg=male?group(legs[i]):legs[i]
+  if(male)leg.scale.x=1.19
+  if(male||design.cut===2){
    loft(leg,[[-.618,.098,.115,onyx],[-.519,.122,.13,ink],[-.455,.134,.147,0x403655],
     [-.277,.136,.154,ink],[-.127,.153,.166,0x3e3253],[.064,.16,.175,ink]],48)
   }else loft(leg,[[-.651,.089,.081,ink],[-.581,.096,.101,ink],[-.492,.094,.1,pearl],[-.281,.106,.12,silk],[-.16,.122,.131,shadow],[0,.134,.134,ink]])
@@ -883,8 +885,17 @@ function limbs(design,skin){
   sweep(leg,[[-.097,-.682,-.058],[0,-.713,-.155],[.097,-.682,-.058]],.011,gold)
   orb(leg,gold,0,-.695,-.155,.032,.041,.019)
   const sleeve=group(arm)
-  sleeve.rotation.z=-.303*s
-  if(design.gender||design.cut===2||design.cut===4){
+  if(!male)sleeve.rotation.z=-.303*s
+  if(male){
+   // Sweep the top of the sleeve inward under the sloped jacket shoulder.
+   const dark=design.cut>=2,captain=design.cut===4
+   loft(sleeve,[[-.338,.119,.122,brass],[-.328,.138,.14,gold],[-.31,.139,.142,shine],
+    [-.304,.138,.142,dark?ink:silk],[-.178,.151,.161,dark?violet:pearl],
+    [-.169,.156,.165,brass],[-.15,.16,.17,gold],[-.138,.16,.17,dark?ink:cream],
+    [-.067,.163,.175,dark?violet:pearl,-.006*s],[-.012,.151,.163,dark?violet:pearl,-.016*s],
+    [.033,.122,.132,captain?gold:dark?violet:pearl,-.043*s],
+    [.077,.07,.086,captain?brass:dark?ink:silk,-.067*s],[.094,.001,.001,shadow,-.092*s]],56)
+  }else if(design.cut===2||design.cut===4){
    const guard=design.cut===4
    loft(sleeve,[[-.316,.098,.101,brass,.093*s],[-.301,.111,.112,gold,.093*s],
     [-.28,.117,.123,guard?ink:cream,.091*s],[-.169,.147,.143,guard?violet:silk,.07*s],
@@ -897,9 +908,9 @@ function limbs(design,skin){
    v.x+=f*sin(a);v.z+=f*cos(a)
    c.multiplyScalar(.939+3.72*f)
   })
-  gloves.push(makeArm(arm,s,skin,design.glove))
+  gloves.push(makeArm(arm,s,skin,design.glove,male))
  }
- return {gloves,prop}
+ return {gloves,prop,male}
 }
 // Scatter locks over a sphere, then blend the overlapping rounds into
 // one coat. Working in 3D keeps the curls continuous across the seam.
@@ -1137,13 +1148,15 @@ export function dressHeroes(design){
  head.add(ponytail)
  companionBody.add(muzzle,wag)
  head.position.set(0,2.046,0)
+ const shoulder=design.gender?.405:.324,hip=design.gender?.196:.162
  for(let i=0;i<2;i++){
-  arms[i].position.set(i?.324:-.324,1.406,0)
-  legs[i].position.set(i?.162:-.162,.86,0)
+  const side=i?1:-1
+  arms[i].position.set(side*shoulder,1.406,0)
+  legs[i].position.set(side*hip,.86,0)
  }
  const ringlets=[],drops=[]
  const skin=design.skin?pigment(design,'skin'):0xffe1c8
- ears(drops,design,skin)
+ earrings(drops,design)
  const waves=curls(ringlets,design)
  if(design.gender)jacket(design.cut,skin)
  else if(design.cut)costume(design.cut,skin)

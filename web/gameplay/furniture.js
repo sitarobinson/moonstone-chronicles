@@ -1,17 +1,7 @@
 import {lane,ranchWidth,ranchDepth} from './sites.js'
 
-export const furniture=[
- {name:'Cloud armchair',price:4},
- {name:'Maple bookcase',price:6},
- {name:'Star quilt bed',price:8},
- {name:'Clover tea table',price:5},
- {name:'Velvet sofa',price:7},
- {name:'Country kitchen',price:10},
- {name:'Breakfast table & chairs',price:6},
- {name:'Bath suite',price:8},
- {name:'Laundry set',price:6},
- {name:'Writing desk & stool',price:5}
-]
+import {furniture} from './stock.js'
+export {furniture} from './stock.js'
 
 // Wall and furnishing footprints in local metres, also used to build the rooms.
 // The rear doors lead to a bedroom, bathroom, laundry and second bedroom or study.
@@ -36,7 +26,8 @@ export function cottagePoint({x,z}){
  const [a,b]=lane[1]
  return [b-z,x-a]
 }
-export function suggestedSpot(id){
+export function suggestedSpot(item){
+ const id=furniture[item].type
  const [u,v]=layout[id]
  // Fit the adjacent headboard and bookcase between the two bedroom walls.
  return {u:id===1?-4:id===2?-6.05:u,v:id===1?-4.45:id===8?-4.25:v,turn:0}
@@ -44,8 +35,8 @@ export function suggestedSpot(id){
 
 // Clockwise quarter turns, including the sink and toilet relative to the bath.
 export function footprint(id,{u,v,turn}){
- const base=layout[id]
- const pieces=id===7?[base,...bathFixtures]:[base]
+ const type=furniture[id].type,base=layout[type]
+ const pieces=type===7?[base,...bathFixtures]:[base]
  return pieces.map(([x,z,w,d])=>{
   let a=x-base[0],b=z-base[1]
   for(let i=0;i<turn;i++)[a,b]=[-b,a]
@@ -90,7 +81,7 @@ function reachable(boxes,player){
 }
 
 export function placementIssue(placed,id,pose,player,pet){
- if(!layout[id]||!pose||!Number.isFinite(pose.u)||!Number.isFinite(pose.v)||
+ if(!furniture[id]||!pose||!Number.isFinite(pose.u)||!Number.isFinite(pose.v)||
   !Number.isInteger(pose.turn)||pose.turn<0||pose.turn>3)return 'Choose a spot inside the cottage'
  const boxes=footprint(id,pose)
  const others=placed.flatMap((item,i)=>item&&i!==id?item.boxes:[])
@@ -128,10 +119,10 @@ export function arrangeFurniture(game,id,pose){
  if(!moved||game.laneRoom!==1||!Number.isInteger(id)||!owned[id])return false
  if(pose===null){
   if(!placed[id])return false
-  placed[id]=null
+  game.home.placed=placed.with(id,null)
  }else{
   if(placementIssue(placed,id,pose,cottagePoint(game.pos),cottagePoint(game.pet)))return false
-  placed[id]=placement(id,pose)
+  game.home.placed=placed.with(id,placement(id,pose))
  }
  return true
 }

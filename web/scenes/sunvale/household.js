@@ -1,5 +1,6 @@
 import {box,cyl,group,orb,limb,pi} from '../../../world.js'
-import {layout,kitBed,bathFixtures} from '../../gameplay/lane.js'
+import {joinery} from './joinery.js'
+import {layout,kitBed,bathFixtures,furniture} from '../../gameplay/lane.js'
 import {bevel,ring,bouquet,vessel,books,table,painting,furnishing} from './homes.js'
 
 const oak=0x914e32,pine=0xc57946,dark=0x542e2c,cream=0xfff1cd,gold=0xf8b752,
@@ -12,7 +13,9 @@ function cushion(...args){
  return pad
 }
 
-function sofa(g,c){
+const classic={oak,dark,pine}
+function sofa(g,c,finish){
+ const {dark}=finish??classic
  g.rotation.y=pi/2
  for(const s of [-1,1]){
   for(const t of [-1,1])cyl(g,dark,1.31*s,.19,t*.47,.073,.053,.38)
@@ -20,7 +23,9 @@ function sofa(g,c){
   cushion(g,c,s*.63,1.07,-.483,1.254,1.16,.386,.19)
   for(const t of [-1,1])orb(g,gold,s*.63+.265*t,1.24,-.29,.039)
   cushion(g,cream,s*.614,.611,.119,1.227,.294,1.051,.11)
-  cushion(g,0xe89654,s*.934,1.043,-.101,.584,.568,.25,.115).rotation.z=.29*s
+  cushion(g,finish?.tint??0xe89654,s*.934,1.043,-.101,.584,.568,.25,.115).rotation.z=.29*s
+  if(finish)finish.crown(group(g,s*.628,0,0),1.23,1.61,-.486)
+  finish?.inlay(g,s*.934,1.043,.032,.199)
  }
  bevel(g,dark,0,.38,0,3.09,.246,1.231)
 }
@@ -35,19 +40,21 @@ function tap(g,x,y,z){
  }
 }
 
-function kitchen(g,c){
+function kitchen(g,c,finish){
+ const {dark,oak}=finish??classic
  g.rotation.y=-pi/2
  // Keep the counter at working height and fit the whole set on a short wall.
  const length=layout[5][3]-.05
  bevel(g,dark,0,.49,0,length-.06,.96,.98)
  bevel(g,cream,0,.992,0,length,.113,1.12)
  for(let j=0;j<6;j++)for(let k=0;k<3;k++){
-  box(g,(j+k)%2?0xd9e5cb:enamel,(j-2.5)*.396,1.2+k*.326,-.496,.386,.316,.083).userData.plaster=true
+  box(g,(j+k)%2?(finish?.tint??0xd9e5cb):enamel,(j-2.5)*.396,1.2+k*.326,-.496,.386,.316,.083).userData.plaster=true
  }
  for(const s of [-1,1]){
   const x=.54+s*.298
   bevel(g,c,x,.521,.48,.587,.899,.112)
-  bevel(g,cream,x,.515,.537,.471,.716,.035)
+  bevel(g,finish?.oak??cream,x,.515,.537,.471,.716,.035)
+  finish?.inlay(g,x,.484,.564,.168)
   orb(g,gold,.54+s*.103,.762,.554,.043)
  }
  bevel(g,iron,-.635,.515,.48,1.055,.916,.112)
@@ -77,8 +84,9 @@ function kitchen(g,c){
  vessel(g,-.444,2.121,-.266,c,.656)
 }
 
-function dining(g,c){
- table(g,0,0,1.857,1.53)
+function dining(g,c,finish){
+ const {oak,pine}=finish??classic
+ table(g,0,0,1.857,1.53,finish)
  box(g,c,0,.953,0,.462,.018,1.543)
  bouquet(g,0,.961,0,0xd86155)
  for(const s of [-1,1]){
@@ -91,7 +99,11 @@ function dining(g,c){
   }
   bevel(chair,pine,0,.551,0,.79,.127,.736)
   cushion(chair,c,0,.638,0,.707,.125,.675,.057)
-  for(const y of [1,1.322])bevel(chair,oak,0,y,.309,.707,.198,.093)
+  if(finish){
+   bevel(chair,c,0,1.153,.309,.682,.484,.096)
+   finish.crown(chair,.61,1.4,.31)
+   finish.inlay(chair,0,1.156,.366,.173)
+  }else for(const y of [1,1.322])bevel(chair,oak,0,y,.309,.707,.198,.093)
   cyl(g,enamel,0,.989,.453*s,.24,.174,.043,20)
   cyl(g,pine,0,1.02,.453*s,.2,.2,.021,20)
   cyl(g,c,.424*s,1.06,.497*s,.116,.086,.219,14)
@@ -104,17 +116,21 @@ function ceramic(...args){
  return part
 }
 
-function bathroom(g,c){
+function bathroom(g,c,finish){
  // Tiled alcove and towel rail along the back wall.
  for(let row=0;row<5;row++)for(let k=-2;k<=2;k++)
-  ceramic(g,row===3?c:(row+k)%2?0xc4dbd4:enamel,k*.53,.816+row*.362,-.699,.522,.354,.055,.019)
+  ceramic(g,row===3?c:(row+k)%2?(finish?.tint??0xc4dbd4):enamel,k*.53,.816+row*.362,-.699,.522,.354,.055,.019)
  for(const s of [-1,1])limb(g,gold,[s*.744,2.373,-.68],[s*.744,2.373,-.522],.038)
  limb(g,gold,[-.797,2.373,-.522],[.797,2.373,-.522],.038)
  for(const s of [-1,1]){
   cushion(g,s<0?c:cream,s*.321,1.992,-.512,.561,.848,.094)
   cushion(g,s<0?cream:c,s*.321,1.682,-.457,.554,.048,.018)
  }
- ceramic(g,enamel,0,.484,0,2.292,.794,1.158,.217)
+ ceramic(g,finish?.paint??enamel,0,.484,0,2.292,.794,1.158,.217)
+ if(finish){
+  for(const x of [-.564,0,.564])finish.inlay(g,x,.48,.588,.176)
+  finish.crown(g,2.53,2.451,-.678)
+ }
  ceramic(g,cream,0,.846,0,2.39,.186,1.253,.092)
  ceramic(g,water,0,.935,0,2.088,.031,.965,.015).userData.water=true
  tap(g,0,.93,-.503)
@@ -136,8 +152,10 @@ function bathroom(g,c){
  box(wc,gold,-.156,.974,-.156,.138,.057,.05)
 }
 
-function laundry(g,c){
- ceramic(g,enamel,-.56,.702,0,1.149,1.394,1.05,.084)
+function laundry(g,c,finish){
+ const {oak,pine}=finish??classic
+ finish?.inlay(g,.65,.457,.524,.201)
+ ceramic(g,finish?.tint??enamel,-.56,.702,0,1.149,1.394,1.05,.084)
  ceramic(g,c,-.56,1.177,.532,1.06,.296,.065)
  for(let j=0;j<3;j++)cyl(g,j?cream:gold,-.921+j*.318,1.179,.589,.073,.073,.083,12).rotation.x=pi/2
  cyl(g,0x344d64,-.56,.583,.54,.382,.382,.052,26).rotation.x=pi/2
@@ -153,8 +171,15 @@ function laundry(g,c){
  for(const s of [-1,1])cushion(g,s>0?cream:c,.676+s*.197,1.659,-.141,.363,.962,.095)
 }
 
-function desk(g,c){
- table(g,0,-.323,1.78,.985)
+function desk(g,c,finish){
+ const {oak}=finish??classic
+ table(g,0,-.323,1.78,.985,finish)
+ if(finish){
+  bevel(g,c,0,.601,.038,1.229,.29,.252)
+  for(const s of [-1,1])orb(g,gold,s*.426,.605,.181,.052)
+  finish.inlay(g,0,.612,.179,.113)
+  finish.inlay(g,0,.638,.43,.222,true)
+ }
  books(g,-.872,.952,-.519)
  for(let j=0;j<3;j++)box(g,cream,.184,.957+.015*j,-.208,.657,.011,.512).rotation.y=.13*j
  cyl(g,oak,.602,.995,-.487,.157,.16,.081)
@@ -165,10 +190,12 @@ function desk(g,c){
 }
 
 const sets=[sofa,kitchen,dining,bathroom,laundry,desk]
-export function placeFurniture(g,j,i,spot=layout[j]){
- const c=accent[i]
- if(j<4)return furnishing(g,j,spot,c)
- sets[j-4](group(g,spot[0],0,spot[1]),c)
+export function placeFurniture(g,id,i,spot=layout[furniture[id].type]){
+ const piece=furniture[id],j=piece.type
+ const finish=piece.style?joinery(piece):null
+ const c=finish?.paint??accent[i]
+ if(j<4)return furnishing(g,j,spot,c,finish)
+ sets[j-4](group(g,spot[0],0,spot[1]),c,finish)
 }
 
 // The top-down editor and the cottage share the same local pivots.

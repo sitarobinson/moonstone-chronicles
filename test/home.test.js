@@ -250,13 +250,15 @@ console.log('Passed friendly wildlife, first return, voiced map exchange and fea
  g.keys.clear()
  const rowan=g.locals[0]
  assert.equal(g.neighbor,rowan)
- assert.equal(g.buyFurniture(0),false)
+ const item=g.stock[0]
+ g.coins=12
+ assert.equal(g.buyFurniture(item),false)
  assert.match(conversation(g,rowan)[1],/Moonstone/)
  settleWorld(g)
  tick(g,2)
- assert.ok(g.buyFurniture(0))
- assert.equal(g.buyFurniture(0),false)
- assert.equal(g.coins,6-furniture[0].price)
+ assert.ok(g.buyFurniture(item))
+ assert.equal(g.buyFurniture(item),false)
+ assert.equal(g.coins,12-furniture[item].price)
  g.setClock(hour(22))
  assert.equal(g.neighbor,null)
  g.keys.add('s')
@@ -290,7 +292,7 @@ console.log('Passed friendly wildlife, first return, voiced map exchange and fea
  const next=new Game()
  assert.ok(loadHome(next,{getItem:storage.get.bind(storage)}))
  assert.equal(next.home.completed,favors.length)
- assert.ok(next.reaches.won&&next.home.moved&&next.home.owned[0])
+ assert.ok(next.reaches.won&&next.home.moved&&next.home.owned[item])
  assert.ok(next.home.planted<=35.01)
  next.t+=36
  stand(next,garden.x+1.4,garden.z)

@@ -156,7 +156,7 @@ export function settleWorld(g){
 }
 export function restoreHome(g,s){
  if(!s||!Number.isSafeInteger(s.completed)||s.completed<0||
-  !Array.isArray(s.owned)||![4,furniture.length].includes(s.owned.length)||!Number.isFinite(s.planted))return false
+  !Array.isArray(s.owned)||![4,layout.length,furniture.length].includes(s.owned.length)||!Number.isFinite(s.planted))return false
  const readyAt=Number.isSafeInteger(s.readyAt)&&s.readyAt>0?s.readyAt:0
  g.home={moved:!readyAt,readyAt,completed:s.completed,gift:!!s.gift,
   owned:furniture.map((_,i)=>!!s.owned[i]),planted:s.planted}

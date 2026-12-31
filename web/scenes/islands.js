@@ -1,3 +1,4 @@
+import {challengeRoom,doorLock} from './challengeRoom.js'
 import {puzzleRoom,sealCrest} from './puzzleRoom.js'
 import {pool,droplets,dropMaterial} from '../rendering/water.js'
 import {
@@ -10,6 +11,7 @@ import {group,box,orb,cyl,mesh,limb,sharedPrimitives} from '../../world.js'
 import {crossings,bankRadius,deckWidth,seedBeds,growingBridge} from '../gameplay/crossings.js'
 import {basin,forest,shores,lagoon,lilyPad,bromeliad,passRidges,undergrowth,ridge,mushroom,flower,crystal} from './wilderness.js'
 import {height} from '../gameplay/sites.js'
+import {mountainRange} from './sunvale/valley.js'
 import {borders} from '../rendering/trailCamera.js'
 import {hiddenStar,createCoins} from './treasures.js'
 import {stairs,buildChamber,grille} from './dungeon.js'
@@ -18,7 +20,7 @@ import {paint,bake,lamp,moon,fire,star} from './materials.js'
 import {moonstone} from './moonstone.js'
 import {createMonsters} from './encounters.js'
 import {trailGate} from './trailGate.js'
-import {origin,joinDistance,gate,trailOffsets,trailheads,boundary,sanctuarySize,blooms,altar,shrine,islands,summit,beacons,keeps,entrance,innerGate,stations} from '../gameplay/reaches.js'
+import {origin,joinDistance,gate,trailOffsets,trailheads,boundary,sanctuarySize,blooms,altar,shrine,islands,summit,beacons,keeps,entrance,innerGate,door,stations} from '../gameplay/reaches.js'
 
 const {PI,cos,sin}=Math
 const gold=0xffc45a,night=0x242043,stone=0x485884,ivory=0xffefc3
@@ -27,7 +29,9 @@ function ring(p,c,x,y,z,r,w){
  return mesh(p,new TorusGeometry(r,w,8,48),c,x,y,z)
 }
 function villageWall(scene){
- const wall=group(scene)
+ const wall=group(scene),west=group(scene),east=group(scene)
+ west.name='West temple wall'
+ east.name='East temple wall'
  wall.name='Sunvale perimeter'
  const {side,north,south,depth}=boundary
  // The full temple front closes the boundary between its corner columns.
@@ -35,7 +39,7 @@ function villageWall(scene){
  const halfTemple=sanctuarySize.width/2
  const shades=[0x516485,0x617599,0x66799b,0x495c80]
  // Short courses step up the hillside. Overlap the footings on steep ground.
- function run(x,z,endX,endZ){
+ function run(wall,x,z,endX,endZ){
   const n=Math.ceil(Math.hypot(endX-x,endZ-z)/1.45)
   const dx=(endX-x)/n,dz=(endZ-z)/n
   for(let i=0;i<n;i++){
@@ -56,8 +60,8 @@ function villageWall(scene){
   }
  }
  for(const s of [-1,1]){
-  run(s<0?trailheads[0].x-2:gate.x+halfTemple,north,side*s,north)
-  run(side*s,north,side*s,south)
+  run(s<0?west:east,s<0?trailheads[0].x-2:gate.x+halfTemple,north,side*s,north)
+  run(wall,side*s,north,side*s,south)
   for(const z of [north,south]){
    const x=side*s,y=height(x,z)
    cyl(wall,stone,x,y+1.1,z,1.12,1.27,4.8,12)
@@ -66,9 +70,13 @@ function villageWall(scene){
    orb(wall,star,x,y+5.4,z,.16)
   }
  }
- run(trailheads[0].x+2,north,gate.x-halfTemple,north)
- run(-side,south,side,south)
+ run(west,trailheads[0].x+2,north,gate.x-halfTemple,north)
+ run(wall,-side,south,side,south)
+ // Batch the north wall separately on each side of the temple. The
+ // camera can pass behind a corner while the party hugs the facade.
  bake(wall)
+ wall.add(bake(west),bake(east))
+ return {west,east}
 }
 
 // The doorway sits on the movement boundary. The nave extends north behind it.
@@ -335,7 +343,8 @@ function* garden(p,i,time,puppy,patrolCenters){
  yield
  yield* forest([g,shortcut],i,moon,bake)
  const trees=[...g.userData.trees,...shortcut.userData.trees]
- return {...sanctuary(p,i,0,mountain?14:0,entrance.z),shortcut,trees,openGate:trailGate(p,i)}
+ const crossing=group(p)
+ return {...sanctuary(p,i,0,mountain?14:0,entrance.z),shortcut,trees,crossing,openGate:trailGate(crossing,i)}
 }
 
 function fountain(p,time,x,z){
@@ -418,9 +427,12 @@ function* temple(p,i,chamber,time){
  }
  p.add(...walls)
  p.userData.walls=walls
- if(chamber<2)p.userData.bars=bake(grille(walls[0],i,innerGate.z))
+ // Recess the grilles behind the masonry so the arch masks them as they lift.
+ if(chamber<2||chamber===3||chamber===6)p.userData.bars=bake(grille(walls[0],i,innerGate.z-.87))
+ if(chamber===6&&i===0)p.userData.lock=doorLock(p.userData.bars)
+ if(chamber===1||chamber===2)p.userData.entryBars=bake(grille(walls[2],i,-door.z-1.3))
  if(chamber===0)p.userData.clues=sealCrest(walls[0])
- if(chamber>=3)p.userData.clues=puzzleRoom(p,i,chamber)
+ if(chamber>=3)p.userData.clues=chamber<5?puzzleRoom(p,i,chamber):challengeRoom(p,i,chamber-5)
 }
 
 // A single draw call for the shower. Both ends of a drop wrap together
@@ -458,14 +470,15 @@ function orchidRain(time){
 
 export function createIslands(scene,village=group(scene),renderer){
  const throughDoor=doorway(renderer,createMonsters)
- villageWall(village)
+ const {west,east}=villageWall(village)
  const dawn=sanctuary(village,0,...gate)
  dawn.building.name='Sunvale temple'
  throughDoor.addScreen?.(dawn.building)
- dawn.openGate=trailGate(village,0)
+ dawn.openGate=trailGate(west,0)
  const root=group(scene)
  root.visible=false
  const vegetation=new MeshStandardMaterial({vertexColors:true,side:DoubleSide})
+ const mountains=mountainRange(scene,vegetation)
  // Clear only foreground foliage crossing the party, never an entire
  // rainforest tree. Use view space so neighbouring sheets work as well.
  const jungle=vegetation.clone(),focus={value:new Vector3()}
@@ -597,6 +610,7 @@ export function createIslands(scene,village=group(scene),renderer){
  function update(g,camera,story,sky){
   sheets.begin()
   const r=g.reaches,t=g.t,i=r.area,route=g.passage
+  mountains(r)
   // A resumed adventure can already have both gates open. Include those
   // two views in the initial shader warmup, without loading locked areas.
   if(firstView&&renderer?.compile&&!r.active){
@@ -643,7 +657,13 @@ export function createIslands(scene,village=group(scene),renderer){
   const walking=!story&&!camera.isOrthographicCamera&&!r.temple
   const marshView=walking&&r.road&&i===0&&g.pos.z>4
   village.visible=!r.active||marshView
-  dawn.building.visible=r.active||!walking||!camera.userData.cutTemple
+  const cutTemple=walking&&!r.active&&camera.userData.cutTemple
+  dawn.building.visible=!cutTemple
+  // Keep distant scenery on the opposite side. Include both moving leaves
+  // and the bridge shrubs in the cutaway, regardless of the gate lock.
+  const margin=sanctuarySize.width/2-2
+  west.visible=!cutTemple||camera.position.x>gate.x-margin
+  east.visible=!cutTemple||camera.position.x<gate.x+margin
   village.position.set(0,0,0)
   if(marshView)village.position.sub(trailOffsets[0])
   function show(land,x,y,z){
@@ -668,6 +688,7 @@ export function createIslands(scene,village=group(scene),renderer){
     if(previous){
      exterior.shortcut.visible=false
      exterior.building.visible=true
+     exterior.crossing.visible=true
     }
    }
   }else if(walking||story?.gateOpen!==undefined){
@@ -721,20 +742,31 @@ export function createIslands(scene,village=group(scene),renderer){
    exterior.openGate?.(story?.gateOpen??(r.trailOpen?1:0))
    if(r.active){
     exterior.shortcut.visible=!r.ready
-    exterior.building.visible=camera.position.z>entrance.z
+    exterior.building.visible=!walking||camera.position.z>entrance.z
+    const side=Math.sign((r.trailhead?.x??origin)-origin)
+    exterior.crossing.visible=exterior.building.visible||side*(camera.position.x-origin)<margin
    }
   }else{
    const {x,z}=camera.position
    const sides=[-z,shrine-x,z,x-shrine]
-   const {bars,clues}=current.userData
-   if(bars)bars.visible=!r.onward
+   const {bars,entryBars,clues,lock}=current.userData
+   const lift=story?.grille
+   if(bars){
+    bars.visible=!r.onward||lift?.side===0
+    bars.position.y=lift?.side===0?lift.amount*5.5:0
+   }
+   lock?.(lift?.turn??0)
+   if(entryBars){
+    entryBars.visible=r.battleLocked||lift?.side===2
+    entryBars.position.y=lift?.side===2?lift.amount*5.5:0
+   }
    clues?.(r.trial,t)
    // Only a scripted shot can put the lens outside the room.
    current.userData.walls.forEach((wall,j)=>wall.visible=!story||sides[j]<9.6)
   }
   preview=undefined
   throughDoor(g,camera,current,dawn,village,sheet,sky)
-  if(story)sheets.finish(story.next,4)
+  if(story)sheets.finish(story.next??preview,4)
   // The temple and the first trail share the same approach in Sunvale.
   else sheets.finish(preview??upcoming(g),r.active?3:r.trailOpen?2:1)
   if(!r.active)return

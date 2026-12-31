@@ -2,7 +2,8 @@ import {memo} from 'react'
 
 export type Actions={
  pressSword:()=>boolean,releaseSword:()=>void,useSword:()=>void,bomb:()=>void,
- jump:()=>void,interact:()=>void
+ jump:()=>void,interact:()=>void,toggleRun:()=>void,
+ direction:(key:string,down:boolean)=>void
 }
 
 function BombIcon(){
@@ -18,10 +19,31 @@ function BombIcon(){
  </svg>
 }
 
-type Props={actions:Actions,indoors:boolean,carrying:boolean,combat:boolean,bombSeconds:number,prompt:string,greeting:boolean}
+type Props={actions:Actions,running:boolean,indoors:boolean,carrying:boolean,combat:boolean,bombSeconds:number,prompt:string,greeting:boolean}
 
-export const ActionBar=memo(function ActionBar({actions,indoors,carrying,combat,bombSeconds,prompt,greeting}:Props){
+const directions=[
+ ['arrowup','Walk forward','↑'],['arrowleft','Turn left','↶'],
+ ['arrowdown','Walk backward','↓'],['arrowright','Turn right','↷']
+]
+export const ActionBar=memo(function ActionBar({actions,running,indoors,carrying,combat,bombSeconds,prompt,greeting}:Props){
  return <>
+  <div id="directions" role="group" aria-label="Movement">
+   {directions.map(([key,label,icon])=>{
+    const lateral=carrying&&['arrowleft','arrowright'].includes(key)
+    return <button className="round" key={key} aria-label={lateral?label.replace('Turn','Move'):label}
+     onPointerDown={e=>{
+      if(e.button!==0)return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      actions.direction(key,true)
+     }}
+     onLostPointerCapture={()=>actions.direction(key,false)}
+     onClick={e=>{if(!e.detail){actions.direction(key,true);actions.direction(key,false)}}}>
+     {lateral?(key==='arrowleft'?'←':'→'):icon}
+    </button>
+   })}
+  </div>
+  <button className="round" id="run" aria-pressed={running} hidden={indoors||carrying}
+   onClick={actions.toggleRun}>Run</button>
   <div id="actions" hidden={indoors||!combat}>
    <button id="sword" aria-label="Sword" aria-keyshortcuts="F"
     onPointerDown={e=>{if(e.button===0&&actions.pressSword())e.currentTarget.setPointerCapture(e.pointerId)}}
@@ -33,7 +55,7 @@ export const ActionBar=memo(function ActionBar({actions,indoors,carrying,combat,
     <BombIcon/><kbd>B</kbd><span>{bombSeconds?bombSeconds+'s':'Star Bomb'}</span>
    </button>
   </div>
-  <button id="hint" hidden={!prompt} className={greeting?'greet':undefined} onClick={actions.interact}>E · {prompt}</button>
+  <button id="hint" aria-keyshortcuts="E" hidden={!prompt} className={greeting?'greet':undefined} onClick={actions.interact}><kbd>E ·</kbd><span aria-live="polite">{prompt}</span></button>
   <button className="round" id="jump" hidden={indoors} aria-label={carrying?'Turn crate':'Jump'} onClick={actions.jump}>{carrying?'↻':'↑'}</button>
  </>
 })

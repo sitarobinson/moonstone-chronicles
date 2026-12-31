@@ -41,7 +41,7 @@ const Panels=memo(function Panels({panel}:Pick<Controls,'panel'>){
    <button className="key" id="save" onClick={()=>panel('saves')} title="Save or load an adventure">Save</button>
   </div>
   <div id="overlay" hidden>
-   <section id="panel" role="dialog" aria-modal="true">
+   <section id="panel" role="dialog" aria-modal="true" tabIndex={-1} aria-label="Adventure menu">
     <button className="round" id="close" aria-label="Close" onClick={()=>panel()}>×</button>
     <div id="content"/>
    </section>
@@ -57,17 +57,17 @@ function HUD({state,controls,notices}:{state:State,controls:Controls,notices:Ref
   <Compass hidden={sleeping}/>
   <div id="arrival" role="status"><span>{state.title}</span><div aria-hidden="true">✦</div></div>
   <Toolbar panel={controls.panel} camera={controls.camera}/>
-  <div id="warning" className={regional?'temple':undefined} hidden={!warning}>{warning}</div>
+  <div id="warning" role="alert" className={regional?'temple':undefined} hidden={!warning||!!state.chamber}>{!state.chamber&&warning}</div>
   {state.chamber&&<div id="chamber">
-   <strong>{state.chamber}{state.seals!==null&&' · '+state.seals+' / 3 seals'}</strong>
-   <div>{state.hint}</div>
+   <strong role="status">{state.chamber}{state.battle&&' · '+state.battle}{state.seals!==null&&' · '+state.seals+' / 3 seals'}</strong>
+   {warning?<div className="danger" role="alert">{warning}</div>:<div role="status">{state.hint}</div>}
   </div>}
   <Notifications ref={notices}/>
   {state.inventory&&<button id="openInventory" className="key" aria-keyshortcuts="I" onClick={()=>controls.panel('inventory')}>
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5Q3 3 5 3H19Q21 3 21 5V9M6 13H18M6 19V22M18 19V22M3 19V14Q0 9 4 9Q7 9 7 13M17 13Q17 9 20 9Q24 9 21 14V19H3"/></svg>
    <kbd>I</kbd> Furniture
   </button>}
-  <ActionBar actions={controls} indoors={indoors} carrying={state.carrying} combat={!sleeping&&!state.carrying&&hp!==null} bombSeconds={bombSeconds} prompt={prompt} greeting={greeting}/>
+  <ActionBar actions={controls} running={state.running} indoors={indoors} carrying={state.carrying} combat={!sleeping&&!state.carrying&&hp!==null} bombSeconds={bombSeconds} prompt={prompt} greeting={greeting}/>
   <Panels panel={controls.panel}/>
  </>
 }

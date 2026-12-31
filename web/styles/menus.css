@@ -16,6 +16,19 @@
 #panel p button:hover{background:#ffdc8220}
 #close{position:absolute;right:18px;top:20px;width:34px;font-size:23px}
 
+#panel h2:first-child{padding-right:44px}
+#panel:focus{outline:none}
+#padOption{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;font:15px/1.4 system-ui;color:var(--gold)}
+#padOption input{width:24px;height:24px;flex:none}
+@media(pointer:coarse),(max-width:760px),(max-height:540px){
+ #panel{padding:20px;max-height:90dvh;max-width:calc(100% - 16px);touch-action:pan-y pinch-zoom}
+ #panel p{touch-action:pan-y pinch-zoom}
+ #panel button,#choices button{min-height:44px}
+ #choices button{font-size:14px}
+ #panel #close{right:9px;top:8px;width:44px}
+ #panel h2:first-child{padding-right:48px;font-size:22px}
+}
+
 /* Conversations, shops and fitting room */
 #hud.talking>*:not(#overlay){display:none}
 #overlay.chat{align-items:end;padding-bottom:4vh;background:linear-gradient(transparent 53%,#120f29ac);backdrop-filter:none}

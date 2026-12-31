@@ -33,7 +33,7 @@ function SaveMenu({preview,slots,save,load}:SaveMenuProps){
     {!!row?.time&&<small>{row.stones} / 3 sunstones · {new Date(row.time).toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'})}</small>}
    </span>
    {i>0&&<button data-save={i} aria-label={'Save to slot '+i} onClick={()=>store(i)}>Save</button>}
-   {!!row?.time&&<button data-load={i} onClick={()=>{
+   {!!row?.time&&<button aria-label={i?'Load slot '+i:'Load autosave'} data-load={i} onClick={()=>{
     if(confirm('Load this adventure? Progress since your last save will be lost.')&&!load(i))report('Could not load this save. Your current adventure is unchanged.')
    }}>Load</button>}
   </p>)}
@@ -102,17 +102,26 @@ function Tailor(props:Fitting){
  </>
 }
 
-type Furniture={building:boolean,notice:string,placed:unknown[],items:{name:string,price:number}[],owned:boolean[],coins:number,buy:Select,close:Action}
+type Furniture={
+ building:boolean,notice:string,placed:unknown[],items:{id:number,name:string,color:string,price:number,image:string}[],
+ owned:boolean[],coins:number,buy:Select,close:Action
+}
 function Furnishings({building,items,owned,placed,notice,coins,buy,close}:Furniture){
- return <>
-  <h2>Furniture</h2>
-  <p aria-live="polite">{coins} coins · {notice||(building?'Store furniture until move-in':'Decorate at home with I')}</p>
-  <div id="choices">
-   {items.map(({name,price},i)=><button key={name} className="key" disabled={owned[i]||coins<price}
-    data-buy={i} onClick={()=>buy(i)}>{name} · {owned[i]?(placed[i]?'At home':'In inventory'):price+' coins'}</button>)}
-   <button className="key" onClick={close}>See you later!</button>
+ return <div id="showroom">
+  <h2>Rowan’s daily collection</h2>
+  <div className="stockLine"><span>New pieces at 7 AM</span><strong>{coins} coins</strong></div>
+  <div className="stockCards">
+   {items.map(({id,name,color,image,price})=>
+    <button key={id} disabled={owned[id]||coins<price} data-buy={id} onClick={()=>buy(id)}>
+     <img src={image} alt=""/>
+     <span><strong>{name}</strong><small>{color}</small>
+      <b>{owned[id]?(placed[id]?'At home':'In inventory'):price+' coins'}</b>
+     </span>
+    </button>)}
   </div>
- </>
+  <footer><span role="status">{notice||(building?'Stored until move-in':'Open Furniture at home')}</span>
+   <button className="key" onClick={close}>See you later!</button></footer>
+ </div>
 }
 
 type Shop={coins:number,potions:number,price:number,buy:Action,leave:Action}
@@ -148,13 +157,13 @@ function Journal({settled,place,task,progress,entry,done,count,visited,found,bos
   <h2>{place}</h2><p>{task}{progress&&<><br/>{progress}</>}</p>
   <h2>{settled?'Life in Sunvale':'Father’s journal'}</h2><p>{entry}</p><h3>The four temples</h3>
   {!done&&<p>Find three Sunstones outdoors in Sunvale, day or night. Enter the northern temple and defeat {roster[0].guardian} to ring the Sunvale bell.</p>}
-  {!settled&&<p>Solve the hall and both wings in any order. Three seals open the north door to the rival. Defeat the guardian beyond, then step into the gold light or walk back south.</p>}
+  {!settled&&<p>Solve the hall and both wings in any order. In side rooms, solve the puzzle and dodge or fight the monster. Three seals open the north door. In combat-only rooms, defeat every enemy to reopen the gates. After the guardian, step into the gold light or walk back south.</p>}
   {roster.map(({name,temple,guardian,clue,rival},i)=>visited[i]&&<Fragment key={name}>
    <h3>{i+1} · {name}</h3><p className="entry">{temple}<span>{bosses[i].hp?guardian:'Cleared ✓'}</span></p>
    <p>{i===0&&<>Sunstone chests • {count} / 3. </>}{clue}</p><p>{rival}{found&&<> · Hidden star {found[i]?'★':'☆'}</>}</p>
   </Fragment>)}
   {!settled&&<p>Face an enemy and tap F to strike within 10 m. Hold F to spin and hit nearby enemies on all sides. Press B to use a Star Bomb against visible enemies within 5 m. Dodge red zones. The center of a ring is safe. Move diagonally to escape crossing lanes.</p>}
-  {settled?<p>Shops open from 7 AM to 9 PM. Amberlight Lodge stays open all night.</p>:<><h3>Sunstone clues</h3><p>Check the northwest grove and turn the crank at the old well east of the bell tower. Behind the Weaver, press E to lift or place a crate. Carry it with WASD or the arrow keys. Press Space to turn with it. Carry one crate up to another and press E to stack them by the striped awning. Use the third as your first step.</p></>}
+  {settled?<p>Shops open from 7 AM to 9 PM. Amberlight Lodge stays open all night.</p>:<><h3>Sunstone clues</h3><p>Check the northwest grove. East of the bell tower, look for a stone obelisk crowned with a sun. Follow the brass tracks at its base. Behind the Weaver, press E to lift or place a crate. Carry it with WASD or the arrow keys. Press Space to turn with it. Carry one crate up to another and press E to stack them by the striped awning. Use the third as your first step.</p></>}
  </>
 }
 
@@ -162,14 +171,31 @@ function Controls({peaceful}:{peaceful:boolean}){
  return <>
   <h2>Controls</h2>
   <p>WASD or Arrow Keys to move<br/>A/D to step sideways · ← → to turn<br/>Shift to run · Space to jump · Drag to look<br/>E to interact{!peaceful&&<> · F for Sword<br/>B for Star Bomb · H for red potion</>}<br/>C or hold right click for a close-up<br/>V for maps · Select another visited region to fast travel · J for quests<br/>Y for local sky · M for sound · Esc to pause · R to restart</p>
-  <p>On touchscreens, drag on the left to walk and on the right to look. Tap an action to use it.</p>
+  <p>On touchscreens, drag on the left to walk and on the right to look. Tap Run to toggle sprinting.</p>
+  <label id="padOption"><input type="checkbox" defaultChecked={document.body.classList.contains('movementPad')}
+   onChange={e=>{
+    const show=e.currentTarget.checked
+    document.body.classList.toggle('movementPad',show)
+    try{localStorage.setItem('moonstone.movementPad',String(show))}catch{}
+   }}/> Show movement buttons · Tap or hold to walk and turn</label>
   {peaceful&&<p>After the feast, press I for furniture inventory. Inside your cottage, select a piece, tap or drag to move, press Q to rotate and E to place. Esc cancels the move.</p>}
   {!peaceful&&<p>Tap F or Sword to strike the nearest visible enemy ahead within 10 m. Hold to spin and hit nearby enemies on all sides. Touching a monster costs half a heart. The sword grants 3 seconds of protection once every 5 seconds. A Star Bomb hits all visible enemies within 5 m. Buy red potions at Wildmint Apothecary.</p>}
  </>
 }
 
 export function createMenus(element:HTMLElement){
- const render=screen(element)
+ const update=screen(element)
+ const panel=element.closest('section')!
+ function render(view:Parameters<typeof update>[0]){
+  update(view)
+  if(!view)return
+  const heading=element.querySelector('h2')
+  panel.setAttribute('aria-label',heading?.textContent||'Conversation')
+  if(!element.contains(document.activeElement)){
+   panel.scrollTop=0
+   panel.focus({preventScroll:true})
+  }
+ }
  return {
   clear:()=>render(null),
   offerReturn:({yes,no,unclaimed}:{yes:Action,no:Action,unclaimed:boolean})=>render(<>

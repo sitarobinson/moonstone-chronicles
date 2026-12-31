@@ -6,7 +6,7 @@ const ticks=Array.from({length:25},(_,i)=>i-12)
 type Point={x:number,z:number}
 
 export const Compass=memo(function Compass({hidden}:{hidden:boolean}){
- return <div id="compass" hidden={hidden}>
+ return <div id="compass" role="img" aria-label="Compass" hidden={hidden}>
   <div id="scale">{ticks.map(i=><Fragment key={i}><b/><span/></Fragment>)}</div>
   <div id="north">▼</div><div id="needle"><div/><span/></div>
  </div>
@@ -15,9 +15,10 @@ export const Compass=memo(function Compass({hidden}:{hidden:boolean}){
 // Cache the 25 tick pairs once. Turning the camera never schedules a React update.
 export function trackCompass(root:HTMLElement){
  const lines=root.querySelectorAll<HTMLElement>('#scale b'),labels=root.querySelectorAll<HTMLElement>('#scale span')
+ const compass=root.querySelector<HTMLElement>('#compass')!
  const needle=root.querySelector<HTMLElement>('#needle')!
  const distance=needle.querySelector('span')!
- let lastHeading:number|undefined
+ let lastHeading:number|undefined,lastDirection:string|undefined
  return (yaw:number,pos:Point,target:Point|null)=>{
   const heading=yaw*180/Math.PI
   if(heading!==lastHeading){
@@ -29,6 +30,11 @@ export function trackCompass(root:HTMLElement){
     const text=n%9?'':directions[(n/9%8+8)%8]
     if(label.textContent!==text)label.textContent=text
    })
+   const direction=directions[(Math.round(heading/45)%8+8)%8]
+   if(direction!==lastDirection){
+    compass.setAttribute('aria-label','Compass, facing '+direction)
+    lastDirection=direction
+   }
    lastHeading=heading
   }
   needle.hidden=!target

@@ -11,7 +11,8 @@ function voices(building){
  return {
   name:'moonstone-voices',
   buildStart(){
-   for(const [actor,texts] of Object.entries(lines)){
+   // Both Traveler performances follow the same numbered captions.
+   for(const [actor,texts] of Object.entries({...lines,Hero:lines.Traveler})){
     clips[actor]={}
     for(const [i,text] of texts.entries()){
      const fileName='voices/'+actor+'-'+String(i+1).padStart(2,'0')+'.mp3'

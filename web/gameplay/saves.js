@@ -1,9 +1,11 @@
+import {validValues} from './wingChallenges.js'
 import {Game} from '../../game.js'
 import {scatterCoins} from './coins.js'
 import {loadHome,homeData,restoreHome} from './lane.js'
-import {releaseDelivery} from './sunstones.js'
+import {releaseDelivery,vault} from './sunstones.js'
+import {phaseStart} from './duels.js'
 
-const fields=['hp','energy','coins','potions','outfit','totoOutfit','match','done','roomKey']
+const fields=['hp','coins','potions','outfit','totoOutfit','match','done','roomKey']
 const flags=['visited','crossed','sprouted','rested','found','fires']
 const boxFields=['x','y','z','yaw','slopeX','slopeZ']
 const pick=(object,keys)=>Object.fromEntries(keys.map(k=>[k,object[k]]))
@@ -24,11 +26,12 @@ function snapshot(g){
  })
  return JSON.stringify({
   version:1,time:Date.now(),place:r.temple?r.title+' · '+r.chamberName:r.title,
-  ...pick(g,fields),collected:g.collected,opened:g.opened,hoisted:Number.isFinite(g.crankAt),boxes,
+  ...pick(g,fields),collected:g.collected,opened:g.opened,statueMoved:Number.isFinite(g.statueAt),boxes,
   pickups:coins.map(p=>p.taken),choices:coins.map(p=>p.choice),home:homeData(g),
   area:r.area,temple:r.temple,room:r.chamber,road:!!r.road,north:r.road?r.roadFrom>r.area:r.returning,
   ...pick(r,flags),lit:r.lit,won:r.won,trails:r.trails.map(a=>a.join('')),enemies:enemies(r).map(hp),
   trials:r.trials.map(t=>({lights:t.lights,water:t.water,guards:t.guards.map(hp),
+   sentries:t.sentries.map(hp),challenges:t.challenges.map(p=>pick(p,['solved','values'])),
    wings:t.wings.map(p=>pick(p,['solved','turns','note','trail']))})),
   position:g.room<0&&g.laneRoom<0&&!g.porchSeat&&!g.jump?
    {pos:g.pos.toArray(),pet:g.pet.toArray(),face:g.face,yaw:g.yaw,pitch:g.pitch,plate:r.plate}:null
@@ -60,17 +63,18 @@ function restore(game,s){
  const g=new Game(undefined,game.flowers,game.dragonPaused),r=g.reaches
  requireValid(s.version===1&&number(s.area,3)&&number(s.lit,3)&&!(s.road&&s.temple))
  requireValid(!s.road||s.area<3)
- requireValid(!s.temple||number(s.room,4))
- checks([s.match,s.done,s.roomKey,s.temple,s.road,s.north,s.won,s.hoisted],8)
+ requireValid(!s.temple||number(s.room,6))
+ // Slot 1 used to be the well chest. Keep its discovery across upgrades.
+ const moved=s.statueMoved??s.hoisted
+ checks([s.match,s.done,s.roomKey,s.temple,s.road,s.north,s.won,moved],8)
  requireValid(number(s.coins,Number.MAX_SAFE_INTEGER)&&number(s.potions,Number.MAX_SAFE_INTEGER)&&
-  number(s.outfit,4)&&number(s.totoOutfit,4)&&s.hp>0&&s.hp<=100&&Number.isFinite(s.hp)&&
-  s.energy>=0&&s.energy<=100&&Number.isFinite(s.energy))
+  number(s.outfit,4)&&number(s.totoOutfit,4)&&s.hp>0&&s.hp<=100&&Number.isFinite(s.hp))
  Object.assign(g,pick(s,fields))
  g.collected=checks(s.collected,g.collected.length)
  g.count=g.collected.filter(Boolean).length
  g.opened=checks(s.opened,g.opened.length)
  g.lid=g.opened.map(Number)
- if(s.hoisted)g.crankAt=-10
+ if(moved||g.opened[vault]||g.collected[vault])g.statueAt=-10
  list(s.boxes,g.crates.length).forEach((box,i)=>{
   requireValid(boxFields.every(k=>Number.isFinite(box[k]))&&(box.base===-1||
    number(box.base,g.crates.length-1)&&s.boxes[box.base].base===-1))
@@ -81,6 +85,11 @@ function restore(game,s){
  for(const k of flags)r[k]=checks(s[k],r[k].length)
  r.lit=s.lit
  restoreHP(enemies(r),s.enemies)
+ // Older guardians had one third of their current health.
+ if(!s.trials[0].sentries)for(const boss of r.bosses){
+  requireValid(boss.hp*3<=boss.max)
+  boss.hp*=3
+ }
  if(s.won)r.restoreMoonstone()
  r.trails.forEach((trail,i)=>{
   const row=s.trails[i]
@@ -100,7 +109,30 @@ function restore(game,s){
     w.trail.every(v=>number(v,p.pads.length-1))&&typeof w.solved==='boolean')
    Object.assign(p,pick(w,['solved','turns','note','trail']))
   })
+  // Preserve completed wings from the original five-room temples.
+  if(!t.sentries){
+   trial.wings.forEach((p,j)=>{
+    if(!p.solved)return
+    trial.sentries[j].hp=0
+    trial.challenges[j].solved=true
+   })
+  }else if(!t.challenges){
+   // Earlier sentry rooms used a shield or one set of floor plates.
+   restoreHP(trial.sentries,t.runes?t.sentries:t.sentries.map(f=>f.hp))
+   trial.challenges.forEach((p,j)=>{
+    const length=[[2,1],[1,1],[2,2],[2,1]][i][j]
+    p.solved=t.runes?t.runes[j].length===length:!trial.sentries[j].hp
+   })
+  }else{
+   restoreHP(trial.sentries,t.sentries)
+   list(t.challenges,trial.challenges.length).forEach(({solved,values},j)=>{
+    const p=trial.challenges[j]
+    requireValid(typeof solved==='boolean'&&validValues(p,values))
+    Object.assign(p,{solved,values})
+   })
+  }
  })
+ r.guardianWard=r.chamber===2&&phaseStart(r.boss)
  // Use the entrance if an indoor door closed or a moving obstacle is in the way.
  if(s.position){
   const {pos,pet,face,yaw,pitch,plate}=s.position

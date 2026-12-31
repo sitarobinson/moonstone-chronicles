@@ -44,7 +44,7 @@ export function doorway(renderer,createMonsters){
   camera.getWorldDirection(corner)
   const side=!inside?0:Math.abs(corner.x)>Math.abs(corner.z)?(corner.x<0?1:3):corner.z>0?2:0
   const south=side===2
-  if(inside&&!r.openSide(side))return
+  if(inside&&!r.openSide(side)&&game.grilleSide!==side)return
   const portal=inside?current.userData.walls[side]:(i?current.userData:dawn).building
   if(!portal.visible)return
   const {z,y}=portal.userData.threshold
@@ -91,9 +91,9 @@ export function doorway(renderer,createMonsters){
    eye.position.set(-dir*8.64,room>=3?5.1:4.18,-dir*shift*1.3)
    eye.lookAt(dir*2.2,room>=3?.46:1.45,dir*shift*4)
   }
-  actors.visible=room===1||room===2
+  actors.visible=room===1||room===2||room>=5
   if(actors.visible)pose({t:game.t,pos:{x:shrine,z:5},reaches:{
-   area:i,chamber:room,temple:true,creatures:room===2?[r.boss]:r.trial.guards
+   area:i,chamber:room,temple:true,creatures:room>=5?[r.trial.sentries[room-5]]:room===2?[r.boss]:r.trial.guards
   }})
   const state=outside&&!i?dawn:source.userData
   const parent=source.parent,position=source.position.clone(),saved=new Map()

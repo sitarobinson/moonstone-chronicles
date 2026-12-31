@@ -1,5 +1,5 @@
 import {MathUtils,Vector3} from 'three'
-import {sites,floor,height,clearing,overhang,roofRun,roofRise,weaverRoof} from './sites.js'
+import {sites,floor,height,court,clearing,overhang,roofRun,roofRise,weaverRoof} from './sites.js'
 
 // Follow the lowest courses of shingles along the north eave. The raised
 // corners share the same curve as the cottage mesh, including its back trim.
@@ -250,16 +250,28 @@ export function moveDelivery(g,dt,forward,right){
  }
 }
 
-export const well=1,roof=2
+export const vault=1,roof=2
 export const chests=[
  new Vector3(clearing.x,height(clearing.x,clearing.z),clearing.z),
- new Vector3(5.85,height(5.85,26.6)+1.19,26.6),
+ new Vector3(court.x+court.length-1.07,court.y-court.depth,court.z),
  new Vector3(shopX,tileHeight(shopX,tiles.z),tiles.z)
 ]
 export const chestYaw=[0,-Math.PI/2,Math.PI/2]
-export const wellSeconds=1.6
-export function hoist(g){
- return g.opened[well]?1:MathUtils.smoothstep(g.t-g.crankAt,0,wellSeconds)
+export const slideSeconds=1.75
+export function statueSlide(g){
+ return g.opened[vault]?1:MathUtils.smoothstep(g.t-g.statueAt,0,slideSeconds)
+}
+export function atStatue(g){
+ const {x,z}=g.pos
+ return !g.jump&&g.up<=0&&x<court.x&&x>court.x-2.15&&Math.abs(z-court.z)<court.width/2&&
+  g.statueAt===Infinity&&!g.opened[vault]
+}
+export function inCourt(x,z,approach=0){
+ return x>=court.x-approach&&x<court.x+court.length&&Math.abs(z-court.z)<court.width/2
+}
+export function stairHeight(x){
+ // Match the tread centres without jolting the camera at each riser.
+ return court.y-court.depth*MathUtils.clamp((x-court.x)/court.run,0,1)
 }
 // Below the eaves the Weaver's walls and shop floor still own collisions.
 export function onRoof(x,z,feet,pad=0){
@@ -276,11 +288,16 @@ export function stepAt(x,z,pad=0,boxes=crates,feet=Infinity,ignore){
  }
  return top
 }
-export function treasureBlocked(x,z,r,feet,boxes=crates,ignore){
+export function courtFootprint(x,z,r){
+ return x>court.x-r&&x<court.x+court.length+court.plinth+r&&Math.abs(z-court.z)<court.width/2+court.rim+r
+}
+export function treasureBlocked(x,z,r,feet,boxes=crates,ignore,open=false){
+ // Only the west end opens. The curbs, rear wall and statue remain solid.
+ if(courtFootprint(x,z,r)&&(!open||Math.abs(z-court.z)>court.width/2-r||x>court.x+court.length-r))return true
  for(let i=0;i<chests.length;i++){
   const c=chests[i]
   if(Math.abs(c.x-x)>2+r||i===roof&&feet<awning.y-.1)continue
-  if(Math.hypot(c.x-x,c.z-z)<r+(i===well?1.37:i===roof?.57:.65))return true
+  if(Math.hypot(c.x-x,c.z-z)<r+(i===vault?.92:i===roof?.57:.65))return true
  }
  const surface=stepAt(x,z,r,boxes,feet,ignore)
  if(surface===tiles){

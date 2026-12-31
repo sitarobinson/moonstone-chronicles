@@ -1,7 +1,7 @@
 import {pairs,scales,glacier,tunnel} from './wingGames.js'
 import {MathUtils,TorusGeometry} from 'three'
 import {group,mesh,orb,box,cyl,limb} from '../../world.js'
-import {beat,flow,puzzles,roomClear,seals,shrine} from '../gameplay/temples.js'
+import {beat,flow,puzzles,earned,seals,shrine} from '../gameplay/temples.js'
 import {bake,lamp,star,moon} from './materials.js'
 
 const brass=0xc98839,gold=0xffd385,ink=0x231b38
@@ -35,7 +35,7 @@ export function sealCrest(parent){
   stone.name='Seal gem '+j
   return stone
  })
- return trial=>stones.forEach((m,j)=>m.material=roomClear(trial,seals[j])?aquamarine:dark)
+ return trial=>stones.forEach((m,j)=>m.material=earned(trial,seals[j])?aquamarine:dark)
 }
 
 function pathTile(p,data,j,area){

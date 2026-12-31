@@ -4,15 +4,17 @@ import {
  SphereGeometry
 } from 'three'
 import {group,mesh} from '../../../world.js'
+import {paint} from '../../scenes/materials.js'
 import {createSplasherRig} from '../../rigs/splasher.js'
 import {inhale,spout,mouth} from '../../gameplay/reaches.js'
-import {globe,oval,shine,mint,ink,peach,roundedBody,sweep,plume,smile,storyEyes} from './monsterParts.js'
+import {globe,oval,shine,mint,ink,peach,roundedBody,sweep,plume,roamingFace} from './monsterParts.js'
 
 const foam=new MeshBasicMaterial({color:0xc6ffff})
 const bead=new SphereGeometry(1,10,7)
 // A broad lower curve tapers into a raised outer corner. The dark edge
 // is heavier along the upper lid, even while the head is tilted.
 function emberEye(eye,s,bake,fire){
+ eye.name=s<0?'Left eye':'Right eye'
  for(const outline of [true,false]){
   const geo=globe.clone(),v=geo.attributes.position,colors=[]
   const red=new Color(fire?0x740e39:0xc33118),gold=new Color(fire?0xff4562:0xffb649)
@@ -32,7 +34,24 @@ function emberEye(eye,s,bake,fire){
  bake(eye)
 }
 const rose=0xf899a9,ice=0x819ecb
-const coats=[roundedBody(false),roundedBody(true)]
+// Sculpt both cheeks on the original face. The displacement and slope
+// fade to zero at the rim, keeping the muzzle and eyes in place.
+function breathingCoat(fire){
+ const coat=roundedBody(fire),full=coat.clone()
+ const v=full.attributes.position
+ for(let i=0;i<v.count;i++){
+  const x=v.getX(i),y=v.getY(i),z=v.getZ(i)
+  const r2=((Math.abs(x)-.37)/.34)**2+((y-.91)/.21)**2
+  if(z<=0||r2>=1)continue
+  const swell=(1-r2)**2
+  v.setXYZ(i,x+Math.sign(x)*.067*swell,y-.018*swell,z+.15*swell)
+ }
+ full.computeVertexNormals()
+ coat.morphAttributes.position=[v]
+ coat.morphAttributes.normal=[full.attributes.normal]
+ return coat
+}
+const coats=[breathingCoat(false),breathingCoat(true)]
 function horns(skin){
  for(const s of [-1,1]){
   plume(skin,[[s*.48,1.49,0],[s*.84,1.72,-.05],[s*.95,2.03,-.08],[s*.88,2.36,-.04],[s*.72,2.59,.06]],
@@ -82,7 +101,8 @@ function fireball(root){
 export function splasher(parent,bake,fire){
  const {root,body,skin,tail,tails,eyes,paws,feet,lips}=createSplasherRig(fire)
  parent.add(root)
- mesh(skin,coats[fire?1:0],0xffffff)
+ const coat=mesh(body,coats[fire?1:0],paint)
+ coat.name='Breathing coat'
  if(fire){
   horns(skin)
   snowTails(tails,bake)
@@ -91,7 +111,6 @@ export function splasher(parent,bake,fire){
   oval(tail,ink,1.036,.445,-.756,.097,.085,.038)
   oval(tail,ink,.851,.338,-.674,.067,.058,.038)
  }
- const cheeks=[]
  for(const [i,s] of [-1,1].entries()){
   const foot=feet[i]
   oval(foot,fire?ice:ink,0,0,0,.216,.132,.27)
@@ -103,9 +122,7 @@ export function splasher(parent,bake,fire){
   else for(let j=-1;j<=1;j++)oval(paw,ink,.02*s+j*.06,-.237,.157,.028,.05,.033)
   bake(paw)
   emberEye(eyes[i],s,bake,fire)
-  cheeks.push(oval(body,fire?peach:mint,s*.31,.957,.453,.21,.153,.17))
  }
- smile(skin,1.038,.697,.158)
  if(!fire)for(const s of [-1,0,1]){
   const fin=group(skin,s*.56,s?1.5:1.74,s?-.065:.078)
   fin.rotation.z=-s*.53
@@ -122,12 +139,12 @@ export function splasher(parent,bake,fire){
  const stream=fire?null:mesh(spray,bead,water)
  const drops=fire?[]:Array.from({length:48},(_,j)=>mesh(spray,bead,j%3?water:foam))
  for(const m of spray.children)m.castShadow=m.receiveShadow=false
- const expression=storyEyes(eyes)
+ const expression=roamingFace(eyes,1.038,.697,.158)
  root.userData.pose=(f,g)=>{
-  expression(f.mood)
   const t=g.t,jet=f.jet,phase=t*3+f.index*2
   const age=jet?t-jet.at:-10,wind=MathUtils.clamp(1+age/inhale,0,1)
-  const blowing=age>=0&&age<(fire?.22:spout)
+  const duration=fire?.22:spout,blowing=age>=0&&age<duration
+  coat.morphTargetInfluences[0]=age<0?MathUtils.smoothstep(wind,0,1):1-MathUtils.smoothstep(age,0,duration)
   const puff=age<0?wind:blowing?.42:0
   root.rotation.y=f.yaw
   const sway=Math.sin(f.stride)*f.pace
@@ -145,11 +162,11 @@ export function splasher(parent,bake,fire){
    })
   }else tail.rotation.y=.23*Math.sin(phase)-.22*sway
   lips.visible=blowing||age<0&&wind>.54
+  const mood=expression(f,lips.visible)
   lips.scale.setScalar(blowing?1:.65+.35*wind)
+  const blink=mood==='angry'?0:.94*Math.max(0,Math.cos(phase*.63))**120
   for(let j=0;j<2;j++){
-   eyes[j].scale.y=jet?(blowing?.77:1-.2*puff):1-.94*Math.max(0,Math.cos(phase*.63))**120
-   cheeks[j].visible=f.mood!=='happy'
-   cheeks[j].scale.set(.21+.092*puff,.153+.084*puff,.17+.12*puff)
+   eyes[j].scale.y=jet?(blowing?.77:1-.2*puff):1-blink
    const side=j?1:-1,lift=Math.max(0,side*sway)
    feet[j].position.y=.135+(fire?.082:.136)*lift
    feet[j].position.z=.094-.236*side*Math.cos(f.stride)*f.pace

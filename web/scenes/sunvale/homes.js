@@ -39,10 +39,14 @@ function books(g,x,y,z){
   for(let t of [.17,.8])box(g,amber,u,y+h*t,z+.135,.076,.018,.01)
  }
 }
-function table(g,x,z,w,d){
+function table(g,x,z,w,d,finish){
+ const {oak,pine,dark}=finish??{oak:0x88502e,pine:0xb6713e,dark:0x492a26}
  for(const a of [-1,1])for(const b of [-1,1]){
   const u=x+a*(w*.5-.135),v=z+b*(d*.5-.135)
-  cyl(g,oak,u,.43,v,.073,.048,.86)
+  if(finish&&!finish.sun&&!finish.star)box(g,dark,u,.43,v,.134,.86,.134)
+  else cyl(g,oak,u,.43,v,.073,.048,.86)
+  if(finish?.sun)orb(g,pine,u,.52,v,.111,.126,.111)
+  if(finish?.star)box(g,amber,u,.31,v,.152,.152,.152).rotation.y=pi/4
   for(const h of [.12,.66])cyl(g,dark,u,h,v,.092,.092,.08)
  }
  bevel(g,dark,x,.77,z,w-.075,.13,d-.07)
@@ -784,26 +788,32 @@ export function loft(id){
  return root
 }
 
-// The showroom and the player's home use the same pieces and footprints.
-const showroom=[[-2.63,.52],[2.32,-2.54],[-2.47,-1.71],[2.28,.72]]
-export function furnishing(parent,id,spot,purple=0x71468d){
- const [x,z]=spot??showroom[id],g=group(parent,x,0,z),teal=0x17717a
+export function furnishing(parent,id,[x,z],purple,finish){
+ const {oak,pine,dark}=finish??{oak:0x88502e,pine:0xb6713e,dark:0x492a26}
+ const g=group(parent,x,0,z),teal=finish?.paint??0x17717a
  if(id===0){
   const seat=g
-  seat.rotation.y=spot?-pi/2:1.23
+  seat.rotation.y=-pi/2
   for(const s of [-1,1]){
    for(const j of [-1,1])cyl(seat,oak,s*.53,.24,j*.51,.078,.061,.48)
    bevel(seat,teal,s*.622,.635,0,.22,.61,1.33,.108).userData.fabric=true
    orb(seat,amber,s*.622,.74,.66,.044)
   }
   bevel(seat,dark,0,.395,0,1.42,.21,1.21)
-  bevel(seat,0x5fb1aa,0,.58,.04,1.19,.26,1.16,.112).userData.fabric=true
+  bevel(seat,finish?.tint??0x5fb1aa,0,.58,.04,1.19,.26,1.16,.112).userData.fabric=true
   bevel(seat,teal,0,1.13,-.52,1.36,1.34,.31,.15).userData.fabric=true
   for(const s of [-1,0,1])orb(seat,amber,s*.34,1.41,-.36,.042)
-  bevel(seat,cream,.02,1.04,-.21,.75,.61,.25,.115).rotation.z=.15
+  bevel(seat,finish?.tint??cream,.02,1.04,-.21,.75,.61,.25,.115).rotation.z=.15
+  finish?.crown(seat,1.35,1.748,-.52)
+  finish?.inlay(seat,.02,1.04,-.079,.227)
  }else if(id===1){
   const shelf=g
-  box(shelf,dark,0,1.42,-.28,1.95,2.84,.11)
+  box(shelf,finish?.paint??dark,0,1.42,-.28,1.95,2.84,.11)
+  if(finish){
+   bevel(shelf,teal,0,2.846,0,2.028,.26,.745)
+   finish.crown(shelf,2,2.968,.235)
+   finish.inlay(shelf,0,2.865,.39,.15)
+  }
   for(const s of [-1,1])bevel(shelf,oak,s*.93,1.42,0,.126,2.84,.69)
   for(let j=0;j<5;j++){
    const y=.17+.659*j
@@ -814,6 +824,8 @@ export function furnishing(parent,id,spot,purple=0x71468d){
   }
  }else if(id===2){
   const bed=g
+  finish?.crown(bed,1.72,1.685,-1.03)
+  finish?.inlay(bed,0,1.381,-.939,.221)
   bevel(bed,oak,0,.36,0,1.93,.58,2.22)
   bevel(bed,pine,0,.92,-1.03,1.97,1.49,.15)
   for(const s of [-1,1]){
@@ -824,9 +836,16 @@ export function furnishing(parent,id,spot,purple=0x71468d){
   bevel(bed,cream,0,1.026,-.679,1.29,.22,.53,.107).userData.fabric=true
   bevel(bed,purple,0,.925,.328,1.98,.219,1.57,.091).userData.fabric=true
   for(const s of [-1,1])box(bed,amber,s*.768,1.039,.32,.047,.01,1.38)
-  for(let j=0;j<4;j++)box(bed,amber,0,1.038,.324,.088,.012,.827).rotation.y=j*pi/4
+  if(finish){
+   finish.inlay(bed,0,1.055,.325,.439,true)
+   for(const s of [-1,1])bevel(bed,finish.tint,0,1.039,.32+s*.637,1.828,.019,.085)
+  }else for(let j=0;j<4;j++)box(bed,amber,0,1.038,.324,.088,.012,.827).rotation.y=j*pi/4
  }else{
-  table(g,0,0,1.26,1.1)
+  table(g,0,0,1.26,1.1,finish)
+  if(finish){
+   box(g,teal,.211,.95,0,.48,.019,1.098).userData.fabric=true
+   finish.inlay(g,.211,.972,.322,.151,true)
+  }
   bouquet(g,.23,.945,-.07,0xe47384)
   for(const s of [-1,1]){
    cyl(g,cream,-.32,.957,s*.25,.164,.151,.039)

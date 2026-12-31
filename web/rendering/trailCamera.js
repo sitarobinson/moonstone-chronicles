@@ -65,12 +65,13 @@ export function trailCamera(camera,g,close,boom,front,dt){
  const dx=Math.sin(g.yaw),dz=-Math.cos(g.yaw)
  // Look over the roof from afar, then settle low enough to see up the steps.
  const side=Math.abs(dx)>Math.abs(dz)?(dx<0?1:3):dz>0?2:0
- const facingDoor=r.temple?(r.openSide(side)?exits[side]:null):g.passage?entrance:null
+ const keyed=side===0&&r.challenge?.kind==='key'
+ const facingDoor=r.temple?(r.openSide(side)||keyed?exits[side]:null):g.passage?entrance:null
  const doorView=facingDoor?(1-smoothstep(Math.hypot(p.x-facingDoor.x,p.z-facingDoor.z),5.5,10))*
   smoothstep(r.temple&&side%2?Math.abs(dx):facingDoor===door?dz:-dz,.64,.953)*(1-front):0
  const approach=r.temple||r.road?0:
   smoothstep(-p.z,3,15)*(1-smoothstep(Math.abs(p.x-origin),5,12))*Math.max(0,-dz)*(1-doorView)
- const board=r.wing&&!close?1-doorView:0
+ const board=(r.wing||r.sentry)&&!close?1-doorView:0
  const follow=close?5:exploring?6.2+8.8*approach:lerp(10,6.6,doorView)
  const desired=lerp(follow,close?4.6:5.5,front)
  const safe=exploring&&!r.road?trailClearance(r.area,r.ready,p.x-origin,p.z,g.yaw,desired):desired
@@ -124,7 +125,9 @@ export function trailCamera(camera,g,close,boom,front,dt){
  camera.lookAt(lerp(p.x+ahead*dx,shrine,shift),groundY+aim,lerp(p.z+ahead*dz,0,shift))
  if(exploring)camera.rotateX(Math.max(0,-g.pitch-.29)*1.35)
  const extra=r.chamber===0?7:guardian*10
- const wide=Math.max(camera.aspect<1?73:55,55+(14+extra)*tight)
+ // Keep the puzzle and patrol in view together on portrait screens.
+ const duelWidth=r.sentry?2*Math.atan(.49/camera.aspect)*180/Math.PI:0
+ const wide=Math.max(camera.aspect<1?73:55,55+(14+extra)*tight,Math.min(99,duelWidth))
  const fit=2*Math.atan(2.25/distance)*180/Math.PI
  camera.fov=lerp(wide,MathUtils.clamp(fit,wide,82),view)
  camera.updateProjectionMatrix()

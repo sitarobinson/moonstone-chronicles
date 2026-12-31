@@ -78,8 +78,24 @@ export function roundedBody(fire,flying=false){
 
 // One continuous curve keeps the middle of the smile closed at every angle.
 export function smile(skin,y,z,width){
- sweep(skin,ink,[[-width,y+.008,z-.015],[-width*.5,y-.022,z-.008],
+ return sweep(skin,ink,[[-width,y+.008,z-.015],[-width*.5,y-.022,z-.008],
   [0,y,z],[width*.5,y-.022,z-.008],[width,y+.008,z-.015]],[.006,.014,.012,.014,.006])
+}
+
+// Keep the mouth out of the static skin so it can flip about its own
+// centre. The round attack lips take over during a breath.
+export function roamingFace(eyes,y,z,width){
+ const look=storyEyes(eyes)
+ const mouth=smile(eyes[0].parent,0,0,width)
+ mouth.name='Resting mouth'
+ mouth.position.set(0,y,z)
+ return (f,blowing=false)=>{
+  const mood=f.mood??(f.alert||f.jet?'angry':null)
+  look(mood)
+  mouth.visible=!blowing
+  mouth.scale.y=mood==='angry'?-1:1
+  return mood
+ }
 }
 
 // The lids and brows are ink on the face. Keep the face's depth for the

@@ -1,9 +1,11 @@
+import {watchDoors,doorSequence} from './story/doors.js'
 import {returnSequence} from './story/return.js'
 import {rescueSequence} from './story/rescue.js'
 import {turnDelivery} from './gameplay/sunstones.js'
 import {homecoming} from './story/homecoming.js'
 import {arrangeFurniture,cottagePoint} from './gameplay/furniture.js'
 import {adventureSaves} from './gameplay/saves.js'
+import {pieceName} from './gameplay/stock.js'
 import {furniture,favorTask} from './gameplay/lane.js'
 import {framePacer} from './rendering/frames.js'
 import {performancePanel} from './rendering/performance.ts'
@@ -21,6 +23,7 @@ import {conversation,replies} from './gameplay/neighbors.js'
 import {sites,lane} from './gameplay/sites.js'
 import {createStage} from './scenes/stage.js'
 import {createEditor} from './ui/creator.js'
+import {createStudioDesigner} from './ui/designer.tsx'
 import {loadCharacter,pigment} from './characters/character.js'
 import {studio} from './studio/studio.js'
 import {opening,moonstoneAnswer} from './story/prologue.js'
@@ -36,7 +39,7 @@ const inStudio=new URLSearchParams(location.search).has('studio')
 const character=loadCharacter()
 const stage=createStage(renderer,inStudio,character)
 window.onresize=stage.resize
-if(inStudio)studio(stage,canvas,character)
+if(inStudio)studio(stage,canvas,character,createStudioDesigner)
 else play()
 
 function play(){
@@ -44,11 +47,17 @@ const sounds=soundscape(character,MusicWorker)
 let listening=false,selection=-1,volume=60
 try{volume=Number(localStorage.getItem('moonstone.volume')??60)}catch{}
 const ready=sounds.ready
+try{document.body.classList.toggle('movementPad',localStorage.getItem('moonstone.movementPad')==='true')}catch{}
 
 let speaker=null,fitting=null,response=null,interlude=null
+const doorChange=watchDoors()
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function event(type,msg,i){
  if(['loot','homecoming','note','rescue','unseal','answer','gate','bell'].includes(type))save()
+ if(type==='statue'){
+  save()
+  return sounds.event('unlatch')
+ }
  if(type==='offerReturn')return panel('return')
  if(type==='monster')return sounds.monster(game,msg,i)
  if(type==='tone')return sounds.event('note',i)
@@ -56,14 +65,15 @@ function event(type,msg,i){
   sounds.event(type,i)
   return toast(msg,'note')
  }
- if(type==='transport'||type==='rescue'||type==='homecoming'||type==='unseal'||type==='answer'||type==='gate'||type==='bell'&&game.reaches.area===0){
+ if(type==='grille'||type==='transport'||type==='rescue'||type==='homecoming'||type==='unseal'||type==='answer'||type==='gate'||type==='bell'&&game.reaches.area===0){
   stopInput()
   $('hud').hidden=true
   const overlay=$('interlude')
   overlay.hidden=false
   overlay.style.setProperty('--fade',0)
   if(type==='transport'&&game.reaches.canClaimMoonstone)msg='Moonstone restored • Back at the temple entrance'
-  const clip=type==='transport'?returnSequence(stage,sounds,game,overlay,reduced.matches):
+  const clip=type==='grille'?doorSequence(stage,sounds,game,overlay,reduced.matches,i):
+   type==='transport'?returnSequence(stage,sounds,game,overlay,reduced.matches):
    type==='rescue'?rescueSequence(stage,sounds,game,overlay,reduced.matches):
    type==='homecoming'?homecoming(stage,sounds,game,overlay,reduced.matches):
    type==='answer'?moonstoneAnswer(stage,sounds,game.t,overlay,reduced.matches):
@@ -112,8 +122,24 @@ function jump(){
  if(game.crateGrip)turnDelivery(game)
  else game.leap()
 }
+// Keep short taps long enough for a simulation step. A captured pointer
+// releases on lift, cancellation or loss of focus, even outside the button.
+const pressed=new Map()
+function direction(key,down){
+ const prior=pressed.get(key)
+ if(down&&!paused){
+  clearTimeout(prior?.timer)
+  pressed.set(key,{since:performance.now()})
+  game.keys.add(key)
+ }else if(prior){
+  prior.timer=setTimeout(()=>{
+   game.keys.delete(key)
+   pressed.delete(key)
+  },Math.max(0,110-(performance.now()-prior.since)))
+ }
+}
 const {draw:hud,reset:resetHud,toast}=createHud($('hud'),game,{
- panel,camera:()=>{focus=!focus},
+ panel,direction,toggleRun:()=>{game.runMode=!game.runMode},camera:()=>{focus=!focus},
  drink:()=>game.drink(),jump,interact:()=>game.interact(),bomb:()=>game.bomb(),
  pressSword(){
   if(paused)return false
@@ -172,6 +198,8 @@ function customize(){
 }
 function stopInput(){
  pointers.clear()
+ for(const held of pressed.values())clearTimeout(held.timer)
+ pressed.clear()
  game.keys.clear()
  game.turnTime=0
  game.touchF=game.touchR=0
@@ -256,22 +284,33 @@ function showShop(){
  hud()
  frameSpeaker()
 }
+let restockTimer
 function showFurniture(notice=''){
- menus.furniture({items:furniture,placed:game.home.placed,notice,building:!!game.home.readyAt,owned:game.home.owned,coins:game.coins,
+ game.setClock(Date.now())
+ if(game.closed)return panel()
+ const {stock,coins,home}=game
+ const photos=stage.shopPhotos(game)
+ const items=stock.map((id,i)=>({...furniture[id],id,image:photos[i]}))
+ menus.furniture({items,placed:home.placed,notice,building:!!home.readyAt,owned:home.owned,coins,
   buy(id){
+   game.setClock(Date.now())
+   if(game.closed||game.stock!==stock)return showFurniture()
    if(!game.buyFurniture(id))return
    hud()
-   showFurniture(furniture[id].name+' added to inventory')
+   showFurniture(pieceName(id)+' added to inventory')
   },
   close:()=>panel()
  })
+ // Time keeps passing during conversation, even with the simulation paused.
+ clearTimeout(restockTimer)
+ const close=new Date(game.clock).setHours(21,0,0,0)
+ restockTimer=setTimeout(()=>showFurniture(),close-game.clock+1)
  frameSpeaker()
 }
 function showInventory(){
- const {owned,placed,readyAt}=game.home
- menus.inventory({owned,placed,inside:game.laneRoom===1,building:!!readyAt,
+ menus.inventory({home:game.home,inside:game.laneRoom===1,building:!!game.home.readyAt,
   player:cottagePoint(game.pos),pet:cottagePoint(game.pet),
-  draw:(rect,id,pose)=>stage.floorPlan(rect,placed,id,pose),
+  draw:(rect,id,pose)=>stage.floorPlan(rect,game.home.placed,id,pose),
   restore:()=>stage.frame(game,0),
   commit(id,pose){
    if(!arrangeFurniture(game,id,pose))return false
@@ -348,7 +387,11 @@ function showJournal(){
   entry:entry||r.journalEntry,done,count,settled,
   visited:r.visited,found:r.won?undefined:r.found,bosses:r.bosses})
 }
+let opener
 function panel(type,purchased=false){
+ if(!paused&&type)opener=document.activeElement
+ for(const child of $('hud').children)if(child!==$('overlay'))child.inert=!!type
+ clearTimeout(restockTimer)
  response=null
  listening=type==='music'
  if(!listening)selection=-1
@@ -370,7 +413,12 @@ function panel(type,purchased=false){
  }
  if(paused)focus=false
  $('overlay').hidden=!paused
- if(!paused)return menus.clear()
+ if(!paused){
+  menus.clear()
+  opener?.focus({preventScroll:true})
+  opener=null
+  return
+ }
  if(type==='return')return menus.offerReturn({
   unclaimed:game.reaches.canClaimMoonstone,
   no:()=>panel(),
@@ -422,8 +470,20 @@ function panel(type,purchased=false){
 }
 window.onkeydown=e=>{
  const k=e.key.toLowerCase()
+ if(e.key==='Tab'&&paused){
+  const modal=atlas.open?$('atlas'):$('panel')
+  const controls=Array.from(modal.querySelectorAll('button:enabled,input:enabled,select:enabled,a[href]'))
+   .filter(node=>node.getClientRects().length&&node.tabIndex>=0)
+  const index=controls.indexOf(document.activeElement)
+  if(index<0||(e.shiftKey?index===0:index===controls.length-1)){
+   e.preventDefault()
+   controls.at(e.shiftKey?-1:0)?.focus()
+  }
+  return
+ }
+ if((k===' '||k==='enter')&&e.target.matches('button,input,select'))return
+ if(paused&&k.startsWith('arrow')&&!fitting&&!$('returnYes'))return
  if(editor.open||$('inventory')||e.metaKey||e.ctrlKey||e.altKey)return
- if((k===' '||k==='enter')&&(e.target===$('customize')||e.target===$('editTraveler')))return
  if(listening&&e.target.matches('button,input')&&[' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))return
  if(k===' '||k.startsWith('arrow'))e.preventDefault()
  if(e.repeat)return
@@ -547,6 +607,17 @@ function frame(now){
   if(!document.hidden&&!intro.advance(dt))finishIntro()
   requestAnimationFrame(frame)
   return
+ }
+ if(!interlude&&!paused){
+  const change=doorChange(r)
+  if(change){
+   // Never resume on the last frame of a warning that the shot covered.
+   if(r.challenge){
+    r.strike=null
+    r.next=Math.max(r.next,game.t+1.8)
+   }
+   event('grille',change.message,change)
+  }
  }
  if(interlude){
   if(!document.hidden&&!interlude.clip.advance(dt))finishScene()

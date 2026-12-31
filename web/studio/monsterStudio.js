@@ -54,6 +54,8 @@ export function sampleMonster(g,entry,index,time){
  if(area===3&&!room)g.pos.y=summit(g.pos.z)
  if(attacking){
   r.turn=action
+  // Show the attack expression even in the lead-in before the first tick.
+  if(pack==='splashers'||pack==='embers')f.mood='angry'
   // Replaying fixed steps also reconstructs the bomb in the paws, a
   // partially spent stream and the exact roll angle after scrubbing back.
   for(let frame=33;frame<=Math.floor(time*60);frame++){

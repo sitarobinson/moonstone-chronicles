@@ -1,12 +1,12 @@
 import {waterMaterial} from '../../rendering/water.js'
-import {chestYaw,well,roof,tileHeight,hoist,treasureBlocked} from '../../gameplay/sunstones.js'
+import {chestYaw,vault,roof,tileHeight,statueSlide,treasureBlocked} from '../../gameplay/sunstones.js'
 import {createSunstoneSites} from './sunstoneSites.js'
 import {box,orb,cyl} from '../../../world.js'
 import {
  AdditiveBlending,Int8BufferAttribute,Sprite,SpriteMaterial,
- BoxGeometry,BufferAttribute,CanvasTexture,Color,DataTexture,DoubleSide,Group,
+ Box3,BoxGeometry,BufferAttribute,CanvasTexture,Color,DataTexture,DoubleSide,Group,
  LinearFilter,LinearMipmapLinearFilter,MathUtils,Mesh,MeshBasicMaterial,MeshStandardMaterial,
- OctahedronGeometry,PlaneGeometry,PointLight,RGBAFormat,RepeatWrapping,SRGBColorSpace,
+ OctahedronGeometry,PlaneGeometry,PointLight,Ray,RGBAFormat,RepeatWrapping,SRGBColorSpace,
  Vector2,Vector3
 } from 'three'
 import {cauldron} from './cauldron.js'
@@ -15,15 +15,16 @@ import {surfacePixels} from '../../rendering/grain.js'
 import {chests,lampSites} from '../../../game.js'
 import {gate,sanctuarySize,trailheads} from '../../gameplay/reaches.js'
 import {clockSite,sites,lane,laneDoors,laneX,ranchWidth,ranchDepth,height,world} from '../../gameplay/sites.js'
-import {landmarks} from './landmarks.js'
+import {landmarks,towerFlag} from './landmarks.js'
 import {bellSwing} from '../../story/bell.js'
 import {landscape,plant} from './valley.js'
-import {garden,furniture,favors,lotFloor} from '../../gameplay/lane.js'
+import {garden,favors,lotFloor} from '../../gameplay/lane.js'
 import {rockingChairs,rockChair} from './veranda.js'
 import {ranch,trophy,constructionSite} from './residence.js'
-import {household,placeFurniture,positionItem} from './household.js'
+import {workshop,displayStands} from './workshop.js'
+import {household} from './household.js'
 import {furnitureStyle} from './cottageExterior.js'
-import {cottage,loft,furnishing,houseGift} from './homes.js'
+import {cottage,loft,houseGift} from './homes.js'
 import {chest,poseSunstone,pickupDuration} from '../treasures.js'
 
 const {sin,cos,PI}=Math
@@ -179,7 +180,7 @@ function lamplight(scene,bits){
 function outdoors(scene,time,flowers,puppy,lamps){
  const terra=new Group(),forest=new Group(),grass=new Group()
  const updateCottageLot=landscape(terra,forest,grass,roads,clear,flowers)
- // Preserve the large indexed leaf and mountain batches in place. Only
+ // Preserve the large indexed foliage batches in place. Only
  // consolidate the hundreds of small trunks that share the same material.
  const bark=new Group()
  for(const o of [...forest.children]){
@@ -324,12 +325,21 @@ export function createVillage(scene,flowers){
  const bits={}
  const tower=new Group()
  const clocks=landmarks(tower,lampSites,(key,obj)=>{bits[key]=batch(obj,standard);scene.add(obj)})
+ // Keep the hands, flag and hanging bell with the masonry when the
+ // player turns away from the tower. Street lamps have separate pivots.
+ const [building,...posts]=tower.children
+ const clockParts=[building,bits.bell,...clocks.map(dial=>dial.pivot)]
+ // Include the space occupied by the projecting clock faces at the edge
+ // of the frame. Leave the last metre clear when looking at the tower.
+ const bounds=new Box3(
+  new Vector3(clockSite.x-3.12,building.position.y-1,clockSite.z-3.12),
+  new Vector3(clockSite.x+3.12,building.position.y+19,clockSite.z+3.12))
+ const sight=new Ray(),hit=new Vector3()
  const lamps=lamplight(scene,bits)
  const {terrain,updateCottageLot}=outdoors(scene,time,flowers,puppy,lamps)
  bits.bell.add(bits.clapper)
  const hands=metal.clone()
  hands.emissive.setHex(0xffbd61)
- const [building,...posts]=tower.children
  // Preserve each dial's outward orientation before merging the stonework.
  for(const {pivot,hour,minute} of clocks){
   tower.attach(pivot)
@@ -338,6 +348,7 @@ export function createVillage(scene,flowers){
  }
  for(const post of posts)batch(post,standard)
  batch(building,standard)
+ const waveFlag=towerFlag(building)
  scene.add(tower)
  let clockSecond
  const panes=new MeshBasicMaterial({name:'Window light',vertexColors:true,transparent:true,depthWrite:false})
@@ -367,7 +378,7 @@ export function createVillage(scene,flowers){
   const {root,door}=i?ranch(i):cottage(furnitureStyle,lot)
   root.name=lot[3]
   const paint=i===1?lit:finish
-  if(i===0)for(let j=0;j<4;j++)furnishing(root,j)
+  if(!i)displayStands(root)
   const clock=i>1?household(root,i):null
   batch(root,paint,true,14)
   if(clock){
@@ -384,10 +395,10 @@ export function createVillage(scene,flowers){
  const site=constructionSite()
  batch(site,finish,true)
  scene.add(site)
- const porchItems=[...furniture,...favors].map((_,j)=>{
+ const shop=workshop(houses[0].root,houses[1].root,lit)
+ const gifts=favors.map((_,j)=>{
   const item=new Group()
-  if(j<furniture.length)placeFurniture(item,j,1,[0,0])
-  else houseGift(item,j-furniture.length)
+  houseGift(item,j)
   batch(item,lit,true)
   houses[1].root.add(item)
   return item
@@ -413,16 +424,13 @@ export function createVillage(scene,flowers){
  const lamp=new PointLight(0xffdfb8,0,6.6)
  lamp.name='Interior lamp'
  scene.add(lamp)
- const oak=pigment.clone(),brass=metal.clone()
- const wetFinish=o=>standard(o)===metal?brass:oak
- const updateSites=createSunstoneSites(scene,standard,time,wetFinish)
+ const updateSites=createSunstoneSites(scene,standard)
  const facet=new OctahedronGeometry(1)
  const glimmer=new MeshBasicMaterial({color:new Color(2.8,1.65,.42)})
  for(let i=0;i<chests.length;i++){
   chest((key,obj)=>bits[key]=obj,i)
   const c=bits['chest'+i],lid=bits['lid'+i],star=bits['sun'+i]
-  const wood=i===well?wetFinish:standard
-  c.remove(lid,star);batch(c,wood);batch(lid,wood);batch(star,()=>glow)
+  c.remove(lid,star);batch(c,standard);batch(lid,standard);batch(star,()=>glow)
   c.add(lid,star);c.position.copy(chests[i])
   const sparks=bits['sparks'+i]=new Group()
   c.add(sparks)
@@ -453,10 +461,8 @@ export function createVillage(scene,flowers){
    if(root.visible)rockers.forEach((seat,j)=>rockChair(seat,g.t,2*i+j,g.porchSeat?.seat.house===i))
    door.rotation.y=1.61*(g.laneDoors[i]??0)
   })
-  if(g.home.moved)porchItems.forEach((item,i)=>{
-   if(i<furniture.length)positionItem(item,g.home.placed[i])
-   else item.visible=g.home.completed>i-furniture.length
-  })
+  shop.update(g)
+  if(g.home.moved)gifts.forEach((item,i)=>item.visible=g.home.completed>i)
   bed.visible=g.home.moved
   sprouts.visible=!!g.home.planted
   flowersOpen.visible=g.home.planted>0&&g.t>=g.home.planted
@@ -489,22 +495,25 @@ export function createVillage(scene,flowers){
    sprite.visible=lamp.visible&&sprite.material.visible
    if(sprite.visible)sprite.position.set(0,-.93,0).applyQuaternion(lamp.quaternion).add(lamp.position)
   }
+  sight.origin.copy(cam.position)
+  sight.direction.copy(p).sub(cam.position)
+  sight.direction.y+=1.65
+  const distance=sight.direction.length()
+  sight.direction.normalize()
+  const cutsTower=!cam.isOrthographicCamera&&(bounds.containsPoint(cam.position)||
+   sight.intersectBox(bounds,hit)&&hit.distanceTo(cam.position)<distance-1)
+  for(const part of clockParts)part.visible=!cutsTower
+  if(!cutsTower)waveFlag(t)
   const swing=g.done?bellSwing(t-g.ring):0
   bits.bell.rotation.z=.56*swing
   bits.clapper.rotation.z=-.62*swing
   const upstairs=g.upstairs&&!cam.isOrthographicCamera
   terrain.visible=!upstairs
-  const raised=hoist(g)
-  const age=t-g.crankAt
-  const wet=age>0?1-MathUtils.smoothstep(age,2.2,7):0
-  oak.color.setScalar(1-.23*wet)
-  oak.roughness=.73-.53*wet
-  brass.roughness=.32-.18*wet
-  updateSites(raised,upstairs,age,g.crates,g.crateGrip)
+  const slide=statueSlide(g)
+  updateSites(g,cam,slide,upstairs)
   for(let i=0;i<chests.length;i++){
    const c=bits['chest'+i]
-   c.visible=!upstairs&&(i!==well||raised>0)
-   if(i===well)c.position.y=chests[i].y-(1-raised)*1.9
+   c.visible=!upstairs&&(i!==vault||slide>0)
    bits['lid'+i].rotation.x=-g.lid[i]*1.87
    const sun=bits['sun'+i],sparks=bits['sparks'+i]
    const age=g.collected[i]?t-g.collectedAt[i]:0
@@ -556,6 +565,6 @@ export function createVillage(scene,flowers){
    }
   }
  }
- update.furnishings=porchItems.slice(0,furniture.length)
+ update.workshop=shop
  return update
 }

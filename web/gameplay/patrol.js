@@ -10,9 +10,9 @@ export const pulseWindup=.46
 export const pulseTravel=pulseWindup+.46
 export const swingTime=.6,protectionCooldown=5
 const path=new CatmullRomCurve3([
- [6,11.95,-2.2],[-5,13.3,3.3],[-20,18,1],[-33,23,-14],
- [-38,29,-36],[-29,33,-55],[-7,31,-63],[17,30,-60],
- [36,29,-49],[41,27,-29],[34,22,-15],[19,16,-9]
+ [.35,11.55,-5.2],[-.4,12,-.3],[-3.6,15.45,2],[-9.4,16.9,.95],
+ [-14.2,15.65,-5.7],[-11.7,16.75,-12],[-3,16.75,-15],[8,16,-12],
+ [14,14.5,-4],[14,14,5],[10,14.5,8],[7.35,16.85,-7.25]
 ].map(p=>new Vector3(...p)),true)
 
 // Trace a vertical circle over a short section of the normal patrol.
@@ -25,11 +25,14 @@ export function courseTime(t){
  if(phase<16)return t-phase+12+Math.sin(loopAngle(t))*2/Math.PI
  return t-4+4*MathUtils.smoothstep(phase,16,29)
 }
-// The ridge north of the walking boundary has room for the full wingspan.
+// The lawn between the temple forecourt and the first tree east of it.
+// Face the village and keep both the approach and the bank inside the wall.
 export const touchdown=25.5,liftoff=28.5
-const approach=18,flare=23,rejoin=circuit-warningLead
-const perch=new Vector3(11,height(11,-27.8)+1.3,-27.8)
-const gate=new Vector3(10,24,-33),descent=new Vector3(1,-6,5)
+const approach=18,flare=23,bank=liftoff+1.75,rejoin=circuit-warningLead
+const lawnX=10.5,lawnZ=-17.9
+const perch=new Vector3(lawnX,height(lawnX,lawnZ)+1.3,lawnZ)
+const glide=new Vector3(lawnX-1.55,16,lawnZ-.78),descent=new Vector3(3.55,-3,.78)
+const climb=new Vector3(lawnX-4,15.25,lawnZ+4.3),turn=new Vector3(-2,4,4.5)
 const startPoint=new Vector3(),velocity=new Vector3()
 const still=new Vector3()
 
@@ -51,19 +54,16 @@ export function positionAt(t,out=new Vector3()){
   const start=t-phase+approach
   normal(start,startPoint)
   normal(start+.001,velocity).sub(startPoint).multiplyScalar(1000)
-  return arc(out,phase-approach,flare-approach,startPoint,velocity,gate,descent)
+  return arc(out,phase-approach,flare-approach,startPoint,velocity,glide,descent)
  }
- if(phase<touchdown)return arc(out,phase-flare,touchdown-flare,gate,descent,perch,still)
+ if(phase<touchdown)return arc(out,phase-flare,touchdown-flare,glide,descent,perch,still)
  if(phase<=liftoff)return out.copy(perch)
+ // Lift away from the tree before banking over the Weaver's roof.
+ if(phase<bank)return arc(out,phase-liftoff,bank-liftoff,perch,still,climb,turn)
  const end=t-phase+rejoin
  normal(end,startPoint)
  normal(end-.001,velocity).sub(startPoint).multiplyScalar(-1000)
- const elapsed=phase-liftoff
- arc(out,elapsed,rejoin-liftoff,perch,still,startPoint,velocity)
- // Gain clearance before crossing the trees and roofs.
- const u=elapsed/(rejoin-liftoff)
- out.y+=6*Math.sin(Math.PI*u)**2
- return out
+ return arc(out,phase-bank,rejoin-bank,climb,turn,startPoint,velocity)
 }
 
 export function coursePoint(t,out=new Vector3()){
@@ -71,9 +71,9 @@ export function coursePoint(t,out=new Vector3()){
  path.getPoint(lap-Math.floor(lap),out)
  // Vary alternate loops, keeping the low pass over the same open lane.
  const breeze=Math.sin(Math.PI*lap)
- out.x+=5*breeze
- out.z-=4*breeze
- out.y+=2.1*breeze+.53*Math.sin(t*1.13)
+ out.x+=.7*breeze
+ out.z-=1.1*breeze
+ out.y+=.65*breeze+.53*Math.sin(t*1.13)
  return out
 }
 

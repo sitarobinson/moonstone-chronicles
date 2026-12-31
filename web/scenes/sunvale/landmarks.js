@@ -304,17 +304,50 @@ function spire(g){
     [.085,17.064,brass],[.047,18.728,honey]],16)
   orb(g,honey,0,17.062,0,.222)
   stud(g,0,18.759,0,.112,.269,gleam)
-  // Bifurcated silk pennant with two gilt selvedges.
-  panels(g,face=>{
-    const point=(t,h)=>{
-      const split=Math.max(0,1-Math.abs(h-.5)*2)
-      const u=t-.26*split*t**6
-      return [2.859*u,18.525-.943*h+.103*sin(u*6)-.171*u+.32*h*u,.336*sin(u*9)]
-    }
-    for(let j=0;j<20;j++)for(const [a,b,c] of [[0,.068,honey],[.068,.5,0xe43c33],[.5,.932,0xd61e36],[.932,1,honey]]){
-      face(c,point(j/20,b),point((j+1)/20,b),point((j+1)/20,a),point(j/20,a))
-    }
-  })
+}
+
+// Keep the silk separate from the baked spire. Each strip shares its edge
+// with the next so the gilt hems follow both forks without opening seams.
+export function towerFlag(tower){
+ const shape=new BufferGeometry(),steps=32
+ const rows=[0,.06,.07,.5,.93,.94,1],colors=[],indices=[],cloth=[]
+ const silk=[honey,gleam,0xe43c33,0xd61e36,0xc81932,gleam,honey].map(c=>new Color(c))
+ for(let i=0;i<=steps;i++)for(let j=0;j<rows.length;j++){
+  const t=i/steps,h=rows[j],u=t-.26*(1-Math.abs(h-.5)*2)*t**3
+  const k=cloth.length
+  cloth.push({u,h})
+  colors.push(...silk[j])
+  const prev=k-rows.length
+  if(i&&j)indices.push(prev-1,prev,k,prev-1,k,k-1)
+ }
+ const points=new Float32BufferAttribute(3*cloth.length,3)
+ rows.forEach((h,j)=>points.setXYZ(j,0,-.943*h,0))
+ shape.setAttribute('position',points)
+ shape.setAttribute('color',new Float32BufferAttribute(colors,3))
+ shape.setIndex(indices)
+ const flag=mesh(tower,shape,ceramic,0,18.525,0)
+ flag.name='Clocktower pennant'
+ // Carry ripples away from the fixed pole. Stronger gusts pull the
+ // tips taut, then the silk settles into a deeper curve between gusts.
+ let last
+ function wave(time){
+  if(time===last)return
+  last=time
+  const gust=.5+.5*sin(.72*clockSite.x+.48*clockSite.z+time*2.36)
+  for(let i=rows.length;i<cloth.length;i++){
+   const {u,h}=cloth[i],phase=8*u-5.6*time+.64*h
+   const curl=sin(phase)+.22*sin(phase*1.87+time)
+   points.setXYZ(i,u*(2.74+.12*gust+.04*curl),
+    -.943*h+u*(.32*h-.34+.17*gust+.12*cos(phase)+.035*sin(15*u-9*time)),
+    u*((.48-.15*gust)*curl+.22*sin(time*1.42)-.32))
+  }
+  points.needsUpdate=true
+  shape.computeVertexNormals()
+ }
+ wave(0)
+ shape.computeBoundingSphere()
+ shape.boundingSphere.radius+=.9
+ return wave
 }
 
 // Extend only the straight shaft. The crest, bracket and swinging pendant

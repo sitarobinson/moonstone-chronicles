@@ -1,11 +1,12 @@
 // Standalone rehearsal view. Only the game inputs are scripted here. Facial
 // animation, joints, materials and lighting come from the playable scene.
+import {genders,original,saveCharacter} from '../characters/character.js'
 import {monsters,sampleMonster} from './monsterStudio.js'
 import {Game,ground} from '../../game.js'
 import {MathUtils,Vector3} from 'three'
 import {villageCast} from '../characters/villagers/villagers.js'
 import {residents} from '../characters/villagers/residents.js'
-import {delivery,tendGarden,harvest} from '../gameplay/neighbors.js'
+import {delivery,tendGarden,harvest,neighbors} from '../gameplay/neighbors.js'
 import {soundscape} from '../../sound.js'
 import {touchdown,circuit,warningLead,breathLength,pulseTravel} from '../gameplay/patrol.js'
 
@@ -75,7 +76,8 @@ const portraits={
 }
 
 const $=id=>document.getElementById(id)
-const actors={heroine:'Heroine',toto:'Toto',dragon:'Dragon',monsters:'Monsters',shopkeepers:'Villagers'}
+const travelers=['heroine','hero']
+const labels={traveler:'Traveler & Companion',dragon:'Dragon',monsters:'Monsters',shopkeepers:'Villagers'}
 // Numeric offsets use the same work cycles as the village. Always rebuild
 // the worker's route at that time, including a seek from another clip.
 const jobs={
@@ -86,9 +88,11 @@ const jobs={
  Innkeeper:[['Check in',4.19,0]],
  Grocer:[['Pick apples',11.2,0],['Carry crate',3.3,13]]
 }
-export const shopkeepers=villageCast.map(({person:{name,role}})=>({
- id:name.toLowerCase(),name,group:role,clips:[['Idle',4.1],['Greeting',3,'greet'],...(jobs[role]??[])]
-}))
+export const shopkeepers=villageCast.map(({person:{name,role},shop})=>{
+ // Both shifts at the same counter share a menu group and work clips.
+ const group=neighbors[shop]?.role??role
+ return {id:name.toLowerCase(),name,group,clips:[['Idle',4.1],['Greeting',3,'greet'],...(jobs[group]??[])]}
+})
 const collections={monsters,shopkeepers}
 function sampleShopkeeper(g,shop,action,time,close){
  g.reset()
@@ -114,12 +118,14 @@ function sampleShopkeeper(g,shop,action,time,close){
  if(!close&&picking)target.x-=.33
  return {target,shop,action,height:size*(close?1.02:working?1.86:1.72),width:size*(close?.99:picking?1.62:1.31)}
 }
+const travelerClips=clips.slice(0,9)
 const takes={
- heroine:clips.slice(0,9),
+ heroine:travelerClips,hero:travelerClips,
  toto:[['Greeting',4.6,1],['Stand',4,0],['Sit',4,0],['Woof',1.55,1,1.85],
   ['Treat',3.1,2],['Run',4.4,5],['Sniff',4.85,9]],
  dragon:[['Flight',circuit+2.4,0],...Object.entries(portraits).map(([name,[a,b]])=>[name,b-a,a]),
-  ['Roll',3.7,4.6],['Loop',5.2,11.6],['Land',7.6,touchdown-2.1]]
+  ['Roll',3.7,4.6],['Loop',5.2,11.6],['Land',7.6,touchdown-2.1],
+  ['Fire Breath',warningLead+breathLength+.7,circuit-warningLead]]
 }
 
 export function studioClips(actor,member=0){
@@ -135,12 +141,16 @@ export function studioSample(g,view){
   sample(g,source,time+start)
   if(name==='Stand')g.lastStep=time
   if(name==='Sit')g.lastStep=time-6
- }else sample(g,index,time)
+ }else{
+  sample(g,index,time)
+  if(view.detail==='pair')g.pet.set(g.pos.x+1.44,g.pos.y-g.jump,g.pos.z+.08)
+ }
 }
 
-export function studio(stage,canvas,character){
- const labels={...actors,heroine:character.gender?'Hero':'Heroine'}
- const call=label=>character.pet&&label==='Woof'?'Meow':label
+export function studio(stage,canvas,character,createStudioDesigner){
+ // Preview changes never replace the player's look until an explicit save.
+ const draft={...character}
+ const call=label=>draft.pet&&label==='Woof'?'Meow':label
  document.title='Moonstone Chronicles · Character studio'
  $('hud').remove()
  $('creator').remove()
@@ -159,14 +169,26 @@ export function studio(stage,canvas,character){
   <div class="views barrel">${Object.entries(labels).map(([id,label])=>'<button data-actor="'+id+'">'+label+'</button>').join('')}
    <a href="./index.html">Play ↗</a>
   </div>
-  <details class="cameraTools" id="framing">
-   <summary class="barrel">Camera</summary>
-   <div class="angles barrel">
-    <button id="bodyView">Full body</button><button id="faceView">Face</button>
-   </div>
-  </details>
-  <button class="barrel" id="recenter" title="Reset angle and zoom (R)">↺ Reset view</button>
+  <div class="studioTools" id="studioTools">
+   <button id="showOptions" class="barrel" aria-controls="designer" aria-label="Customize character">Customize</button>
+   <details class="cameraTools" id="framing">
+    <summary class="barrel">Camera</summary>
+    <div class="angles barrel">
+     <button id="bodyView">Full body</button><button id="faceView">Face</button>
+     <button id="gearView">Gear details</button><button id="pairView">Show both</button>
+    </div>
+   </details>
+   <button class="barrel" id="recenter" title="Reset angle and zoom (R)" aria-label="Reset view">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+     <path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 1 6.5"/>
+    </svg>
+   </button>
+  </div>
  </header>
+ <div class="studioMain">
+  <div id="studioPreview"></div>
+  <section id="designer" aria-label="Customize character" hidden></section>
+ </div>
  <div class="dock barrel">
   <nav id="takes" aria-label="Animations"></nav>
   <div class="playback"><button id="toggle"></button>
@@ -180,19 +202,22 @@ export function studio(stage,canvas,character){
  const selected=monsters.findIndex(m=>m.id===mode)
  const keeper=shopkeepers.findIndex(m=>m.id===mode)
  const actor=selected>=0||mode==='monsters'?'monsters':keeper>=0||mode==='villagers'||mode==='shopkeepers'?'shopkeepers':
-  mode==='sniff'||mode==='toto'?'toto':mode==='dragon'?'dragon':'heroine'
+  mode==='sniff'||mode==='toto'?'toto':mode==='dragon'||mode==='fire'?'dragon':
+  travelers.includes(mode)?mode:travelers[draft.gender]
  const key='moonstone.studio.'+mode
- const sounds=soundscape(character),slider=$('playhead')
- const v={actor,monster:Math.max(selected,0),shop:Math.max(keeper,0),index:mode==='sniff'?6:mode==='draw'?4:mode==='ouch'?7:0,
+ const sounds=soundscape(draft),slider=$('playhead')
+ const v={actor,monster:Math.max(selected,0),shop:Math.max(keeper,0),index:mode==='fire'?takes.dragon.findIndex(([name])=>name==='Fire Breath'):mode==='sniff'?6:mode==='draw'?4:mode==='ouch'?7:0,
   time:0,playing:true,auto:!mode,speed:mode==='draw'?.5:1}
  const memberKey=(view=v)=>view.actor==='shopkeepers'?'shop':'monster'
  const list=(view=v)=>studioClips(view.actor,view[memberKey(view)])
- const hasFraming=()=>v.actor==='heroine'||v.actor==='shopkeepers'
+ const isTraveler=()=>travelers.includes(v.actor)
+ const currentTab=()=>isTraveler()||v.dog?'traveler':v.actor
+ const hasFraming=()=>isTraveler()||v.actor==='shopkeepers'
  function camera(){
   const [name,,action]=list()[v.index]
   const dragon=v.actor==='dragon',dog=v.actor==='toto',monster=v.actor==='monsters'
   const mood=dragon&&portraits[name]?name:null
-  Object.assign(v,{dog,dragon,mood,yaw:0,pitch:.062,zoom:1,adjusted:false,close:!['Ward','Pulse','Run','Leap'].includes(name)||dog})
+  Object.assign(v,{dog,dragon,mood,detail:null,yaw:0,pitch:.062,zoom:1,adjusted:false,close:!['Idle','Ward','Pulse','Run','Leap'].includes(name)||dog})
   if(v.actor==='shopkeepers'){
    const work=typeof action==='number'
    v.close=false
@@ -201,12 +226,13 @@ export function studio(stage,canvas,character){
     v.pitch=name==='Fill bottle'?.15:.265
    }
   }
-  if(mood)v.yaw=-.81
+  if(mood)v.pitch=.015
+  if(name==='Fire Breath')Object.assign(v,{detail:'fire',yaw:.67,pitch:-.26})
   if(name==='Ward')v.yaw=-.52
   if(name==='Sniff')Object.assign(v,{yaw:-.31,pitch:.065,zoom:.86})
   if(name==='Roll')v.yaw=-.66
   if(name==='Loop')v.yaw=.59
-  if(name==='Land')Object.assign(v,{yaw:-.21,pitch:.17,zoom:1.28})
+  if(name==='Land')Object.assign(v,{yaw:-.386,pitch:.05,zoom:1.49})
   if(monster){
    const attack=typeof action==='number'
    v.yaw=attack?-.92:-.2
@@ -214,11 +240,15 @@ export function studio(stage,canvas,character){
   }
  }
  camera()
- if(mode==='back')Object.assign(v,{yaw:Math.PI,zoom:.82,adjusted:true})
+ if(mode==='back')Object.assign(v,{close:true,yaw:Math.PI,zoom:.82,adjusted:true})
  try{
   const saved=JSON.parse(sessionStorage.getItem(key))
-  if(saved?.actor&&list(saved)?.[saved.index])Object.assign(v,saved)
+  if(saved?.actor&&list(saved)?.[saved.index]&&(!travelers.includes(mode)||saved.actor===mode))Object.assign(v,saved)
  }catch{}
+ if(isTraveler()&&v.actor!==travelers[draft.gender]){
+  draft.gender=travelers.indexOf(v.actor)
+  stage.customize({...draft})
+ }
  function save(){
   try{sessionStorage.setItem(key,JSON.stringify(v))}catch{}
  }
@@ -230,12 +260,16 @@ export function studio(stage,canvas,character){
   if(kind==='monster'&&g.t>previousTime&&v.playing&&!sounds.muted)sounds.monster(g,name,point)
  },stage.flowers)
  const pressed=(btn,value)=>btn.setAttribute('aria-pressed',value)
- const framing=$('framing')
+ const framing=$('framing'),species=$('species')
  function cameraControls(){
   framing.hidden=!hasFraming()
   $('recenter').hidden=!v.adjusted
   pressed($('faceView'),v.close)
-  pressed($('bodyView'),!v.close)
+  pressed($('bodyView'),!v.close&&!v.detail)
+  $('gearView').hidden=$('pairView').hidden=!isTraveler()
+  pressed($('gearView'),v.detail==='gear')
+  pressed($('pairView'),v.detail==='pair')
+  $('studioTools').hidden=currentTab()!=='traveler'&&framing.hidden&&!v.adjusted
  }
  let shown,previousCollection
  function update(){
@@ -249,18 +283,20 @@ export function studio(stage,canvas,character){
    Array.from($('takes').children).forEach((btn,i)=>btn.onclick=()=>choose(i))
   }
   Array.from($('takes').children).forEach((btn,i)=>pressed(btn,i===v.index))
-  for(const button of root.querySelectorAll('[data-actor]'))pressed(button,button.dataset.actor===v.actor)
-  $('subject').textContent='✦ '+(entry?entry.group+' · '+(member+1)+' / '+collection.length:labels[v.actor])
+  for(const button of root.querySelectorAll('[data-actor]'))pressed(button,button.dataset.actor===currentTab())
   $('take').hidden=!!entry
   $('take').textContent=call(name)
   $('picker').hidden=!entry
   if(collection&&previousCollection!==collection){
    previousCollection=collection
    const groups=[...new Set(collection.map(m=>m.group))]
-   $('species').innerHTML=groups.map(group=>'<optgroup label="'+group+'">'+collection.map((m,i)=>
+   species.innerHTML=groups.map(group=>'<optgroup label="'+group+'">'+collection.map((m,i)=>
     m.group===group?'<option value="'+i+'">'+m.name+'</option>':'').join('')+'</optgroup>').join('')
   }
-  if(entry)$('species').value=member
+  if(entry)species.value=member
+  const subject=entry?entry.group+' · '+(species.selectedIndex+1)+' / '+collection.length:
+   isTraveler()?genders[draft.gender]:v.dog?'Toto':labels[v.actor]
+  $('subject').textContent='✦ '+subject
   cameraControls()
   slider.max=length
   pressed($('cycle'),v.auto&&!v.dragon)
@@ -274,6 +310,7 @@ export function studio(stage,canvas,character){
  }
  function choose(i,auto=false){
   framing.open=false
+  const pair=isTraveler()&&v.detail==='pair'
   const count=list().length
   v.index=(i+count)%count
   v.time=0
@@ -281,29 +318,100 @@ export function studio(stage,canvas,character){
   v.auto=auto
   sounds.reset()
   camera()
+  if(pair){v.detail='pair';v.close=false}
   update()
  }
- function switchActor(id){
+ const panel=$('designer'),showOptions=$('showOptions'),preview=$('studioPreview')
+ const designer=createStudioDesigner(panel)
+ let expanded=true,step=v.dog?4:0,status=''
+ function options(){
+  showOptions.hidden=currentTab()!=='traveler'
+  panel.hidden=showOptions.hidden||!expanded
+  showOptions.setAttribute('aria-expanded',String(!panel.hidden))
+  dirty=true
+  if(panel.hidden)return
+  designer({draft,step,page,change,status,
+   reset(){
+    apply({...original,gender:draft.gender})
+    page(v.dog?4:0)
+   },
+   save(){
+    status=saveCharacter(draft)?'Character saved':'Storage unavailable'
+    options()
+   }
+  })
+ }
+ // The cast compares old and new options to decide which parts to rebuild.
+ function apply(changes){
+  if(changes.pet!==undefined&&changes.pet!==draft.pet)shown=null
+  Object.assign(draft,changes)
+  stage.customize({...draft})
+  status=''
+ }
+ function change(field,id){
+  if(field==='gender')return switchActor(travelers[id])
+  apply({[field]:id})
+  if(field==='style')changeFraming(true)
+  else update()
+  options()
+ }
+ function page(index){
+  const id=index===4?'toto':travelers[draft.gender]
+  if(id!==v.actor)switchActor(id,index)
+  else{
+   step=index
+   if(!v.dog)changeFraming(step===1)
+   else update()
+   options()
+  }
+  $('features').scrollTop=0
+ }
+ function switchActor(id,tab=id==='toto'?4:0){
+  if(id===v.actor)return
+  const compare=isTraveler()&&travelers.includes(id)
   v.actor=id
-  choose(0)
+  if(isTraveler()&&id!==travelers[draft.gender])apply({gender:travelers.indexOf(id)})
+  // The travelers share clips, so a paused pose and camera can be compared.
+  if(compare)update()
+  else{
+   step=tab
+   choose(0)
+   if(isTraveler()&&step===1)changeFraming(true)
+  }
+  options()
+ }
+ showOptions.onclick=()=>{
+  expanded=!expanded
+  framing.open=false
+  options()
  }
  function stepMember(step,auto=false){
-  const key=memberKey(),count=collections[v.actor].length
-  v[key]=(v[key]+step+count)%count
+  // Follow the grouped menu order while retaining the original rig indices.
+  const count=species.options.length
+  v[memberKey()]=Number(species.options[(species.selectedIndex+step+count)%count].value)
   choose(0,auto)
  }
- for(const button of root.querySelectorAll('[data-actor]'))button.onclick=()=>switchActor(button.dataset.actor)
- $('species').onchange=e=>{v[memberKey()]=Number(e.target.value);choose(0);e.target.blur()}
+ for(const button of root.querySelectorAll('[data-actor]'))button.onclick=()=>{
+  const tab=button.dataset.actor
+  if(tab!=='traveler')return switchActor(tab)
+  expanded=true
+  if(isTraveler())options()
+  else switchActor(travelers[draft.gender])
+ }
+ species.onchange=e=>{v[memberKey()]=Number(e.target.value);choose(0);e.target.blur()}
  $('previous').onclick=()=>stepMember(-1)
  $('next').onclick=()=>stepMember(1)
- function changeFraming(close){
+ function changeFraming(close,detail=null){
   v.close=close
+  v.detail=detail
   v.zoom=1
   framing.open=false
   update()
  }
  $('bodyView').onclick=()=>changeFraming(false)
  $('faceView').onclick=()=>changeFraming(true)
+ $('gearView').onclick=()=>changeFraming(false,'gear')
+ $('pairView').onclick=()=>changeFraming(false,'pair')
  document.addEventListener('pointerdown',e=>{if(!framing.contains(e.target))framing.open=false})
  const listen=$('listen')
  function speaker(){
@@ -315,9 +423,9 @@ export function studio(stage,canvas,character){
  speaker()
  listen.onclick=()=>{sounds.ready();sounds.toggle();speaker()}
  $('recenter').onclick=()=>{
-  const close=v.close
+  const {close,detail}=v
   camera()
-  v.close=close
+  Object.assign(v,{close,detail})
   framing.open=false
   update()
  }
@@ -355,12 +463,16 @@ export function studio(stage,canvas,character){
   adjustCamera()
  }
  window.onkeydown=e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.target===$('species'))return
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target===species)return
   const k=e.key.toLowerCase()
-  if(k==='escape')framing.open=false
+  if(k==='escape'){
+   if(framing.open)framing.open=false
+   else if(!panel.hidden){showOptions.click();showOptions.focus()}
+  }
+  if(k===' '&&e.target.matches('button:focus-visible,summary:focus-visible'))return
   if(k===' '){e.preventDefault();if(!e.repeat)$('toggle').click()}
   if(k==='c'){
-   if(!hasFraming())switchActor('heroine')
+   if(!hasFraming())switchActor(travelers[draft.gender])
    else changeFraming(!v.close)
   }
   if(k==='m'&&!e.repeat)listen.click()
@@ -378,7 +490,7 @@ export function studio(stage,canvas,character){
   }
   if(/^[1-9]$/.test(k)&&Number(k)<=list().length)choose(Number(k)-1)
   if(k==='0'&&v.dog)choose(6)
-  if(k==='q'&&!e.repeat){v.actor='heroine';choose(8)}
+  if(k==='q'&&!e.repeat){switchActor(travelers[draft.gender]);choose(8)}
  }
  window.addEventListener('resize',()=>{dirty=true})
  function frame(now){
@@ -403,18 +515,18 @@ export function studio(stage,canvas,character){
    const subject=studioSample(g,v)
    if(v.playing&&!sounds.muted){
     if(v.dog)sounds.puppy(g)
-    if(v.actor==='heroine')sounds.costume(g)
-    if(v.dragon||v.actor==='heroine'&&v.index===3)sounds.dragon(g)
+    if(isTraveler())sounds.costume(g)
+    if(v.dragon||isTraveler()&&v.index===3)sounds.dragon(g)
    }
-   const bottom=root.hidden?0:root.querySelector('.dock').getBoundingClientRect().height+24
-   const top=root.hidden?0:root.querySelector('header').getBoundingClientRect().bottom+8
-   stage.preview(g,v,bottom,subject,top)
+   const box=(root.hidden?canvas:preview).getBoundingClientRect()
+   stage.preview(g,v,box,subject)
    slider.value=v.time
    $('seconds').textContent=v.time.toFixed(2)+'s'
    dirty=false
   }
   requestAnimationFrame(frame)
  }
+ options()
  update()
  frame(last)
  $('loading').remove()

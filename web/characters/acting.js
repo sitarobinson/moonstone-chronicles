@@ -94,8 +94,9 @@ export function acting(g){
  const drive=swinging?beat(age,.155,.153,.345,.24):0
  const cast=swinging?slash:beat(t-g.pulse,.46,.15,.68,.46)
  const alertTime=t-g.attackAt+warningLead
- const alarm=g.done||g.room>=0?0:beat(alertTime,0,.09,.43,.47)*(1-protect)
- const brace=g.done||g.room>=0?0:beat(alertTime,.41,.32,1.81,.53)
+ const sheltered=g.done||g.room>=0||g.inCover
+ const alarm=sheltered?0:beat(alertTime,0,.09,.43,.47)*(1-protect)
+ const brace=sheltered?0:beat(alertTime,.41,.32,1.81,.53)
  const resolve=max(protect,cast,brace,.54*run,.26*walk)*(1-hurt)*(1-joy)
  const draw=drawPhase(g)
  const belt=sin(Math.PI*draw)*(1-alarm)

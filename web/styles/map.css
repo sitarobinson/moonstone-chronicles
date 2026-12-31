@@ -76,6 +76,16 @@
  #atlasLegend{bottom:64px}
 }
 
+@media(pointer:coarse),(max-width:760px),(max-height:540px){
+ #atlas{inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ #atlas :is(#atlasSwitch,#atlasClose){min-height:44px;font-size:13px}
+ #atlas:not(.world) #atlasSwitch{top:72px}
+ #atlasTools button{height:44px;width:44px}
+}
+@media(max-width:410px){
+ #atlasLegend{bottom:72px}
+}
+
 /* World map and fast travel */
 #atlas.world{cursor:default;background:radial-gradient(ellipse,#245466,#182b46 65%,#15122b)}
 #atlas.world :is(#atlasPins,#atlasTools,#atlasLegend,#windrose){display:none}

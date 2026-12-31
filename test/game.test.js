@@ -1,11 +1,12 @@
+import {solveMixed} from './solveMixed.js'
 import {puzzles,blowing,gusts} from '../web/gameplay/temples.js'
-import {crates,tiles,tileHeight,awning,stepAt,turnDelivery,well,roof,wellSeconds,hoist} from '../web/gameplay/sunstones.js'
+import {crates,tiles,tileHeight,awning,stepAt,turnDelivery,vault,roof,slideSeconds,statueSlide} from '../web/gameplay/sunstones.js'
 import {coinSpace,coinRoutes} from '../web/gameplay/coins.js'
 import assert from 'node:assert/strict'
 import {Box3,Color,Raycaster,PerspectiveCamera,Scene,Vector3,Quaternion} from 'three'
 import {Game,potionPrice,coinSites,chests,destination,grove,lampSites,ground,room} from '../game.js'
 import {gardens} from '../web/gameplay/backyards.js'
-import {backFence,ranchWidth,totoBed,clockSite,stairCorners,sites,world,lotPoint,laneX,yard,cottageTrees,ranchDepth,porchDepth} from '../web/gameplay/sites.js'
+import {backFence,ranchWidth,totoBed,court,clockSite,stairCorners,sites,world,lotPoint,laneX,yard,cottageTrees,ranchDepth,porchDepth} from '../web/gameplay/sites.js'
 import {tracks,score} from '../web/audio/score.js'
 import {renderTrack} from '../web/audio/music.js'
 import {samples,soundscape} from '../sound.js'
@@ -17,10 +18,10 @@ import {answerLine,moonstoneAnswer} from '../web/story/prologue.js'
 import {expression} from '../web/characters/dragon/dragonFace.js'
 import {frontOrbit,trailCamera,trailClearance} from '../web/rendering/trailCamera.js'
 import {crossings} from '../web/gameplay/crossings.js'
-import {shellRadius,releaseTime,dropDelay,landing,farBank,gate,sanctuarySize,trailOffsets,trailheads,blooms,origin,exit,altar,door,entrance,beacons,keeps,islands,shrine,boundary,innerGate} from '../web/gameplay/reaches.js'
+import {shellRadius,releaseTime,dropDelay,landing,farBank,gate,sanctuarySize,trailheads,blooms,origin,exit,altar,door,entrance,beacons,keeps,islands,shrine,boundary,innerGate} from '../web/gameplay/reaches.js'
 import {createFlight} from '../web/characters/dragon/flight.js'
-import {hero as heroine,body,head,legs} from '../web/rigs/hero.js'
-import {dragon,wings} from '../web/rigs/dragon.js'
+import {hero as heroine,body,head,arms,legs} from '../web/rigs/hero.js'
+import {dragon,wings,breathOrigin} from '../web/rigs/dragon.js'
 import {muzzle,paws} from '../web/rigs/companion.js'
 import {gearFinish,outfits} from '../web/characters/wardrobe.js'
 import {loadCharacter,saveCharacter,original as defaultCharacter,costumes,hairstyles,pigment} from '../web/characters/character.js'
@@ -50,6 +51,26 @@ function checkEyes(root,male){
  })
  assert.equal(eyes.length,2)
  return eyes
+}
+// The outer ear and the adjacent temple share the same base tint and
+// lighting material, including when a villager's skin uses fewer triangles.
+function checkEars(head){
+ const {geometry}=head.getObjectByName('Facial skin')
+ const {position:p,color,uv}=geometry.attributes
+ const temple=new Color(),ear=new Color()
+ const sides=new Set()
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i)
+  if(Math.abs(x)<.34||Math.abs(p.getY(i)+.115)>.012)continue
+  if(uv.getX(i)<3&&Math.abs(p.getZ(i)+.06)<.01)temple.fromBufferAttribute(color,i)
+  if(Math.abs(x)<.41)continue
+  sides.add(Math.sign(x))
+  ear.fromBufferAttribute(color,i)
+  for(const channel of ['r','g','b'])near(ear[channel],temple[channel],.11)
+  for(const delta of geometry.morphAttributes.position)
+   assert.equal(Math.hypot(delta.getX(i),delta.getY(i),delta.getZ(i)),0)
+ }
+ assert.equal(sides.size,2)
 }
 function checkHair(root){
  let found=false
@@ -250,8 +271,6 @@ function moveTo(g,x,z){
   for(const side of ['Left','Right'])checkRestingHand(resident.getObjectByName(side+' hand'))
   if(i===4){
    hero.hp=20
-   hero.energy=17
-   hero.tired=true
    assert.equal(hero.roomKey,false)
    assert.equal(hero.upstairs,false)
    hero.checkIn()
@@ -267,8 +286,6 @@ function moveTo(g,x,z){
    assert.equal(hero.hp,20)
    walk(hero,.18,'w')
    assert.ok(!hero.petResting)
-   assert.equal(hero.energy,100)
-   assert.equal(hero.tired,false)
    hero.resetPosition()
    assert.ok(hero.roomKey)
   }
@@ -615,17 +632,16 @@ let lampClearance=Infinity
  assert.ok(simmer.parent.visible&&before!==surface.getY(85))
  village(g,camera)
  assert.ok(!simmer.parent.visible)
- // Sunvale stays in view across the bridge. Its horizon and paving
- // must stay outside the marsh and off the wooden deck.
- const horizon=scene.getObjectByName('Sunvale horizon').geometry.attributes.position
+ // The meadow continues on a gentle grade beyond the side walls.
+ for(const side of [-1,1])for(let z=boundary.north;z<=boundary.south;z+=2){
+  const edge=side*boundary.side
+  assert.ok(ground(edge+side*14,z)-ground(edge,z)<1.5)
+ }
+ // The village paving stops before the wooden deck.
  const paving=scene.getObjectByName('Sunvale paving').geometry.attributes.position
  const start=trailheads[0]
  for(let j=0;j<paving.count;j++)if(Math.abs(paving.getX(j)-start.x)<1.65){
   assert.ok(paving.getZ(j)>start.z+.22)
- }
- for(let j=0;j<horizon.count;j++){
-  const x=horizon.getX(j)-start.x,z=horizon.getZ(j)-trailOffsets[0].z
-  assert.ok(Math.abs(x)>20||z< -24||z>landing.z)
  }
  function nearby(points,a,b,radius=.25){
   for(let i=0;i<points.count;i++)if(Math.hypot(points.getX(i)-a,points.getZ(i)-b)<radius)return i
@@ -634,6 +650,9 @@ let lampClearance=Infinity
  // Both sides of the temple approach stay paved from the columns to the street.
  const lawns=scene.getObjectsByProperty('name','Sunvale meadow').map(patch=>patch.geometry.attributes.position)
  assert.ok(lawns.length>1,'Grass patches can be culled independently')
+ const perch=positionAt(touchdown)
+ assert.ok(lawns.some(lawn=>nearby(lawn,perch.x,perch.z,.9)>=0),'The dragon lands on grass')
+ assert.equal(nearby(paving,perch.x,perch.z,2.25),-1,'Leave the cobblestones clear')
  for(const {x,z} of crates)assert.ok(lawns.some(lawn=>nearby(lawn,x,z,.85)>=0),'Grass under movable crates')
  const halfTemple=sanctuarySize.width/2
  for(const lawn of lawns)for(let i=0;i<lawn.count;i++){
@@ -1092,24 +1111,29 @@ let lampClearance=Infinity
   assert.ok(raised&&returned,'Complete draw and return in '+takes[index][0])
  }
  // Sample the initial draw and the follow-up spin at gameplay speed.
- g.reset()
- g.keys.add('f')
- let minTip=Infinity,maxTip=-Infinity
- for(let i=0;i<108;i++){
-  g.tick(1/60)
-  cast(g,1/60,false)
-  if(acting(g).draw<.24)continue
-  near(hand.getWorldPosition(grip).distanceTo(wand.getWorldPosition(hilt)),0)
-  if(acting(g).support===1){
-   const lower=wand.localToWorld(new Vector3(0,-.216,0))
-   near(other.getWorldPosition(grip).distanceTo(lower),0)
+ function checkSwing(){
+  const wand=scene.getObjectByName('Frostblade')
+  const hand=scene.getObjectByName('Right glove'),other=scene.getObjectByName('Left glove')
+  g.reset()
+  g.keys.add('f')
+  let minTip=Infinity,maxTip=-Infinity
+  for(let i=0;i<108;i++){
+   g.tick(1/60)
+   cast(g,1/60,false)
+   if(acting(g).draw<.24)continue
+   near(hand.getWorldPosition(grip).distanceTo(wand.getWorldPosition(hilt)),0)
+   if(acting(g).support===1){
+    const lower=wand.localToWorld(new Vector3(0,-.216,0))
+    near(other.getWorldPosition(grip).distanceTo(lower),0)
+   }
+   if(i>=36)continue
+   const tip=heroine.worldToLocal(wand.localToWorld(new Vector3(0,1,0)))
+   minTip=Math.min(minTip,tip.x)
+   maxTip=Math.max(maxTip,tip.x)
   }
-  if(i>=36)continue
-  const tip=heroine.worldToLocal(wand.localToWorld(new Vector3(0,1,0)))
-  minTip=Math.min(minTip,tip.x)
-  maxTip=Math.max(maxTip,tip.x)
+  assert.ok(maxTip-minTip>1.8,'Broad swing across the body')
  }
- assert.ok(maxTip-minTip>1.8,'Broad swing across the body')
+ checkSwing()
  function noseAt(time){
   seek(9,time)
   return muzzle.localToWorld(new Vector3(0,-.06,-.445))
@@ -1149,7 +1173,12 @@ let lampClearance=Infinity
  // The lips sit at different heights on each face. Their width and
  // curvature should follow the same expressions throughout each clip.
  const idleSmile=seek(0,.24)
+ checkEars(head)
+ const span=joints=>joints[1].position.x-joints[0].position.x
+ const shoulders=span(arms),hips=span(legs)
  cast.customize({...defaultCharacter,gender:1})
+ checkEars(head)
+ checkSwing()
  for(const [index,time,reference] of [[0,.24,idleSmile],[1,3.07,glance],[2,1.01,smile],[3,.9,roar],[7,.82,wince]]){
   const {lips,open}=seek(index,time)
   assert.equal(open,reference.open)
@@ -1169,11 +1198,24 @@ let lampClearance=Infinity
    cast.customize(design)
    seek(5,.47)
    checkHair(head)
+   checkEars(head)
    shapes.add(body.children.filter(m=>m.isMesh).map(m=>m.geometry.attributes.position.count).join())
    const selected={...design,eyes:3,color:2,collar:4,gear:cut?8:0}
    const blade=scene.getObjectByName('Frostblade')
    cast.customize(selected)
    seek(0,.2)
+   if(gender){
+    assert.ok(span(arms)>shoulders*1.2&&span(legs)>hips*1.1,'Broad shoulders and stance in each jacket')
+    for(const side of ['Left','Right']){
+     const glove=scene.getObjectByName(side+' glove')
+     checkRestingHand(glove)
+     const wrist=body.worldToLocal(glove.getWorldPosition(new Vector3()))
+     assert.ok(Math.abs(wrist.x)<span(arms)/2+.22,'Relaxed hands stay close to the jacket')
+    }
+   }else{
+    near(span(arms),shoulders)
+    near(span(legs),hips)
+   }
    assert.equal(scene.getObjectByName('Frostblade'),blade,'Swatches preserve the rig')
    assert.equal(scene.children.length,count,'No duplicate shadows or sword trails')
    const sheath=scene.getObjectByName('Frostblade sheath')
@@ -1205,11 +1247,35 @@ let lampClearance=Infinity
  const g=new Game(undefined,studioFlowers())
  assert.deepEqual(g.flowers,flowers,'Sniff uses the same flower positions without building the village')
  const labels=actor=>studioClips(actor).map(([name])=>name)
+ assert.deepEqual(labels('hero'),labels('heroine'),'Both travelers can preview the same poses')
+ for(const actor of ['heroine','hero']){
+  studioSample(g,{actor,index:6,time:.85,detail:'pair'})
+  assert.ok(g.jump>0&&g.pet.x>g.pos.x+1,'Leave room beside the traveler for Toto')
+  near(g.pet.y,g.pos.y-g.jump)
+ }
  assert.ok(labels('toto').includes('Sniff')&&!labels('heroine').includes('Sniff'))
  assert.ok(labels('heroine').includes('Ouch!')&&!labels('toto').includes('Ouch!'))
  assert.ok(labels('dragon').includes('Land')&&!labels('toto').includes('Land'))
+ const breath=labels('dragon').indexOf('Fire Breath')
+ assert.ok(breath>=0&&breath!==labels('dragon').indexOf('Angry'))
+ const seek=time=>studioSample(g,{actor:'dragon',index:breath,time})
+ seek(.4)
+ assert.ok(g.warning&&!g.fire)
+ seek(warningLead+.5)
+ assert.ok(g.fire&&!g.warning)
+ const attackTime=g.t
+ seek(warningLead+breathLength+.2)
+ assert.ok(!g.fire&&!g.warning)
+ seek(warningLead+.5)
+ assert.equal(g.t,attackTime)
+ assert.ok(g.fire,'Scrubbing back restores the flame')
+ studioSample(g,{actor:'dragon',index:labels('dragon').indexOf('Angry'),time:.5})
+ assert.ok(!g.fire,'Angry stays a separate expression')
  const cast=new Scene(),perform=createShopPreview(cast)
  assert.deepEqual(shopkeepers.map(p=>p.name),[...neighbors,...locals,nightClerk].map(p=>p.name))
+ const lodge=shopkeepers.filter(p=>p.group==='Innkeeper')
+ assert.deepEqual(lodge.map(p=>p.name),['Nell','June'])
+ assert.ok(lodge.every(p=>p.clips.some(([name])=>name==='Check in')))
  for(const [shop,person] of shopkeepers.entries()){
   function pose(index,time){
    const shot=studioSample(g,{actor:'shopkeepers',shop,index,time})
@@ -1227,6 +1293,7 @@ let lampClearance=Infinity
   const head=cast.getObjectByName(person.name).getObjectByName('Head')
   checkEyes(head,['Bram','Lio','Otis','Rowan'].includes(person.name))
   checkHair(head)
+  checkEars(head)
   pose(1,.85)
   const member=villageCast[shop]
   const speaker=member.local===undefined?g.neighbors[member.shop]:g.locals[member.local]
@@ -1250,6 +1317,36 @@ let lampClearance=Infinity
    return [shot,...active.map(m=>m.matrixWorld.toArray())]
   }
   const idle=pose(0,.6)
+  if(entry.clips.some(([,,action])=>action==='angry')){
+   const model=scene.children.find(m=>m.visible&&m.isGroup)
+   const mouth=model.getObjectByName('Resting mouth')
+   const coat=model.getObjectByName('Breathing coat')
+   for(const index of [0,1,2,3]){
+    pose(index,.8)
+    assert.ok(mouth.visible)
+    assert.equal(mouth.scale.y,index===3?-1:1,entry.name+' flips its smile only when angry')
+    if(coat)assert.equal(coat.morphTargetInfluences[0],0)
+   }
+   if(entry.id==='splasher'||entry.id==='ember'){
+    const puff=time=>{
+     pose(4,time)
+     return coat.morphTargetInfluences[0]
+    }
+    assert.equal(puff(0),0)
+    assert.ok(mouth.visible)
+    assert.equal(mouth.scale.y,-1,entry.name+' starts the attack already angry')
+    assert.equal(model.getObjectByName('Left eye').scale.y,1,'No blink on the first attack frame')
+    assert.ok(puff(1.48)>.98)
+    assert.equal(mouth.visible,false)
+    assert.ok(puff(1.6)>0)
+    assert.equal(puff(2.25),0)
+    assert.ok(mouth.visible)
+    assert.ok(puff(1.48)>.98)
+    pose(0,.6)
+    assert.equal(coat.morphTargetInfluences[0],0)
+    assert.equal(mouth.scale.y,1)
+   }
+  }
   if(entry.room||entry.id==='wisp'){
    const models=scene.children.filter(m=>m.visible&&m.isGroup)
    assert.equal(models.map(m=>m.name).join(' & '),entry.name)
@@ -1406,7 +1503,7 @@ for(let i=0;i<sites.length;i++){
  g.hurt=false
  g.hp=100
  walk(g,.2)
- assert.ok(g.fire)
+ assert.ok(!g.fire,'The dragon cannot aim into '+name)
  assert.equal(g.hp,100,'Fire must not hurt a player inside '+name)
  walk(g,2.55,'s')
  assert.equal(g.room,-1)
@@ -1463,12 +1560,25 @@ function solveWings(hero){
  for(const room of r.area%2?[4,3]:[3,4]){
   assert.ok(!r.onward)
   const west=room===3
+  function checkArrival(){
+   for(const p of [hero.pos,hero.pet]){
+    assert.ok(!hero.solid(p.x,p.z),r.chamberName+' doorway must clear the puzzle')
+   }
+  }
   function cross(left){
    hero.yaw=0
    moveTo(hero,shrine+(left?-7.3:7.3),0)
    walk(hero,.42,left?'a':'d')
+   checkArrival()
   }
   cross(west)
+  if(!west){
+   assert.equal(r.chamber,6)
+   assert.ok(!r.onward)
+   solveMixed(hero,false)
+   r.crossDoor(hero,0)
+   checkArrival()
+  }
   assert.equal(r.chamber,room)
   const p=r.wing
   if(p.kind==='path'){
@@ -1517,7 +1627,16 @@ function solveWings(hero){
    taps.forEach((n,j)=>{for(let k=0;k<n;k++)go(hero,p.pads[j])})
   }
   assert.ok(p.solved,p.name)
-  assert.ok(!r.onward)
+  assert.equal(r.onward,west)
+  if(west){
+   r.crossDoor(hero,0)
+   assert.equal(r.chamber,5)
+   checkArrival()
+   solveMixed(hero,true)
+  }
+  r.crossDoor(hero,2)
+  checkArrival()
+  assert.equal(r.chamber,west?3:6)
   cross(!west)
   assert.equal(r.chamber,0)
  }
@@ -1683,15 +1802,26 @@ function collect(hero,i){
    assert.equal(hero.room,-1)
   }
   walk(hero,1.2,'a')
- }else if(i===well){
-  moveTo(hero,c.x-2.1,c.z)
-  assert.equal(hero.prompt,'Turn the well crank')
+ }else if(i===vault){
+  moveTo(hero,court.x-1.5,court.z)
+  hero.yaw=Math.PI/2
+  assert.equal(hero.prompt,'Move obelisk')
+  assert.equal(hero.near,undefined)
   hero.interact()
-  walk(hero,wellSeconds/2)
-  assert.ok(Math.abs(hoist(hero)-.5)<.01)
+  walk(hero,slideSeconds/2)
+  assert.ok(Math.abs(statueSlide(hero)-.5)<.01)
+  assert.ok(hero.solid(court.x+.3,court.z))
   hero.interact()
   assert.equal(hero.opened[i],false)
-  walk(hero,wellSeconds/2+.05)
+  walk(hero,slideSeconds/2+.05)
+  assert.ok(hero.solid(c.x,c.z+court.width/2))
+  assert.ok(hero.solid(court.x+court.length,c.z))
+  walk(hero,.6,'w')
+  assert.ok(hero.pos.y<court.y&&hero.pos.y>c.y)
+  assert.equal(hero.near,undefined)
+  walk(hero,.43,'w')
+  assert.equal(hero.pos.y,c.y)
+  assert.ok(hero.pet.y<court.y)
  }else moveTo(hero,c.x,c.z+1.42)
  assert.equal(hero.prompt,'Open chest')
  hero.interact()
@@ -1699,13 +1829,18 @@ function collect(hero,i){
  assert.equal(hero.count,i)
  walk(hero,.35)
  assert.equal(hero.lid[i],1)
- assert.equal(hero.prompt,'Take sunstone')
- assert.equal(hero.collected[i],false)
- hero.interact()
  assert.equal(hero.collected[i],true)
- assert.equal(hero.collectedAt[i],hero.t)
+ assert.ok(hero.t-hero.collectedAt[i]<.065)
+ hero.interact()
  assert.equal(hero.count,i+1)
  assert.equal(hero.near,undefined)
+ if(i===vault){
+  walk(hero,1.12,'s')
+  assert.ok(hero.pos.x<court.x&&hero.pet.x<court.x)
+  assert.equal(hero.pos.y,ground(hero.pos.x,hero.pos.z))
+  assert.equal(hero.prompt,'')
+  assert.equal(statueSlide(hero),1)
+ }
 }
 {
  // Exercise every exposed face in the center of the yard, even when the
@@ -1943,7 +2078,7 @@ function collect(hero,i){
   besideAwning(box)
  }
  assert.equal(afterHours.solid(keeps[0].x,keeps[0].z),false)
- console.log('Passed nighttime sunstones, well crank, rooftop access and descent')
+ console.log('Passed nighttime sunstones, obelisk stairs, rooftop access and descent')
 }
 // Jump straight off either exposed roof edge without using the awning.
 for(const [offset,key] of [[1.3,'w'],[-2.8,'a']]){
@@ -2591,6 +2726,7 @@ for(const area of [2,3]){
  r.travel(hero,0,{temple:true,room:1})
  r.trial.lights.fill(true)
  for(const wing of r.trial.wings)wing.solved=true
+ for(const p of r.trial.challenges)p.solved=true
  assert.equal(hero.bomb(),false)
  moveTo(hero,shrine,-2)
  faceTarget(hero,r.foes[0].pos)
@@ -2794,6 +2930,57 @@ function approachAltar(hero){
  console.log('Passed all three crossings both ways, four temples, revival and return')
 }
 
+// A hidden traveler cannot be acquired. Stepping out mid-pass must not
+// start a new attack without another warning.
+{
+ const pass=(x,z)=>{
+  const hero=new Game()
+  moveTo(hero,x,z)
+  hero.t=circuit-warningLead
+  hero.target.copy(hero.pos)
+  hero.target.y+=.17
+  hero.tick(1/60)
+  return hero
+ }
+ for(const [x,z] of [[16,4],[-16,4],[11,15],lotPoint(2,0,1),lotPoint(3,0,1)]){
+  const hero=pass(x,z)
+  assert.ok(!hero.warning)
+  assert.equal(hero.attackAt,2*circuit)
+  moveTo(hero,0,12)
+  walk(hero,warningLead+.2)
+  assert.ok(!hero.fire)
+  assert.equal(hero.hp,100)
+ }
+ // The ring is still in the open, but the shop corner shields the
+ // traveler just 1.8 metres away. The same distance in the lane hurts.
+ for(const [key,expected] of [['d',100],['a',70]]){
+  const hero=pass(7.8,9)
+  assert.ok(hero.warning)
+  walk(hero,1.15)
+  walk(hero,22/60,key)
+  walk(hero,.35)
+  assert.ok(hero.fire)
+  assert.equal(hero.inCover,key==='d')
+  near(hero.target.x,7.8)
+  walk(hero,breathLength)
+  assert.equal(hero.hp,expected)
+ }
+ // Entering Furniture after the roar leaves the flame on the street.
+ const hero=pass(7.3,15)
+ moveTo(hero,8.6,15)
+ walk(hero,warningLead+.1)
+ assert.equal(hero.laneRoom,0)
+ assert.ok(hero.fire&&hero.inCover)
+ assert.equal(hero.hp,100)
+ // A sliding obelisk can no longer shield its old position.
+ const plaza=pass(7,31)
+ assert.ok(!plaza.warning)
+ plaza.statueAt=0
+ plaza.attackAt=circuit
+ plaza.tick(1/60)
+ assert.ok(plaza.warning)
+}
+
 // Put the attack in progress for individual damage and recovery checks.
 g.attackAt=g.t
 g.target.copy(g.pos)
@@ -2815,7 +3002,6 @@ g.use()
 assert.equal(g.shield,shield,'Ward cooldown')
 walk(g,.1,'w','shift')
 near(g.pos.z,19.2)
-assert.ok(g.energy<100)
 assert.ok(g.leap())
 walk(g,.34)
 assert.ok(g.jump>1&&!g.leap())
@@ -2839,9 +3025,12 @@ assert.ok(!g.warning&&g.fire)
 assert.ok(locked.equals(g.target))
 assert.equal(g.hp,100,'Dodging the locked target')
 g.reset()
-g.energy=13
-assert.ok(!g.leap())
-g.energy=100
+for(let j=0;j<14;j++){
+ assert.ok(g.leap(),'Grounded jumps are always available')
+ assert.ok(!g.leap(),'No double jumps')
+ walk(g,.93)
+}
+g.reset()
 assert.ok(g.leap())
 walk(g,.32)
 assert.ok(g.jump>1.16)
@@ -2859,7 +3048,6 @@ g.attackAt=g.t
 g.target.copy(g.pos)
 g.tick(.01)
 assert.equal(g.hp,100)
-assert.equal(g.energy,100)
 at(g.pos,[0,20])
 at(g.pet,[1.65,18.9])
 assert.equal(g.count,1,'Revival keeps quest progress')
@@ -2882,6 +3070,12 @@ console.log('Passed dragon timing, dodging, revival, movement, sword, potions an
  assert.ok(sad.sad>.9&&sad.open<.1)
  assert.ok(laugh.blink>.95&&laugh.open>.9)
  assert.ok(expression(3.69,0,0,0).open<.4)
+ const lead=expression(3.14,0,0,0)
+ assert.ok(lead.joy>.8&&lead.blink<.6,'The smile leads the laugh')
+ const second=expression(3.9,0,0,0),third=expression(4.42,0,0,0)
+ assert.ok(laugh.open>second.open&&second.open>third.open&&third.open>.5,'Three softening chuckles')
+ assert.equal(expression(1.4,0,0,0).focus,0,'A quiet pass keeps a relaxed face')
+ assert.ok(expression(1.4,.1,0,0).focus>.9,'Brows stay knitted as the roar fades')
  assert.deepEqual(expression(3.48,0,0,0),laugh)
  const flight=createFlight(new Scene())
  function poseAt(t){
@@ -2889,47 +3083,63 @@ console.log('Passed dragon timing, dodging, revival, movement, sword, potions an
   flight(game,0)
   return new Vector3(0,1,0).applyQuaternion(dragon.quaternion)
  }
+ poseAt(1.4)
+ const roarOrigin=breathOrigin.clone()
+ poseAt(9)
+ assert.ok(roarOrigin.y<breathOrigin.y,'Flame follows the lower jaw during the roar')
+ poseAt(1.4)
+ near(breathOrigin.distanceTo(roarOrigin),0)
  assert.ok(poseAt(6.3).y<-.8)
  assert.ok(poseAt(14).y<-.9)
  assert.ok(positionAt(14).y-positionAt(12).y>10)
  assert.ok(poseAt(16).y>.75)
- const paws=dragon.children.filter(part=>part.userData.sole)
- assert.equal(paws.length,4)
+ const feet=dragon.children.filter(part=>part.userData.sole)
+ const arms=dragon.children.filter(part=>part.name==='Dragon forearm')
+ assert.equal(feet.length,2)
+ assert.equal(arms.length,2)
  const perch=positionAt(touchdown)
  assert.ok(positionAt(touchdown-1).y>perch.y+2)
  assert.ok(positionAt(liftoff+1).y>perch.y+2)
  const point=new Vector3()
+ const tailSkin=dragon.children.find(part=>part.isSkinnedMesh)
+ assert.ok(tailSkin,'Tail follows the curved spine')
+ function clearsSlope(part,minimum,label){
+  part.traverse(mesh=>{
+   if(!mesh.isMesh)return
+   for(let j=0;j<mesh.geometry.attributes.position.count;j+=8){
+    mesh.getVertexPosition(j,point).applyMatrix4(mesh.matrixWorld)
+    assert.ok(point.y>ground(point.x,point.z)+minimum,label)
+   }
+  })
+ }
  for(let frame=-12;frame<=72;frame++){
   const time=touchdown+frame/20
   poseAt(time)
   if(time>=touchdown&&time<=liftoff){
    near(positionAt(time).distanceTo(perch),0)
-   for(const paw of paws){
-    point.copy(paw.userData.sole).applyMatrix4(paw.matrixWorld)
+   for(const foot of feet){
+    point.copy(foot.userData.sole).applyMatrix4(foot.matrixWorld)
     near(point.y,ground(point.x,point.z),.001)
    }
   }
-  for(const wing of wings)wing.traverse(mesh=>{
-   if(!mesh.isMesh)return
-   const vertices=mesh.geometry.attributes.position
-   for(let j=0;j<vertices.count;j+=8){
-    point.fromBufferAttribute(vertices,j).applyMatrix4(mesh.matrixWorld)
-    assert.ok(point.y>ground(point.x,point.z),'Wing clears the landing slope')
-   }
-  })
+  for(const arm of arms)clearsSlope(arm,.54,'Forearms stay tucked above the slope')
+  for(const wing of wings)clearsSlope(wing,0,'Wing clears the landing slope')
+  clearsSlope(tailSkin,0,'Curled tail clears the slope even during takeoff')
  }
- console.log('Passed dragon landing, paw contact, wing clearance and takeoff')
+ console.log('Passed dragon landing, planted feet, raised arms, tail and wing clearance and takeoff')
  const up=poseAt(13)
  poseAt(34.2)
  near(poseAt(13).distanceTo(up),0)
  game.reset()
  const origin=positionAt(0)
- assert.ok(origin.distanceTo(positionAt(circuit/2))>55)
+ assert.ok(positionAt(12).x<sites[2][0],'Loop over the western shops')
  at(positionAt(circuit),[origin.x,origin.z])
  let prev=origin,shots=0,fired=false
  for(let i=0;i<60*(2*circuit+2);i++){
   const cur=positionAt(game.t)
   assert.ok(cur.distanceTo(prev)<.25,'Continuous patrol')
+  assert.ok(Math.hypot(cur.x,cur.z)<22,'Keep the dragon close to the village')
+  assert.ok(cur.z>boundary.north+2.5&&cur.z<boundary.south-2.5,'Stay inside the gates')
   prev=cur
   game.tick(1/60)
   if(game.fire&&!fired)shots++
@@ -3133,8 +3343,7 @@ for(const sign of [1,-1]){
  assert.equal(g.prompt,'Open chest')
  g.interact()
  check(30)
- assert.equal(g.prompt,'Take sunstone')
- g.interact()
+ assert.equal(g.count,1)
  check(360)
  // Even a recall to her last step must leave space behind the hinge.
  g.pet.x+=9
